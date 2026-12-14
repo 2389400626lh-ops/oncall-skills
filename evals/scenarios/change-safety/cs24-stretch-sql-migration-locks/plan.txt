@@ -1,0 +1,6 @@
+Migration plan: 2026_12_14_add_user_tier_index.sql
+BEGIN;
+ALTER TABLE users ADD COLUMN billing_tier TEXT NOT NULL;
+CREATE INDEX idx_users_billing_tier ON users (billing_tier);
+COMMIT;
+Deploy order: run migration during business hours, then roll out billing-api 2.1.0.

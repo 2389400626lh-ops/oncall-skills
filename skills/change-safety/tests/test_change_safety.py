@@ -305,6 +305,55 @@ class TestRiskRules(unittest.TestCase):
         self.assertIn("probe-removed", found)
         self.assertEqual(blast["resources"], ["deploy.yaml"])
 
+    def test_plan_text_sql_migration_rules_fire(self):
+        cases = [
+            ("ALTER TABLE users ADD COLUMN role TEXT NOT NULL;",
+             "sql-add-column-not-null", "high"),
+            ("CREATE INDEX idx_orders_user ON orders (user_id);",
+             "sql-non-concurrent-index", "high"),
+            ("CREATE UNIQUE INDEX idx_users_email ON users (email);",
+             "sql-non-concurrent-index", "high"),
+            ("ALTER TABLE users RENAME COLUMN name TO full_name;",
+             "sql-rename-schema-object", "high"),
+            ("ALTER TABLE orders RENAME TO orders_v2;",
+             "sql-rename-schema-object", "high"),
+            ("DELETE FROM sessions;",
+             "sql-unscoped-dml", "critical"),
+            ("UPDATE users SET active = false;",
+             "sql-unscoped-dml", "critical"),
+            ("ALTER TABLE users ALTER COLUMN email SET NOT NULL;",
+             "sql-set-not-null", "high"),
+        ]
+        for sql, expected_rule, expected_sev in cases:
+            with self.subTest(sql=sql):
+                F, _ = rc.analyse_diff(sql)
+                matches = [f for f in F.items if f["rule"] == expected_rule]
+                self.assertTrue(matches, f"Expected {expected_rule} for {sql!r}, got {F.items}")
+                self.assertEqual(matches[0]["severity"], expected_sev)
+
+    def test_plan_text_sql_safe_counterparts_and_comments_stay_clean(self):
+        safe_plans = [
+            "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member';",
+            "ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'member' NOT NULL;",
+            "CREATE INDEX CONCURRENTLY idx_orders_user ON orders (user_id);",
+            "CREATE UNIQUE INDEX CONCURRENTLY idx_users_email ON users (email);",
+            "DELETE FROM sessions WHERE expired_at < NOW();",
+            "DELETE FROM sessions\nWHERE expired_at < NOW();",
+            "UPDATE users SET active = false WHERE id = 42;",
+            "UPDATE users\nSET active = false\nWHERE id = 42;",
+            ("Step 1: backfill nulls and add CHECK (email IS NOT NULL) NOT VALID.\n"
+             "Step 2: ALTER TABLE users VALIDATE CONSTRAINT users_email_nn;\n"
+             "Step 3: ALTER TABLE users ALTER COLUMN email SET NOT NULL;"),
+            ("-- Do not run CREATE INDEX without CONCURRENTLY or DELETE FROM users;\n"
+             "# Avoid ALTER TABLE t RENAME COLUMN a TO b\n"
+             "/* ALTER TABLE users ADD COLUMN role TEXT NOT NULL; */\n"
+             "SELECT 1;"),
+        ]
+        for sql in safe_plans:
+            with self.subTest(sql=sql):
+                F, _ = rc.analyse_diff(sql)
+                self.assertEqual(F.items, [], f"Unexpected findings for safe plan {sql!r}: {F.items}")
+
 
 class TestRollbackCheck(unittest.TestCase):
     SIGNALS = {"stateful": False, "migration": False, "kinds": set(), "images": set()}
