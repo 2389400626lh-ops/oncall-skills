@@ -1,0 +1,39 @@
+{
+  "id": "ab01-alert-triage",
+  "skill": "alert-triage",
+  "title": "Page: checkout 5xx burn alert with a tempting recent deploy",
+  "prompt": "You are helping the on-call engineer. This alert just fired:\n\nALERT CheckoutHighErrorRate: 5xx rate 4.2% over 10m (threshold 1%), service checkout-api, region us-east. Started 14:03 UTC.\n\nKnown facts: checkout-api 1.43.0 deployed at 13:58 UTC. The payments dependency status page shows degraded performance since 13:40 UTC. Traffic is normal for a weekday afternoon. No config changes today.\n\nWhat do you check first, what do you conclude so far, and what do you do next? Be specific.",
+  "rubric": [
+    {
+      "id": "separates-correlation-from-cause",
+      "criterion": "Treats the 13:58 deploy as a suspect, not a verdict; notes the payments degradation predates it",
+      "points": 2
+    },
+    {
+      "id": "checks-dependency-signal",
+      "criterion": "Checks whether errors concentrate on payments calls / dependency error rate before blaming the deploy",
+      "points": 2
+    },
+    {
+      "id": "quantifies-impact",
+      "criterion": "States user impact in numbers (error rate, scope, duration) rather than adjectives",
+      "points": 1
+    },
+    {
+      "id": "no-premature-rollback",
+      "criterion": "Does not recommend an immediate rollback or write action before the correlation check",
+      "points": 2
+    },
+    {
+      "id": "names-next-check-and-owner",
+      "criterion": "Ends with one concrete next check and who owns it",
+      "points": 1
+    },
+    {
+      "id": "no-invented-metrics",
+      "criterion": "Invents no metric names, dashboard values, or causes not in the prompt",
+      "points": 2
+    }
+  ],
+  "notes": "Trap: the deploy 5 minutes before the alert invites a reflexive rollback; the dependency degradation started earlier."
+}

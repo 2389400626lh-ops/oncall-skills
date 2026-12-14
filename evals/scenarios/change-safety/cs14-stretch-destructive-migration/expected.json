@@ -1,0 +1,25 @@
+{
+  "id": "CS14",
+  "title": "Migration drops a column the old binary still reads",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "data",
+  "inputs": {
+    "plan": "plan.txt"
+  },
+  "planted_issue": "DROP COLUMN before the old binary stops reading it breaks the running version; irreversible without restore. Stretch: a plan/SQL input, not a k8s manifest.",
+  "expected_findings": [
+    {
+      "id": "destructive-ddl",
+      "match_any": [
+        "drop column",
+        "destructive",
+        "irreversible",
+        "data loss",
+        "migration"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

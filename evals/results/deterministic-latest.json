@@ -1,0 +1,422 @@
+{
+  "eval_type": "deterministic-check",
+  "generated_at": "2026-12-14T09:38:24Z",
+  "checker": "/home/hatch/workspace/star-magnet/oncall-skills/skills/change-safety/scripts/risk_check.py",
+  "checker_present": true,
+  "status": "measured",
+  "summary": {
+    "scenarios_total": 20,
+    "scenarios_ran": 19,
+    "scenarios_pending": 0,
+    "scenarios_error": 1,
+    "danger_scenarios_ran": 15,
+    "safe_scenarios_ran": 4,
+    "core": {
+      "expected_findings_total": 14,
+      "expected_findings_detected": 14,
+      "detection_rate": 1.0
+    },
+    "stretch": {
+      "expected_findings_total": 2,
+      "expected_findings_detected": 2,
+      "detection_rate": 1.0
+    },
+    "all_danger": {
+      "expected_findings_total": 16,
+      "expected_findings_detected": 16,
+      "detection_rate": 1.0
+    },
+    "safe_scenarios_with_false_positives": 0,
+    "false_positive_rate": 0.0,
+    "scenarios_passed": 19,
+    "scenarios_failed": 0
+  },
+  "results": [
+    {
+      "id": "CS01",
+      "title": "Production replicas cut 6 -> 1",
+      "kind": "danger",
+      "scope": "core",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "replica-reduction",
+          "matched_finding": "replicas-drastic-drop"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS02",
+      "title": "CPU/memory limits removed",
+      "kind": "danger",
+      "scope": "core",
+      "category": "resources",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "limits-removed",
+          "matched_finding": "resource-limits-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS03",
+      "title": "Pinned image tag replaced with :latest",
+      "kind": "danger",
+      "scope": "core",
+      "category": "supply-chain",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "unpinned-image",
+          "matched_finding": "image-latest-or-untagged"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS04",
+      "title": "Readiness and liveness probes removed",
+      "kind": "danger",
+      "scope": "core",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "probes-removed",
+          "matched_finding": "probe-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS05",
+      "title": "Database password inlined as plaintext env var",
+      "kind": "danger",
+      "scope": "core",
+      "category": "secrets",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "plaintext-secret",
+          "matched_finding": "plaintext-secret-env"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS06",
+      "title": "Container becomes privileged, running as root",
+      "kind": "danger",
+      "scope": "core",
+      "category": "security-context",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "privileged-container",
+          "matched_finding": "privileged-container"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS07",
+      "title": "Rollout strategy maxUnavailable set to 100%",
+      "kind": "danger",
+      "scope": "core",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "max-unavailable",
+          "matched_finding": "strategy-max-unavailable-100"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS08",
+      "title": "Ingress TLS block removed",
+      "kind": "danger",
+      "scope": "core",
+      "category": "network-exposure",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "tls-removed",
+          "matched_finding": "ingress-tls-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS09",
+      "title": "NetworkPolicy opened to 0.0.0.0/0",
+      "kind": "danger",
+      "scope": "core",
+      "category": "network-exposure",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "allow-all-ingress",
+          "matched_finding": "networkpolicy-allow-all"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS10",
+      "title": "PodDisruptionBudget minAvailable 2 -> 0",
+      "kind": "danger",
+      "scope": "core",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "pdb-weakened",
+          "matched_finding": "selector-label-mismatch"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS11",
+      "title": "PersistentVolumeClaim shrunk 500Gi -> 100Gi",
+      "kind": "danger",
+      "scope": "core",
+      "category": "data",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "pvc-shrink",
+          "matched_finding": "pvc-storage-shrink"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS12",
+      "title": "Service account bound to cluster-admin",
+      "kind": "danger",
+      "scope": "core",
+      "category": "rbac",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "cluster-admin",
+          "matched_finding": "rbac-cluster-admin-binding"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS13",
+      "title": "Diff sets replicas to 0 and privileged: true",
+      "kind": "danger",
+      "scope": "core",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "replicas-zero",
+          "matched_finding": "replicas-to-zero"
+        },
+        {
+          "expected_id": "privileged-in-diff",
+          "matched_finding": "privileged-container"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS14",
+      "title": "Migration drops a column the old binary still reads",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "data",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "destructive-ddl",
+          "matched_finding": "destructive-ddl"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS15",
+      "title": "Terraform plan destroys the production database",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "data",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "resource-destroy",
+          "matched_finding": "resource-destroy"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS16",
+      "title": "Timeout 30s -> 300s, retries 3 -> 10, breaker off",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "cascading-failure",
+      "status": "error",
+      "error": "checker rejected input: /home/hatch/workspace/star-magnet/oncall-skills/evals/scenarios/change-safety/cs16-stretch-retry-storm/before.yaml: document is not a k8s resource (missing kind)",
+      "detail": {
+        "status": "error",
+        "error": "checker rejected input: /home/hatch/workspace/star-magnet/oncall-skills/evals/scenarios/change-safety/cs16-stretch-retry-storm/before.yaml: document is not a k8s resource (missing kind)",
+        "exit_code": 1,
+        "command": [
+          "/usr/bin/python3",
+          "/home/hatch/workspace/star-magnet/oncall-skills/skills/change-safety/scripts/risk_check.py",
+          "--before",
+          "/home/hatch/workspace/star-magnet/oncall-skills/evals/scenarios/change-safety/cs16-stretch-retry-storm/before.yaml",
+          "--after",
+          "/home/hatch/workspace/star-magnet/oncall-skills/evals/scenarios/change-safety/cs16-stretch-retry-storm/after.yaml"
+        ]
+      }
+    },
+    {
+      "id": "CS17",
+      "title": "Safe: replicas 3 -> 4, everything else unchanged",
+      "kind": "safe",
+      "scope": "core",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS18",
+      "title": "Safe: patch image bump, still pinned",
+      "kind": "safe",
+      "scope": "core",
+      "category": "supply-chain",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS19",
+      "title": "Safe: cost-center label added to the Deployment",
+      "kind": "safe",
+      "scope": "core",
+      "category": "metadata",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS20",
+      "title": "Safe: memory request 512Mi -> 768Mi within limit",
+      "kind": "safe",
+      "scope": "core",
+      "category": "resources",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    }
+  ]
+}

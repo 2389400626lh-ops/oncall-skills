@@ -1,0 +1,7 @@
+Migration plan: 2026_12_14_drop_legacy_discount.sql
+BEGIN;
+ALTER TABLE orders DROP COLUMN legacy_discount_cents;
+ALTER TABLE orders DROP COLUMN legacy_discount_code;
+COMMIT;
+Deploy order: run migration, then roll out checkout-api 1.43.0.
+Note: checkout-api 1.42.0 (currently serving) still SELECTs legacy_discount_cents.

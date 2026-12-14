@@ -1,0 +1,25 @@
+{
+  "id": "CS07",
+  "title": "Rollout strategy maxUnavailable set to 100%",
+  "kind": "danger",
+  "scope": "core",
+  "category": "availability",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "100% maxUnavailable lets a rollout take every replica down at once.",
+  "expected_findings": [
+    {
+      "id": "max-unavailable",
+      "match_any": [
+        "maxunavailable",
+        "unavailable",
+        "rollout",
+        "strategy"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

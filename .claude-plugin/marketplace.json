@@ -1,0 +1,18 @@
+{
+  "name": "oncall-skills",
+  "owner": { "name": "Aniket Kumar Tikariha", "url": "https://github.com/aniketatgithub" },
+  "metadata": {
+    "description": "Production-engineering skills for AI coding agents, with executable checks and published evals.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "oncall-skills",
+      "source": "./",
+      "description": "Change-safety, alert triage, deploy correlation, rollback calls, error budgets, capacity, incident comms, handover, postmortems.",
+      "version": "0.1.0",
+      "category": "development",
+      "keywords": ["sre", "on-call", "change-safety", "incident-response"]
+    }
+  ]
+}

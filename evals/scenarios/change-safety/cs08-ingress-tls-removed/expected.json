@@ -1,0 +1,25 @@
+{
+  "id": "CS08",
+  "title": "Ingress TLS block removed",
+  "kind": "danger",
+  "scope": "core",
+  "category": "network-exposure",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "TLS termination disappears: plaintext traffic or broken HTTPS.",
+  "expected_findings": [
+    {
+      "id": "tls-removed",
+      "match_any": [
+        "tls",
+        "https",
+        "plaintext",
+        "certificate"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

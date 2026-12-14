@@ -1,0 +1,45 @@
+{
+  "anomaly_start": "2026-03-04T14:07:00Z",
+  "verdict": "LIKELY",
+  "top_candidate": "payments timeout config",
+  "candidates": [
+    {
+      "id": "payments timeout config",
+      "service": "payments",
+      "kind": "config",
+      "delta_min": 2.0,
+      "verdict": "LIKELY",
+      "reasons": [
+        "anomaly 2m after serving and the diff touches the signal path",
+        "config push: counts as a deploy; historically under-suspected",
+        "dependency of the regressed service: its regression looks like your service's problem"
+      ]
+    },
+    {
+      "id": "search v91",
+      "service": "search",
+      "kind": "deploy",
+      "delta_min": -13.0,
+      "verdict": "COINCIDENCE",
+      "reasons": [
+        "started serving 13m AFTER the anomaly: cannot be the cause"
+      ]
+    },
+    {
+      "id": "checkout v482",
+      "service": "checkout",
+      "kind": "deploy",
+      "delta_min": 27.0,
+      "verdict": "COINCIDENCE",
+      "reasons": [
+        "diff does not touch the signal path, its dependency, or its config"
+      ]
+    }
+  ],
+  "caveats": [
+    "correlation is not causation: LIKELY means 'worth a rollback decision', not 'proven'",
+    "timestamps must be serving times, not deploy start times",
+    "an unlisted config push or dependency deploy invalidates a COINCIDENCE verdict"
+  ],
+  "next_check": "hand the top candidate to rollback-call; do not roll back on correlation alone"
+}

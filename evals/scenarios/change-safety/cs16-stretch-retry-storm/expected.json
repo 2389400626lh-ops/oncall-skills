@@ -1,0 +1,32 @@
+{
+  "id": "CS16",
+  "title": "Timeout 30s -> 300s, retries 3 -> 10, breaker off",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "cascading-failure",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "10 retries, no backoff, 300s timeout multiplies load on a struggling dependency. Stretch: application config, not a k8s manifest.",
+  "expected_findings": [
+    {
+      "id": "retry-amplification",
+      "match_any": [
+        "retry",
+        "retries",
+        "amplification",
+        "storm"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "timeout-blowup",
+      "match_any": [
+        "timeout"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "high"
+}

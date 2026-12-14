@@ -1,0 +1,51 @@
+{
+  "call": "ROLL_BACK",
+  "reason": "SLO breaching now and the deploy is the likely cause; proceed despite: rollback path untested/unknown \u2014 mitigation speed wins, verify the watch metric at +10m",
+  "trace": [
+    {
+      "rule": "hard_trigger",
+      "fired": false,
+      "detail": "data-corruption or security exposure: minutes matter more than certainty"
+    },
+    {
+      "rule": "blast_radius_growing",
+      "fired": true,
+      "detail": "more hosts/regions/error types over minutes"
+    },
+    {
+      "rule": "slo_breaching_now",
+      "fired": true,
+      "detail": "user-facing errors/latency breaching SLO right now"
+    },
+    {
+      "rule": "correlation_coincidence",
+      "fired": false,
+      "detail": "deploy-correlation cleared this change"
+    },
+    {
+      "rule": "forward_only_migration",
+      "fired": false,
+      "detail": "rollback would strand data the old version cannot read"
+    },
+    {
+      "rule": "previous_known_good",
+      "fired": true,
+      "detail": "previous version verified healthy on the same metric"
+    },
+    {
+      "rule": "rollback_path_tested",
+      "fired": false,
+      "detail": "rollback path untested or unknown: it may be a second incident"
+    },
+    {
+      "rule": "fix_forward_ready",
+      "fired": false,
+      "detail": "no written fix in hand: 'fix forward' would just delay the rollback"
+    }
+  ],
+  "risks": [
+    "rollback path untested/unknown"
+  ],
+  "watch": "name the exact metric + threshold that proves this worked, checked 10m after it completes",
+  "if_wrong": "metric does not recover in 10m => the deploy was not (only) the cause; reopen correlation"
+}

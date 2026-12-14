@@ -1,0 +1,11 @@
+{
+  "slo_target": 99.9,
+  "window_days": 30,
+  "consumed_fraction_of_budget": 0.82,
+  "windows": [
+    {"label": "1h", "hours": 1, "good": 99850, "total": 100000},
+    {"label": "6h", "hours": 6, "good": 598200, "total": 600000},
+    {"label": "24h", "hours": 24, "good": 2392800, "total": 2400000},
+    {"label": "72h", "hours": 72, "good": 7185600, "total": 7200000}
+  ]
+}

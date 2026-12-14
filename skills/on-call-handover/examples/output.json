@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "errors": 0,
+  "warnings": 0,
+  "sections_found": [
+    "context",
+    "known_flaky_alerts",
+    "open_incidents",
+    "pending_actions",
+    "recent_deploys",
+    "watch_items"
+  ],
+  "watch_items": 1,
+  "pending_actions": 1,
+  "findings": []
+}

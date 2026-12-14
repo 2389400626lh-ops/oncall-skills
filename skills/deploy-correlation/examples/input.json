@@ -1,0 +1,14 @@
+{
+  "anomaly_start": "2026-03-04T14:07:00Z",
+  "candidates": [
+    {"id": "checkout v482", "service": "checkout", "kind": "deploy",
+     "serving_at": "2026-03-04T13:40:00Z", "touches_signal_path": false,
+     "canary_regressed": false, "dependency": false},
+    {"id": "payments timeout config", "service": "payments", "kind": "config",
+     "serving_at": "2026-03-04T14:05:00Z", "touches_signal_path": true,
+     "canary_regressed": null, "dependency": true},
+    {"id": "search v91", "service": "search", "kind": "deploy",
+     "serving_at": "2026-03-04T14:20:00Z", "touches_signal_path": null,
+     "canary_regressed": null, "dependency": false}
+  ]
+}

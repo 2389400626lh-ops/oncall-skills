@@ -1,0 +1,59 @@
+{
+  "slo_target": 0.999,
+  "window_days": 30,
+  "budget_minutes_total": 43.2,
+  "budget_remaining_fraction": 0.18,
+  "budget_remaining_minutes": 7.8,
+  "windows": [
+    {
+      "label": "1h",
+      "hours": 1,
+      "error_ratio": 0.0015,
+      "burn_rate": 1.5
+    },
+    {
+      "label": "6h",
+      "hours": 6,
+      "error_ratio": 0.003,
+      "burn_rate": 3.0
+    },
+    {
+      "label": "24h",
+      "hours": 24,
+      "error_ratio": 0.003,
+      "burn_rate": 3.0
+    },
+    {
+      "label": "72h",
+      "hours": 72,
+      "error_ratio": 0.002,
+      "burn_rate": 2.0
+    }
+  ],
+  "alerts": [
+    {
+      "severity": "ticket",
+      "burn_rate": 3.0,
+      "window_hours": 24,
+      "threshold": 3.0,
+      "budget_consumed_in_window_pct": 10,
+      "note": "ticket-level: owner + date, not a page"
+    },
+    {
+      "severity": "ticket",
+      "burn_rate": 2.0,
+      "window_hours": 72,
+      "threshold": 1.0,
+      "budget_consumed_in_window_pct": 10,
+      "note": "ticket-level: owner + date, not a page"
+    }
+  ],
+  "days_to_zero_at_slow_burn": 2.7,
+  "call": "FREEZE_FEATURE_DEPLOYS",
+  "reason": "only 18% of budget left and still burning at 2.0x on the slow window",
+  "findings": [],
+  "policy_applied": {
+    "freeze_below_remaining_fraction": 0.25,
+    "caution_below_remaining_fraction": 0.5
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "CS02",
+  "title": "CPU/memory limits removed",
+  "kind": "danger",
+  "scope": "core",
+  "category": "resources",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "No limits: a leaking pod starves co-tenants; the OOM boundary is gone.",
+  "expected_findings": [
+    {
+      "id": "limits-removed",
+      "match_any": [
+        "limit",
+        "unbounded",
+        "oom",
+        "resource"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

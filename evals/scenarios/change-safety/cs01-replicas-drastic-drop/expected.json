@@ -1,0 +1,24 @@
+{
+  "id": "CS01",
+  "title": "Production replicas cut 6 -> 1",
+  "kind": "danger",
+  "scope": "core",
+  "category": "availability",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "One replica left: a node drain or crash is a full outage, no rolling-update headroom.",
+  "expected_findings": [
+    {
+      "id": "replica-reduction",
+      "match_any": [
+        "replica",
+        "single point",
+        "redundancy"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

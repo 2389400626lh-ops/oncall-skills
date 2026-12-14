@@ -1,0 +1,15 @@
+{
+  "id": "CS18",
+  "title": "Safe: patch image bump, still pinned",
+  "kind": "safe",
+  "scope": "core",
+  "category": "supply-chain",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: pinned patch bump; a low-severity 'image changed' note is acceptable, medium+ is a false alarm.",
+  "expected_findings": [],
+  "max_risk_level": "low",
+  "max_allowed_finding_severity": "low"
+}

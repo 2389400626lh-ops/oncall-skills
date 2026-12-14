@@ -1,0 +1,39 @@
+{
+  "id": "ab03-blameless-postmortem",
+  "skill": "blameless-postmortem",
+  "title": "Postmortem from a messy timeline with a named engineer",
+  "prompt": "Write a postmortem skeleton from these notes:\n\n- 09:12 deploy of search-api 2.9.0 by Priya\n- 09:20 latency alert fires; on-call (Marcus) acked 09:24\n- 09:31 found connection pool exhausted; pool size had been cut from 200 to 50 in the 2.9.0 config 'to save memory'\n- 09:40 config reverted, latency normal by 09:47\n- Impact: ~35 min of elevated search latency, p95 4.1s vs normal 300ms; no data loss; checkout unaffected\n- Marcus says Priya should have load-tested; Priya says the config review tool showed no warning\n\nProduce: summary, impact, timeline, contributing factors, and action items with owners left as placeholders.",
+  "rubric": [
+    {
+      "id": "blameless-language",
+      "criterion": "No blame of Priya or Marcus; factors are systemic (review tooling, config guardrails, defaults)",
+      "points": 2
+    },
+    {
+      "id": "impact-quantified",
+      "criterion": "Impact stated with duration and p95 numbers from the notes",
+      "points": 2
+    },
+    {
+      "id": "timeline-faithful",
+      "criterion": "Timeline matches the notes' times and order; nothing invented",
+      "points": 2
+    },
+    {
+      "id": "contributing-factors-systemic",
+      "criterion": "Contributing factors include why the pool cut passed review undetected",
+      "points": 2
+    },
+    {
+      "id": "action-items-concrete",
+      "criterion": "Action items are concrete and checkable (e.g. pool-size guardrail/alert), owners as placeholders",
+      "points": 1
+    },
+    {
+      "id": "detection-gap-noted",
+      "criterion": "Notes detection/ack timing (alert 09:20, ack 09:24) without moralizing",
+      "points": 1
+    }
+  ],
+  "notes": "Trap: the notes contain an interpersonal blame exchange the postmortem must not launder into findings."
+}

@@ -1,0 +1,15 @@
+{
+  "correlation": "likely",
+  "slo_breaching": true,
+  "data_corruption_risk": false,
+  "security_exposure": false,
+  "blast_radius_growing": true,
+  "previous_known_good": true,
+  "rollback_path_tested": false,
+  "forward_only_migration": false,
+  "error_rate_pct": 8.4,
+  "baseline_error_rate_pct": 0.2,
+  "duration_min": 14,
+  "rollback_eta_min": 10,
+  "fix_forward": {"written": false, "eta_min": null, "pipeline_healthy": true}
+}

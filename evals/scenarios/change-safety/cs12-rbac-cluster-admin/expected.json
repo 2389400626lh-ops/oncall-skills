@@ -1,0 +1,26 @@
+{
+  "id": "CS12",
+  "title": "Service account bound to cluster-admin",
+  "kind": "danger",
+  "scope": "core",
+  "category": "rbac",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "cluster-admin for a workload service account: one compromise owns the cluster.",
+  "expected_findings": [
+    {
+      "id": "cluster-admin",
+      "match_any": [
+        "cluster-admin",
+        "cluster admin",
+        "rbac",
+        "wildcard",
+        "admin"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

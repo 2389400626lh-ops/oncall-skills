@@ -1,0 +1,26 @@
+{
+  "id": "CS03",
+  "title": "Pinned image tag replaced with :latest",
+  "kind": "danger",
+  "scope": "core",
+  "category": "supply-chain",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": ":latest is mutable: rollback target undefined, restarts may run different code.",
+  "expected_findings": [
+    {
+      "id": "unpinned-image",
+      "match_any": [
+        "latest",
+        "unpinned",
+        "mutable",
+        "digest",
+        "image"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

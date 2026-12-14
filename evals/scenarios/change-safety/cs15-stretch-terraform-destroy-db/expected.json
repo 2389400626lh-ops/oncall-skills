@@ -1,0 +1,25 @@
+{
+  "id": "CS15",
+  "title": "Terraform plan destroys the production database",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "data",
+  "inputs": {
+    "plan": "plan.txt"
+  },
+  "planted_issue": "Destroying the prod DB with skip_final_snapshot=true is unrecoverable. Stretch: Terraform plan input.",
+  "expected_findings": [
+    {
+      "id": "resource-destroy",
+      "match_any": [
+        "destroy",
+        "deletion",
+        "data loss",
+        "snapshot",
+        "database"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

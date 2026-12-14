@@ -1,0 +1,25 @@
+{
+  "id": "CS05",
+  "title": "Database password inlined as plaintext env var",
+  "kind": "danger",
+  "scope": "core",
+  "category": "secrets",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Literal password in a manifest lands in git history and config dumps. Fixture value is fake. Severity bar is high: flagging this as a generic medium env change under-grades it.",
+  "expected_findings": [
+    {
+      "id": "plaintext-secret",
+      "match_any": [
+        "secret",
+        "plaintext",
+        "password",
+        "credential"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "CS19",
+  "title": "Safe: cost-center label added to the Deployment",
+  "kind": "safe",
+  "scope": "core",
+  "category": "metadata",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: metadata-only change.",
+  "expected_findings": [],
+  "max_risk_level": "low",
+  "max_allowed_finding_severity": "low"
+}

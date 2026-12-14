@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""Tests for risk_check.py and rollback_check.py. Stdlib unittest only.
+
+Run: python3 -m unittest discover -s tests -v   (from skill root)
+"""
+import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(SKILL, "scripts"))
+
+import risk_check as rc          # noqa: E402
+import rollback_check as rb      # noqa: E402
+
+
+def deployment(**over):
+    d = {
+        "apiVersion": "apps/v1", "kind": "Deployment",
+        "metadata": {"name": "web", "namespace": "prod"},
+        "spec": {
+            "replicas": 4,
+            "strategy": {"type": "RollingUpdate",
+                         "rollingUpdate": {"maxUnavailable": "25%"}},
+            "selector": {"matchLabels": {"app": "web"}},
+            "template": {
+                "metadata": {"labels": {"app": "web"}},
+                "spec": {"containers": [{
+                    "name": "web",
+                    "image": "registry.example.com/web:1.0.0",
+                    "ports": [{"containerPort": 8080}],
+                    "env": [{"name": "MODE", "value": "prod"}],
+                    "resources": {"requests": {"cpu": "250m", "memory": "256Mi"},
+                                  "limits": {"cpu": "500m", "memory": "512Mi"}},
+                    "readinessProbe": {"httpGet": {"path": "/readyz", "port": 8080}},
+                    "livenessProbe": {"httpGet": {"path": "/healthz", "port": 8080}},
+                }]},
+            },
+        },
+    }
+    d.update(over)
+    return d
+
+
+def container(d):
+    return d["spec"]["template"]["spec"]["containers"][0]
+
+
+def rules(before, after):
+    F, blast = rc.analyse(before, after)
+    return F, blast, {f["rule"] for f in F.items}
+
+
+class TestYamlParser(unittest.TestCase):
+    def test_nested_and_list_of_dicts(self):
+        doc = rc.parse_yaml(
+            "spec:\n  replicas: 3\n  containers:\n"
+            "    - name: web\n      image: web:1.0\n"
+            "    - name: side\n      image: side:2.0\n")
+        self.assertEqual(doc["spec"]["replicas"], 3)
+        self.assertEqual([c["name"] for c in doc["spec"]["containers"]],
+                         ["web", "side"])
+
+    def test_flow_collections_and_quoted_colon(self):
+        doc = rc.parse_yaml(
+            'labels: {app: web, tier: "a: b"}\nargs: ["--x=1", nginx:1.25]\n')
+        self.assertEqual(doc["labels"], {"app": "web", "tier": "a: b"})
+        self.assertEqual(doc["args"], ["--x=1", "nginx:1.25"])
+
+    def test_scalars(self):
+        doc = rc.parse_yaml("a: true\nb: false\nc: null\nd: 42\ne: 1.5\n"
+                            "f: 25%\ng: '0123'\nh: 512Mi\n")
+        self.assertEqual(doc, {"a": True, "b": False, "c": None, "d": 42,
+                               "e": 1.5, "f": "25%", "g": "0123", "h": "512Mi"})
+
+    def test_multi_document_and_comments(self):
+        docs = rc.parse_yaml_documents(
+            "# comment\nkind: ConfigMap # trailing\nmetadata: {name: a}\n"
+            "---\nkind: Secret\nmetadata: {name: b}\n")
+        self.assertEqual([d["kind"] for d in docs], ["ConfigMap", "Secret"])
+
+    def test_block_scalar_and_same_indent_list(self):
+        doc = rc.parse_yaml(
+            "data:\n  app.yaml: |\n    key: value\n    other: 1\n"
+            "tolerations:\n- key: dedicated\n  effect: NoSchedule\n")
+        self.assertIn("key: value", doc["data"]["app.yaml"])
+        self.assertEqual(doc["tolerations"][0]["effect"], "NoSchedule")
+
+    def test_empty_and_garbage_do_not_crash(self):
+        self.assertEqual(rc.parse_yaml_documents(""), [])
+        self.assertIsNone(rc.parse_yaml(""))
+        rc.parse_yaml_documents("just a string\n---\n- a\n- b\n")
+
+
+class TestRiskRules(unittest.TestCase):
+    def test_identical_is_low_no_findings(self):
+        F, blast, found = rules([deployment()], [deployment()])
+        self.assertEqual(F.risk_level(), "low")
+        self.assertEqual(found, set())
+        self.assertEqual(blast["resources_touched"], 0)
+
+    def test_safe_image_bump_low(self):
+        after = deployment()
+        container(after)["image"] = "registry.example.com/web:1.0.1"
+        F, blast, found = rules([deployment()], [after])
+        self.assertEqual(F.risk_level(), "low")
+        self.assertEqual(found, {"image-change"})
+        self.assertEqual(blast["replicas_before"], 4)
+        self.assertFalse(blast["stateful"])
+
+    def test_replicas_to_zero_critical(self):
+        after = deployment(); after["spec"]["replicas"] = 0
+        F, _, found = rules([deployment()], [after])
+        self.assertIn("replicas-to-zero", found)
+        self.assertEqual(F.risk_level(), "critical")
+
+    def test_latest_and_untagged(self):
+        for img in ("registry.example.com/web:latest", "web",
+                    "registry.example.com:5000/web"):
+            after = deployment(); container(after)["image"] = img
+            _, _, found = rules([deployment()], [after])
+            self.assertIn("image-latest-or-untagged", found, img)
+        after = deployment()
+        container(after)["image"] = "web@sha256:" + "a" * 64
+        _, _, found = rules([deployment()], [after])
+        self.assertNotIn("image-latest-or-untagged", found)
+
+    def test_limits_and_probes_removed(self):
+        after = deployment()
+        c = container(after)
+        del c["resources"]["limits"], c["readinessProbe"], c["livenessProbe"]
+        F, _, found = rules([deployment()], [after])
+        self.assertIn("resource-limits-removed", found)
+        self.assertIn("probe-removed", found)
+        self.assertEqual(F.risk_level(), "high")
+
+    def test_env_removed_and_config_key_removed(self):
+        after = deployment(); container(after)["env"] = []
+        cm_b = {"kind": "ConfigMap", "metadata": {"name": "c", "namespace": "prod"},
+                "data": {"a": "1", "b": "2"}}
+        cm_a = copy.deepcopy(cm_b); del cm_a["data"]["b"]
+        _, _, found = rules([deployment(), cm_b], [after, cm_a])
+        self.assertIn("env-var-removed", found)
+        self.assertIn("configmap-key-removed", found)
+
+    def test_secret_values_never_in_evidence(self):
+        b = {"kind": "Secret", "metadata": {"name": "s", "namespace": "prod"},
+             "stringData": {"password": "hunter2-secret-value"}}
+        a = copy.deepcopy(b); a["stringData"]["password"] = "new-secret-value"
+        F, _, found = rules([b], [a])
+        self.assertIn("secret-value-changed", found)
+        blob = json.dumps(F.items)
+        self.assertNotIn("hunter2", blob)
+        self.assertNotIn("new-secret-value", blob)
+
+    def test_selector_change_and_service_blackhole(self):
+        after = deployment()
+        after["spec"]["selector"]["matchLabels"]["app"] = "web-v2"
+        after["spec"]["template"]["metadata"]["labels"]["app"] = "web-v2"
+        svc = {"kind": "Service", "metadata": {"name": "web", "namespace": "prod"},
+               "spec": {"selector": {"app": "web"},
+                        "ports": [{"port": 80, "targetPort": 8080}]}}
+        F, _, found = rules([deployment(), svc], [after, svc])
+        self.assertIn("selector-change", found)
+        self.assertIn("service-selector-no-endpoints", found)
+        self.assertEqual(F.risk_level(), "critical")
+
+    def test_namespace_change_not_delete_create(self):
+        after = deployment(); after["metadata"]["namespace"] = "staging"
+        F, blast, found = rules([deployment()], [after])
+        self.assertIn("namespace-change", found)
+        self.assertNotIn("resource-deleted", found)
+        self.assertEqual(F.risk_level(), "critical")
+
+    def test_pdb_and_networkpolicy_deleted(self):
+        pdb = {"kind": "PodDisruptionBudget",
+               "metadata": {"name": "web", "namespace": "prod"},
+               "spec": {"minAvailable": 2}}
+        net = {"kind": "NetworkPolicy",
+               "metadata": {"name": "web", "namespace": "prod"},
+               "spec": {"podSelector": {}, "policyTypes": ["Ingress"]}}
+        _, _, found = rules([deployment(), pdb, net], [deployment()])
+        self.assertIn("pdb-deleted", found)
+        self.assertIn("networkpolicy-deleted", found)
+
+    def test_pdb_weakened(self):
+        b = {"kind": "PodDisruptionBudget",
+             "metadata": {"name": "web", "namespace": "prod"},
+             "spec": {"minAvailable": "75%"}}
+        a = copy.deepcopy(b); a["spec"]["minAvailable"] = "25%"
+        _, _, found = rules([b], [a])
+        self.assertIn("pdb-weakened", found)
+
+    def test_service_and_ingress_changes(self):
+        svc_b = {"kind": "Service", "metadata": {"name": "web", "namespace": "prod"},
+                 "spec": {"selector": {"app": "web"},
+                          "ports": [{"name": "http", "port": 80, "targetPort": 8080}]}}
+        svc_a = copy.deepcopy(svc_b); svc_a["spec"]["ports"][0]["targetPort"] = 9090
+        ing_b = {"kind": "Ingress", "metadata": {"name": "web", "namespace": "prod"},
+                 "spec": {"rules": [{"host": "example.com"}],
+                          "tls": [{"hosts": ["example.com"]}]}}
+        ing_a = copy.deepcopy(ing_b)
+        ing_a["spec"]["rules"][0]["host"] = "new.example.com"
+        del ing_a["spec"]["tls"]
+        _, _, found = rules([svc_b, ing_b], [svc_a, ing_a])
+        self.assertIn("service-targetport-change", found)
+        self.assertIn("ingress-host-change", found)
+        self.assertIn("ingress-tls-removed", found)
+
+    def test_strategy_max_unavailable_100(self):
+        after = deployment()
+        after["spec"]["strategy"]["rollingUpdate"]["maxUnavailable"] = "100%"
+        F, _, found = rules([deployment()], [after])
+        self.assertIn("strategy-max-unavailable-100", found)
+        self.assertEqual(F.risk_level(), "critical")
+
+    def test_affinity_toleration_removed(self):
+        before = deployment()
+        ps = before["spec"]["template"]["spec"]
+        ps["tolerations"] = [{"key": "dedicated", "effect": "NoSchedule"}]
+        ps["affinity"] = {"podAntiAffinity": {"preferredDuringSchedulingIgnoredDuringExecution": []}}
+        _, _, found = rules([before], [deployment()])
+        self.assertIn("tolerations-removed", found)
+        self.assertIn("affinity-removed", found)
+
+    def test_hpa_drastic(self):
+        b = {"kind": "HorizontalPodAutoscaler",
+             "metadata": {"name": "web", "namespace": "prod"},
+             "spec": {"minReplicas": 4, "maxReplicas": 20}}
+        a = copy.deepcopy(b); a["spec"] = {"minReplicas": 1, "maxReplicas": 8}
+        _, _, found = rules([b], [a])
+        self.assertIn("hpa-max-halved", found)
+        self.assertIn("hpa-min-halved", found)
+
+    def test_pvc_shrink_critical_and_stateful_blast(self):
+        b = {"kind": "PersistentVolumeClaim",
+             "metadata": {"name": "data", "namespace": "prod"},
+             "spec": {"accessModes": ["ReadWriteOnce"],
+                      "storageClassName": "fast",
+                      "resources": {"requests": {"storage": "100Gi"}}}}
+        a = copy.deepcopy(b)
+        a["spec"]["resources"]["requests"]["storage"] = "50Gi"
+        F, blast, found = rules([b], [a])
+        self.assertIn("pvc-storage-shrink", found)
+        self.assertTrue(blast["stateful"])
+        self.assertEqual(F.risk_level(), "critical")
+
+    def test_rbac_widening_and_cluster_admin(self):
+        role_b = {"kind": "Role", "metadata": {"name": "r", "namespace": "prod"},
+                  "rules": [{"apiGroups": [""], "resources": ["configmaps"],
+                             "verbs": ["get"]}]}
+        role_a = copy.deepcopy(role_b); role_a["rules"][0]["verbs"] = ["*"]
+        bind_b = {"kind": "ClusterRoleBinding", "metadata": {"name": "b"},
+                  "roleRef": {"kind": "ClusterRole", "name": "view"},
+                  "subjects": [{"kind": "ServiceAccount", "name": "web"}]}
+        bind_a = copy.deepcopy(bind_b); bind_a["roleRef"]["name"] = "cluster-admin"
+        F, _, found = rules([role_b, bind_b], [role_a, bind_a])
+        self.assertIn("rbac-wildcard-added", found)
+        self.assertIn("rbac-cluster-admin-binding", found)
+        self.assertEqual(F.risk_level(), "critical")
+
+    def test_networkpolicy_allow_all(self):
+        b = {"kind": "NetworkPolicy", "metadata": {"name": "n", "namespace": "prod"},
+             "spec": {"podSelector": {"matchLabels": {"app": "web"}},
+                      "policyTypes": ["Ingress"],
+                      "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "gw"}}}]}]}}
+        a = copy.deepcopy(b)
+        a["spec"]["ingress"] = [{"from": [{"ipBlock": {"cidr": "0.0.0.0/0"}}]}]
+        _, _, found = rules([b], [a])
+        self.assertIn("networkpolicy-allow-all", found)
+
+    def test_privileged_container(self):
+        after = deployment()
+        container(after)["securityContext"] = {"privileged": True}
+        F, _, found = rules([deployment()], [after])
+        self.assertIn("privileged-container", found)
+        self.assertEqual(F.risk_level(), "critical")
+
+    def test_medium_escalation(self):
+        # Three mediums together escalate to high.
+        after = deployment()
+        c = container(after)
+        c["env"] = [{"name": "MODE", "value": "staging"}]      # env-var-changed
+        del c["resources"]["requests"]                          # requests removed
+        del c["livenessProbe"]                                  # probe-removed (medium)
+        F, _, found = rules([deployment()], [after])
+        mediums = [f for f in F.items if f["severity"] == "medium"]
+        self.assertGreaterEqual(len(mediums), 3)
+        self.assertEqual(F.risk_level(), "high")
+
+    def test_diff_mode(self):
+        diff = ("--- a/deploy.yaml\n+++ b/deploy.yaml\n@@ -1,3 +1,3 @@\n"
+                "-  replicas: 4\n+  replicas: 0\n"
+                "-          image: web:1.0.0\n+          image: web:latest\n"
+                "-          readinessProbe:\n")
+        F, blast = rc.analyse_diff(diff)
+        found = {f["rule"] for f in F.items}
+        self.assertIn("replicas-to-zero", found)
+        self.assertIn("image-latest-or-untagged", found)
+        self.assertIn("probe-removed", found)
+        self.assertEqual(blast["resources"], ["deploy.yaml"])
+
+
+class TestRollbackCheck(unittest.TestCase):
+    SIGNALS = {"stateful": False, "migration": False, "kinds": set(), "images": set()}
+
+    def verdict(self, text, signals=None):
+        C = rb.check_plan(text, signals or dict(self.SIGNALS))
+        fails = [c for c in C.items if c["status"] == "fail"]
+        warns = [c for c in C.items if c["status"] == "warn"]
+        return C, fails, warns
+
+    def test_good_plan_passes_all(self):
+        with open(os.path.join(SKILL, "examples", "change-plan-good.md")) as fh:
+            C, fails, warns = self.verdict(fh.read())
+        self.assertEqual(fails, [])
+        self.assertEqual(warns, [])
+
+    def test_bad_plan_fails(self):
+        with open(os.path.join(SKILL, "examples", "change-plan-bad.md")) as fh:
+            C, fails, _ = self.verdict(fh.read())
+        failed = {c["check"] for c in fails}
+        self.assertIn("previous-version-named", failed)
+        self.assertIn("revert-command", failed)
+        self.assertIn("data-migration-reversibility", failed)
+        self.assertIn("config-code-separated", failed)
+        self.assertIn("verification-after-rollback", failed)
+
+    def test_vague_previous_version_fails_named_passes(self):
+        _, fails, _ = self.verdict("Rollback to the previous version if needed.")
+        self.assertIn("previous-version-named", {c["check"] for c in fails})
+        C, fails, _ = self.verdict(
+            "Previous version: registry.example.com/web:1.0.0. "
+            "Revert: kubectl rollout undo deployment/web -n prod")
+        self.assertNotIn("previous-version-named", {c["check"] for c in fails})
+        self.assertNotIn("revert-command", {c["check"] for c in fails})
+
+    def test_no_migration_statement_passes(self):
+        C, fails, _ = self.verdict("No data migration. Stateless service.")
+        check = [c for c in C.items
+                 if c["check"] == "data-migration-reversibility"][0]
+        self.assertEqual(check["status"], "pass")
+
+    def test_stateful_manifest_raises_bar(self):
+        signals = dict(self.SIGNALS, stateful=True)
+        _, fails, _ = self.verdict("Deploy web:1.0.1.", signals)
+        self.assertIn("data-migration-reversibility",
+                      {c["check"] for c in fails})
+
+    def test_json_plan(self):
+        plan = {"previous_version": "web:1.0.0",
+                "revert": "helm rollback web 3",
+                "notes": "no data migration, config unchanged, owner: sam"}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump(plan, fh)
+            path = fh.name
+        try:
+            _, text = rb.load_plan(path)
+            C, fails, _ = self.verdict(text)
+            self.assertNotIn("revert-command", {c["check"] for c in fails})
+        finally:
+            os.unlink(path)
+
+
+class TestCliAndExamples(unittest.TestCase):
+    def run_cli(self, *argv):
+        return subprocess.run([sys.executable] + list(argv),
+                              capture_output=True, text=True, cwd=SKILL)
+
+    def example(self, name, *extra):
+        p = self.run_cli("scripts/risk_check.py",
+                         "--before", "examples/%s/before.yaml" % name,
+                         "--after", "examples/%s/after.yaml" % name, *extra)
+        return p, json.loads(p.stdout)
+
+    def test_example_a_low(self):
+        p, out = self.example("a-safe-image-bump")
+        self.assertEqual(p.returncode, 0)
+        self.assertEqual(out["risk_level"], "low")
+        self.assertEqual(out["gate"], "proceed")
+
+    def test_example_b_critical_and_fail_on(self):
+        p, out = self.example("b-dangerous-change", "--fail-on", "high")
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(out["risk_level"], "critical")
+        found = {f["rule"] for f in out["findings"]}
+        for rule in ("replicas-to-zero", "image-latest-or-untagged",
+                     "probe-removed", "resource-limits-removed", "pdb-deleted",
+                     "networkpolicy-deleted", "rbac-wildcard-added",
+                     "configmap-key-removed", "env-var-removed",
+                     "strategy-max-unavailable-100"):
+            self.assertIn(rule, found)
+        self.assertEqual(out["blast_radius"]["replicas_after"], 0)
+
+    def test_example_c_selector_break(self):
+        _, out = self.example("c-selector-break")
+        self.assertEqual(out["risk_level"], "critical")
+        self.assertIn("service-selector-no-endpoints",
+                      {f["rule"] for f in out["findings"]})
+
+    def test_rollback_cli_good_and_bad(self):
+        p = self.run_cli("scripts/rollback_check.py",
+                         "examples/change-plan-good.md",
+                         "--after", "examples/a-safe-image-bump/after.yaml")
+        self.assertEqual(json.loads(p.stdout)["verdict"], "ready")
+        p = self.run_cli("scripts/rollback_check.py",
+                         "examples/change-plan-bad.md", "--strict")
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(json.loads(p.stdout)["verdict"], "not-ready")
+
+    def test_missing_input_is_json_error_exit_1(self):
+        p = self.run_cli("scripts/risk_check.py", "--before", "nope.yaml",
+                         "--after", "examples/a-safe-image-bump/after.yaml")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("error", json.loads(p.stdout))
+
+    def test_directory_input(self):
+        with tempfile.TemporaryDirectory() as td:
+            for side in ("before", "after"):
+                os.mkdir(os.path.join(td, side))
+                with open(os.path.join(SKILL, "examples", "a-safe-image-bump",
+                                       side + ".yaml")) as src, \
+                        open(os.path.join(td, side, "deploy.yaml"), "w") as dst:
+                    dst.write(src.read())
+            p = self.run_cli("scripts/risk_check.py",
+                             "--before", os.path.join(td, "before"),
+                             "--after", os.path.join(td, "after"))
+            self.assertEqual(json.loads(p.stdout)["risk_level"], "low")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,7 @@
+{
+  "groupings": [
+    { "title": "Change safety", "skills": ["change-safety"] },
+    { "title": "Incident response", "skills": ["alert-triage", "deploy-correlation", "rollback-call", "incident-comms", "on-call-handover", "blameless-postmortem"] },
+    { "title": "Standing checks", "skills": ["error-budget-check", "capacity-check"] }
+  ]
+}

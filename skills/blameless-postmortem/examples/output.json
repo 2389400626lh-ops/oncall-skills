@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "errors": 0,
+  "warnings": 0,
+  "sections_found": [
+    "action_items",
+    "impact",
+    "root_causes",
+    "summary",
+    "timeline",
+    "what_went_badly",
+    "what_went_well"
+  ],
+  "action_items": 3,
+  "findings": []
+}

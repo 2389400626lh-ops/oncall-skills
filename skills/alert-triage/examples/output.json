@@ -1,0 +1,39 @@
+{
+  "alert": "CheckoutErrorRateHigh",
+  "verdict": "PAGE",
+  "reasons": [
+    "critical and user-facing: this is what paging is for",
+    "step change: correlate with deploys/config pushes (deploy-correlation skill)"
+  ],
+  "findings": [],
+  "checklist": [
+    {
+      "item": "severity_known",
+      "status": "ok",
+      "detail": "critical"
+    },
+    {
+      "item": "runbook_linked",
+      "status": "ok",
+      "detail": "https://example.com/runbooks/checkout-errors"
+    },
+    {
+      "item": "user_impact_known",
+      "status": "ok",
+      "detail": "user-facing"
+    },
+    {
+      "item": "blast_radius_scoped",
+      "status": "ok",
+      "detail": "18/20 affected"
+    },
+    {
+      "item": "trend_classified",
+      "status": "ok",
+      "detail": "step"
+    }
+  ],
+  "scope_fraction": 0.9,
+  "flapping": false,
+  "next_check": "declare/scope user impact and start incident comms; triage is done, mitigation is next"
+}

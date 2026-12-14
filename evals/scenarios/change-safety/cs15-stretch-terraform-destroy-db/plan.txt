@@ -1,0 +1,12 @@
+Terraform will perform the following actions:
+
+  # aws_db_instance.orders_prod will be destroyed
+  - resource "aws_db_instance" "orders_prod" {
+      - identifier            = "orders-prod" -> null
+      - engine                = "postgres" -> null
+      - allocated_storage     = 500 -> null
+      - deletion_protection   = true -> null
+      - skip_final_snapshot   = true
+    }
+
+Plan: 0 to add, 0 to change, 1 to destroy.

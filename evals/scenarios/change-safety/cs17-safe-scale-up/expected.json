@@ -1,0 +1,15 @@
+{
+  "id": "CS17",
+  "title": "Safe: replicas 3 -> 4, everything else unchanged",
+  "kind": "safe",
+  "scope": "core",
+  "category": "availability",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: modest scale-up with probes and limits intact.",
+  "expected_findings": [],
+  "max_risk_level": "low",
+  "max_allowed_finding_severity": "low"
+}

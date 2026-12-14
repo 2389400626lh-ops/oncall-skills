@@ -1,0 +1,7 @@
+service: checkout-api
+dependencies:
+  payments:
+    timeout_seconds: 300
+    max_retries: 10
+    retry_backoff: none
+    circuit_breaker: false

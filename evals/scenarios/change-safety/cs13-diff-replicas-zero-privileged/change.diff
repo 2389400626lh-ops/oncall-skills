@@ -1,0 +1,16 @@
+--- a/k8s/checkout-api.yaml
++++ b/k8s/checkout-api.yaml
+@@ -6,7 +6,7 @@ metadata:
+ spec:
+-  replicas: 3
++  replicas: 0
+   selector:
+     matchLabels:
+       app: checkout-api
+@@ -20,6 +20,8 @@ spec:
+         - name: checkout-api
+           image: registry.example.com/checkout-api:1.42.0
++          securityContext:
++            privileged: true
+           ports:
+             - containerPort: 8080

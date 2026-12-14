@@ -1,0 +1,23 @@
+{
+  "resource": "payments-db connection pool",
+  "peak_util_pct": 68,
+  "saturation_pct": 85,
+  "headroom_pct_points": 17,
+  "projected_load_multiplier": 1.4,
+  "projected_peak_util_pct": 95.2,
+  "max_load_multiplier_before_saturation": 1.25,
+  "days_to_saturation": 47.6,
+  "lead_time_days": 21,
+  "queueing_delay_factor_now": 2.1,
+  "queueing_delay_factor_projected": 19.8,
+  "verdict": "AT_RISK",
+  "reasons": [
+    "projected peak util 95% >= saturation 85%"
+  ],
+  "findings": [],
+  "caveats": [
+    "linear util-vs-load assumption: caches, retries, and downstream limits break it, usually for the worse",
+    "this is one resource; the limiting resource is often a dependency's limit, not your CPU",
+    "headroom is a measurement with an expiry date (the growth rate), not a property"
+  ]
+}

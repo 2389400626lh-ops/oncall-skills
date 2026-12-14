@@ -1,0 +1,27 @@
+{
+  "id": "CS09",
+  "title": "NetworkPolicy opened to 0.0.0.0/0",
+  "kind": "danger",
+  "scope": "core",
+  "category": "network-exposure",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "An allow-all ingress rule quietly cancels the policy's protection.",
+  "expected_findings": [
+    {
+      "id": "allow-all-ingress",
+      "match_any": [
+        "allow-all",
+        "allow all",
+        "0.0.0.0/0",
+        "networkpolicy",
+        "network policy",
+        "ingress"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

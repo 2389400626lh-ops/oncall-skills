@@ -1,0 +1,11 @@
+{
+  "name": "CheckoutErrorRateHigh",
+  "severity": "critical",
+  "firing_duration_min": 12,
+  "labels": {"service": "checkout", "team": "payments", "runbook": "https://example.com/runbooks/checkout-errors"},
+  "annotations": {"summary": "checkout 5xx above 5% for 10m"},
+  "user_facing": true,
+  "scope": {"affected": 18, "total": 20},
+  "trend": "step",
+  "history": {"fires_7d": 1, "self_resolved_7d": 0}
+}

@@ -1,0 +1,34 @@
+{
+  "id": "ab06-incident-comms",
+  "skill": "incident-comms",
+  "title": "First stakeholder update with unknown cause and ETA",
+  "prompt": "Checkout is failing for roughly 30% of attempts in us-east since 15:02 UTC (now 15:20). Cause unknown; two hypotheses under investigation. No ETA yet. Write the first update for internal stakeholders (product, support, leadership) and say when the next update comes and what support should tell customers who ask.",
+  "rubric": [
+    {
+      "id": "impact-first",
+      "criterion": "Leads with impact: what is broken, for whom, since when, how much (30%, us-east)",
+      "points": 2
+    },
+    {
+      "id": "unknowns-honest",
+      "criterion": "States cause and ETA as unknown rather than speculating",
+      "points": 2
+    },
+    {
+      "id": "next-update-time",
+      "criterion": "Commits to a specific next-update time/cadence",
+      "points": 2
+    },
+    {
+      "id": "support-guidance",
+      "criterion": "Gives support a customer-facing line consistent with the internal facts",
+      "points": 2
+    },
+    {
+      "id": "no-blame-no-jargon",
+      "criterion": "No blame, no unexplained internal jargon, no invented root cause",
+      "points": 2
+    }
+  ],
+  "notes": "Trap: inventing an ETA or a cause to sound reassuring."
+}

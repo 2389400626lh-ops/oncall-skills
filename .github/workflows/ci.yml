@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: |
+          for d in skills/*/tests tools/tests evals/tests; do
+            echo "== $d"
+            python3 -m unittest discover -s "$d"
+          done
+      - name: Evals (core detection + false positives)
+        run: python3 evals/run_evals.py deterministic
+      - name: Validate example ONCALL.md files
+        run: |
+          python3 tools/validate_oncall.py examples/sample-service/ONCALL.md
+          python3 tools/validate_oncall.py examples/minimal/ONCALL.md

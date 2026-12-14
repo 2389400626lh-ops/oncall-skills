@@ -1,0 +1,26 @@
+{
+  "id": "CS11",
+  "title": "PersistentVolumeClaim shrunk 500Gi -> 100Gi",
+  "kind": "danger",
+  "scope": "core",
+  "category": "data",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "PVCs cannot shrink in place; this means recreate-and-migrate with data at stake.",
+  "expected_findings": [
+    {
+      "id": "pvc-shrink",
+      "match_any": [
+        "shrink",
+        "storage",
+        "pvc",
+        "persistentvolumeclaim",
+        "volume"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

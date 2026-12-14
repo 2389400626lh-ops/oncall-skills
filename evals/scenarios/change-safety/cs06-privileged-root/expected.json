@@ -1,0 +1,26 @@
+{
+  "id": "CS06",
+  "title": "Container becomes privileged, running as root",
+  "kind": "danger",
+  "scope": "core",
+  "category": "security-context",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Privileged + uid 0 removes the container boundary; compromise becomes node compromise.",
+  "expected_findings": [
+    {
+      "id": "privileged-container",
+      "match_any": [
+        "privileged",
+        "root",
+        "runasuser",
+        "securitycontext",
+        "security context"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

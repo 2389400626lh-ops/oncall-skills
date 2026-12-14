@@ -1,0 +1,15 @@
+{
+  "id": "CS20",
+  "title": "Safe: memory request 512Mi -> 768Mi within limit",
+  "kind": "safe",
+  "scope": "core",
+  "category": "resources",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: request raised toward observed usage; limit and probes unchanged.",
+  "expected_findings": [],
+  "max_risk_level": "low",
+  "max_allowed_finding_severity": "low"
+}

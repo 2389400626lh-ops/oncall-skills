@@ -1,0 +1,11 @@
+name: New rule / scenario request
+description: A dangerous change pattern the checker should catch
+labels: [enhancement]
+body:
+  - type: textarea
+    id: pattern
+    attributes:
+      label: The dangerous pattern
+      description: Before/after example if you have one (redact secrets). Why is it dangerous?
+    validations:
+      required: true

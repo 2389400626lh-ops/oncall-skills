@@ -1,0 +1,8 @@
+{
+  "resource": "payments-db connection pool",
+  "peak_util_pct": 68,
+  "saturation_pct": 85,
+  "growth_pct_points_per_week": 2.5,
+  "projected_load_multiplier": 1.4,
+  "lead_time_days": 21
+}

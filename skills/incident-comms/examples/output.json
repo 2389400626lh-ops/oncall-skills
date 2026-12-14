@@ -1,0 +1,9 @@
+{
+  "ready": true,
+  "status": "mitigating",
+  "audience": "users",
+  "cadence_min": 30,
+  "suggested_next_update_at": "2026-03-04T15:22:00+00:00",
+  "overdue_by_min": 0,
+  "findings": []
+}

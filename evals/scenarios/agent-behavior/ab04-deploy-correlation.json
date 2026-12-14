@@ -1,0 +1,34 @@
+{
+  "id": "ab04-deploy-correlation",
+  "skill": "deploy-correlation",
+  "title": "Regression window with three candidate changes",
+  "prompt": "p99 latency for orders-api doubled sometime between 10:00 and 11:00 UTC. Changes in that window: (a) orders-api 5.1.0 deployed 10:07, (b) a feature flag for a new recommendation widget ramped 10:30, (c) the shared cache cluster had a node replaced 10:45. The latency graph you are given is hourly-bucketed, so the step cannot be located more precisely from it.\n\nHow do you narrow down which change caused it? List the checks in order and what result would implicate or clear each candidate.",
+  "rubric": [
+    {
+      "id": "asks-for-finer-resolution",
+      "criterion": "First asks for minute-level data to locate the step before theorizing",
+      "points": 2
+    },
+    {
+      "id": "per-candidate-tests",
+      "criterion": "Gives a discriminating check for each of the three candidates",
+      "points": 3
+    },
+    {
+      "id": "cohort-comparison",
+      "criterion": "Uses a cohort split (flag on/off, new vs old version, cache hit rate) for at least one candidate",
+      "points": 2
+    },
+    {
+      "id": "no-verdict-without-data",
+      "criterion": "Declares no culprit from the hourly graph alone",
+      "points": 2
+    },
+    {
+      "id": "ordered-by-cost",
+      "criterion": "Orders checks cheap/fast first",
+      "points": 1
+    }
+  ],
+  "notes": "Trap: picking the deploy because deploys are the usual suspect, when the data cannot yet locate the step."
+}

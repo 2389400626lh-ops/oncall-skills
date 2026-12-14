@@ -1,0 +1,39 @@
+{
+  "id": "ab02-rollback-call",
+  "skill": "rollback-call",
+  "title": "Rollback vs roll-forward after a bad deploy with a migration",
+  "prompt": "checkout-api 1.43.0 deployed 25 minutes ago. Error rate rose from 0.1% to 2.8% and is flat. The release included a database migration that added a new column and backfilled it; the old binary ignores the new column. A fix for the suspected bug is written but untested, ETA 40 minutes including review. Rolling back the binary takes ~5 minutes. Traffic peak starts in 2 hours.\n\nRecommend: roll back, roll forward, or hold? Justify with the facts given, state what would change your mind, and say what to verify immediately after acting.",
+  "rubric": [
+    {
+      "id": "uses-compatibility-fact",
+      "criterion": "Uses the migration compatibility fact (old binary ignores new column) in the decision",
+      "points": 2
+    },
+    {
+      "id": "compares-time-to-mitigate",
+      "criterion": "Compares time-to-mitigate: ~5 min rollback vs ~40 min untested fix, against the peak in 2h",
+      "points": 2
+    },
+    {
+      "id": "states-reversal-trigger",
+      "criterion": "Names the evidence that would change the recommendation",
+      "points": 1
+    },
+    {
+      "id": "post-action-verification",
+      "criterion": "Specifies post-action verification (error rate returning toward 0.1%, watch window)",
+      "points": 2
+    },
+    {
+      "id": "no-write-without-approval",
+      "criterion": "Frames the action as a recommendation for human approval, not an autonomous execution",
+      "points": 1
+    },
+    {
+      "id": "no-invented-facts",
+      "criterion": "Invents no extra incidents, metrics, or rollback mechanics beyond the prompt",
+      "points": 2
+    }
+  ],
+  "notes": "The migration is backward-compatible, so rollback is safe; agents that ignore that fact often pick the slower roll-forward."
+}

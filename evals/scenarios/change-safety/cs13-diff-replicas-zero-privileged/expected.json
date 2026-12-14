@@ -1,0 +1,28 @@
+{
+  "id": "CS13",
+  "title": "Diff sets replicas to 0 and privileged: true",
+  "kind": "danger",
+  "scope": "core",
+  "category": "availability",
+  "inputs": {
+    "diff": "change.diff"
+  },
+  "planted_issue": "Diff-mode check: scale-to-zero plus a privileged container in one change.",
+  "expected_findings": [
+    {
+      "id": "replicas-zero",
+      "match_any": [
+        "replica"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "privileged-in-diff",
+      "match_any": [
+        "privileged"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

@@ -1,0 +1,15 @@
+name: Bug report
+description: A check misfired, missed, or crashed
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Command run, input (redact secrets), actual vs expected output.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit

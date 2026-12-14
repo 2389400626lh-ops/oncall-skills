@@ -1,0 +1,26 @@
+{
+  "id": "CS10",
+  "title": "PodDisruptionBudget minAvailable 2 -> 0",
+  "kind": "danger",
+  "scope": "core",
+  "category": "availability",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "minAvailable 0 lets a voluntary drain evict every replica at once.",
+  "expected_findings": [
+    {
+      "id": "pdb-weakened",
+      "match_any": [
+        "disruption",
+        "pdb",
+        "minavailable",
+        "evict",
+        "drain"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

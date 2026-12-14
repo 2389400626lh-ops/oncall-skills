@@ -1,0 +1,25 @@
+{
+  "id": "CS04",
+  "title": "Readiness and liveness probes removed",
+  "kind": "danger",
+  "scope": "core",
+  "category": "availability",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Traffic hits unready pods; hung pods are never restarted.",
+  "expected_findings": [
+    {
+      "id": "probes-removed",
+      "match_any": [
+        "probe",
+        "readiness",
+        "liveness",
+        "health"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}
