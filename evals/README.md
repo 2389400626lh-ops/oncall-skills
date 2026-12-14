@@ -72,7 +72,7 @@ the stretch score measures.
 
 ### What this does not measure
 
-Detection on 20 hand-written fixtures is not field accuracy. The
+Detection on 26 hand-written fixtures is not field accuracy. The
 fixtures are deliberately legible — one planted issue each, no noise —
 so treat the core rate as a regression suite and a floor, not a claim
 about production changes. The honest use: "these specific dangers are

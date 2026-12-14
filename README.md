@@ -18,7 +18,7 @@ Start with `change-safety`, the flagship. Then ask your agent:
 - *"This alert is firing. Page, watch, or noise?"*
 - *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
-Proof, not promises: the change-safety checker passes **26/26 published eval scenarios** (14/14 core planted dangers, 14/14 stretch, **0/6 false positives** on safe controls), and **163 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
+Proof, not promises: the change-safety checker passes **26/26 published eval scenarios** (14/14 core findings, 14/14 stretch findings, **0/6 false positives** on safe controls), and **163 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
 Same dangerous manifest change, two reviews — replicas 6 → 0, wildcard RBAC verbs, `retry_budget` key removed, PDB deleted ([full example](skills/change-safety/examples/b-dangerous-change/)):
 
@@ -28,7 +28,7 @@ Same dangerous manifest change, two reviews — replicas 6 → 0, wildcard RBAC 
 | Nothing blocks the merge: no exit code, nothing for CI to gate on | **13 findings**, incl. `rbac-wildcard-added` and `replicas-to-zero` (critical), `configmap-key-removed`, `pdb-deleted` (high) |
 | Accuracy is unmeasured — you find out what it misses in production | `exit=2` under `--fail-on high`; accuracy published: 26/26 eval scenarios, 0/6 false positives |
 
-![change-safety demo](docs/demo.gif)
+![Terminal demo: change-safety flags a dangerous manifest change as critical with 13 findings and exit code 2](docs/demo.gif)
 
 ## Try it in 60 seconds, no install
 
@@ -85,7 +85,7 @@ Prose is advice. Every skill here pairs its `SKILL.md` judgment with a determini
 
 | Skill | Use when | Executable check |
 |---|---|---|
-| [`change-safety`](skills/change-safety/SKILL.md) | Before any prod change ships | `risk_check.py` (~45 rules, blast radius, CI gate) + `rollback_check.py` (plan completeness) |
+| [`change-safety`](skills/change-safety/SKILL.md) | Before any prod change ships | `risk_check.py` (76 named rules, blast radius, CI gate) + `rollback_check.py` (plan completeness) |
 | [`alert-triage`](skills/alert-triage/SKILL.md) | An alert fires | `triage_check.py` — PAGE / WATCH / NOISE with reasons |
 | [`deploy-correlation`](skills/deploy-correlation/SKILL.md) | Regression starts, deploy suspected | `correlate.py` — window + diff-touch verdict, causation caveats |
 | [`rollback-call`](skills/rollback-call/SKILL.md) | Roll back, forward, or hold? | `rollback_decision.py` — rule trace, escalates on forward-only migrations |
@@ -121,7 +121,7 @@ python3 tools/validate_oncall.py path/to/ONCALL.md
 
 **Does it act on production?** No. Every check is read-only and local — it reads files or JSON facts you give it and prints a verdict. It never rolls back, silences an alert, or pushes config. High/critical findings stop for human approval by design.
 
-**A clean check means the change is safe?** No. It means none of the ~45 known-danger patterns fired. The eval scenarios are ones we wrote — a floor test, not proof against unseen change shapes. Canary and a human read still apply; the known gaps are listed in [evals/EVALS.md](evals/EVALS.md).
+**A clean check means the change is safe?** No. It means none of the 76 known-danger patterns fired. The eval scenarios are ones we wrote — a floor test, not proof against unseen change shapes. Canary and a human read still apply; the known gaps are listed in [evals/EVALS.md](evals/EVALS.md).
 
 **Do I need Kubernetes?** Only `change-safety` speaks manifests, and it also reads plan text (destructive DDL, Terraform destroys) and app-config diffs. The other skills take JSON facts about an alert, a deploy window, an error budget — no cluster access, no credentials.
 
@@ -133,12 +133,12 @@ python3 tools/validate_oncall.py path/to/ONCALL.md
 
 ## Evals
 
-[evals/](evals/) holds the methodology, 25 change-safety scenarios, 6 agent-behavior rubrics, and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
+[evals/](evals/) holds the methodology, 26 change-safety scenarios, 6 agent-behavior rubrics (guided-vs-unguided runs not yet published — see EVALS.md), and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
 
 ## Contributing
 
-New rules, scenarios, and skills welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Every check needs a test; every eval claim needs a reproducible run. Questions and war stories: [Discussions](https://github.com/aniketatgithub/oncall-skills/discussions).
+New rules, scenarios, and skills welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), or start from a [good first issue](https://github.com/aniketatgithub/oncall-skills/labels/good%20first%20issue). Every check needs a test; every eval claim needs a reproducible run. Questions and war stories: [Discussions](https://github.com/aniketatgithub/oncall-skills/discussions).
 
 Maintained by [Aniket Kumar Tikariha](https://github.com/aniketatgithub), a production engineer. MIT licensed.
 
-**Follow along:** Watch → *Releases only* for new rules and eval results (v0.2 brings agent-behavior eval numbers — guided vs. unguided runs, published either way). Ran the checker on a real change? [Post a change the checker caught (or missed)](https://github.com/aniketatgithub/oncall-skills/discussions/10) — real artifacts become new rules. If this would have stopped a page for you, a star helps other on-call engineers find it.
+**Follow along:** Watch → *Releases only* ([releases](https://github.com/aniketatgithub/oncall-skills/releases)) for new rules and eval results (v0.2 brings agent-behavior eval numbers — guided vs. unguided runs, published either way). Ran the checker on a real change? [Post a change the checker caught (or missed)](https://github.com/aniketatgithub/oncall-skills/discussions/10) — real artifacts become new rules. If this would have stopped a page for you, a star helps other on-call engineers find it.

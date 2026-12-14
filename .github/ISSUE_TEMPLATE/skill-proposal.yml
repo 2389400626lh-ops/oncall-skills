@@ -1,0 +1,23 @@
+name: New skill proposal
+description: Propose a new on-call skill (judgment + executable check)
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: moment
+    attributes:
+      label: The on-call moment
+      description: When does this fire, and what goes wrong today without it? Generalised examples only — no employer specifics.
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: The executable check
+      description: What deterministic script (Python 3 stdlib, JSON out, read-only) would the skill run? If judgment-only, say why.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example input and verdict
+      description: A concrete before/after, alert, or fact set, and the verdict the check should print.
