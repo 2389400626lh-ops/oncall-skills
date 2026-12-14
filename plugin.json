@@ -1,0 +1,11 @@
+{
+  "name": "oncall-skills",
+  "displayName": "Oncall Skills",
+  "version": "0.1.0",
+  "description": "Production-engineering judgment for AI coding agents: change-safety checks, alert triage, deploy correlation, rollback calls, error budgets, capacity, incident comms, handover, and blameless postmortems — each with a deterministic executable check.",
+  "author": { "name": "Aniket Kumar Tikariha", "url": "https://github.com/aniketatgithub" },
+  "homepage": "https://github.com/aniketatgithub/oncall-skills",
+  "repository": "https://github.com/aniketatgithub/oncall-skills",
+  "license": "MIT",
+  "keywords": ["sre", "on-call", "production-engineering", "change-safety", "incident-response", "kubernetes"]
+}
