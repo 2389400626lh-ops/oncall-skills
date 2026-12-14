@@ -1,6 +1,6 @@
 name: New skill proposal
 description: Propose a new on-call skill (judgment + executable check)
-labels: ["enhancement"]
+labels: ["skill-proposal"]
 body:
   - type: textarea
     id: moment
