@@ -1,0 +1,15 @@
+{
+  "id": "CS23",
+  "title": "Safe: pool 20 -> 25, queue 500 -> 600, timeout 30 -> 35",
+  "kind": "safe",
+  "scope": "core",
+  "category": "cascading-failure",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: modest app-config tuning within noise; must not false-positive.",
+  "expected_findings": [],
+  "max_risk_level": "low",
+  "max_allowed_finding_severity": "low"
+}

@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 3 stretch
-danger, 4 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 5 stretch
+danger, 5 safe controls)
 Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration plan, Terraform plan) | **4/4 (100%)** |
-| False positives on safe controls | **0/4 (0%)** |
-| Scenarios passed / failed / error / pending | 20 / 0 / 0 / 0 of 20 |
+| Stretch detection (migration/Terraform plans, app config) | **9/9 (100%)** |
+| False positives on safe controls | **0/5 (0%)** |
+| Scenarios passed / failed / error / pending | 23 / 0 / 0 / 0 of 23 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -44,12 +44,16 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 | CS18 | core | Safe: patch image bump, still pinned | 0 | 0 | low | pass |
 | CS19 | core | Safe: cost-center label added to the Deployment | 0 | 0 | low | pass |
 | CS20 | core | Safe: memory request 512Mi -> 768Mi within limit | 0 | 0 | low | pass |
+| CS21 | stretch | Connection pool 20 -> 200, queue 500 -> 20000 | 2 | 2 | high | pass |
+| CS22 | stretch | Concurrency 50 -> 500, feature flag on, rate limit removed | 3 | 3 | high | pass |
+| CS23 | core | Safe: pool 20 -> 25, queue 500 -> 600, timeout 30 -> 35 | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 
-- App-config coverage is narrow: retry/timeout/circuit-breaker/backoff
-  patterns only. Other config semantics (pool sizes, queue depths,
-  feature-flag defaults) are not judged.
+- App-config coverage is pattern-based: retry/timeout/circuit-breaker/
+  backoff, connection-pool, queue-depth, concurrency, rate-limit, and
+  feature-flag flips. Other config semantics (batch sizes, cache TTLs,
+  flag rollout percentages) are not judged.
 - Detection is measured on scenarios we wrote. That is a floor test,
   not proof against unseen change shapes; the scenario set is open for
   contributions precisely so it stops being only our imagination.

@@ -1,0 +1,5 @@
+service: checkout-api
+database:
+  connection_pool_size: 20
+workers:
+  queue_capacity: 500

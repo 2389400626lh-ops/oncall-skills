@@ -1181,6 +1181,89 @@ def _check_app_config(F, before, after, label):
                   "Retries without exponential backoff synchronise into "
                   "thundering herds.",
                   "Restore exponential backoff with jitter.")
+        numeric = isinstance(bv, (int, float)) and not isinstance(bv, bool) \
+            and isinstance(av, (int, float)) and not isinstance(av, bool)
+        if numeric and bv > 0 and ("pool" in leaf or "max_connections" in leaf):
+            if av >= 3 * bv:
+                F.add("connection-pool-blowup",
+                      "high" if av >= 5 * bv else "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "A much larger pool per replica multiplies total "
+                      "connections against the downstream (replicas x pool "
+                      "is the real number); databases fail by connection "
+                      "exhaustion long before CPU.",
+                      "Size replicas x pool against the downstream's "
+                      "connection budget before raising either.")
+            elif 0 < av * 3 <= bv:
+                F.add("connection-pool-starvation", "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "Cutting the pool to a third or less queues requests "
+                      "inside the process, where the queueing is invisible "
+                      "to load-balancer and HPA signals.",
+                      "Confirm peak concurrency fits the smaller pool, or "
+                      "shed load explicitly instead.")
+        if numeric and bv > 0 and any(t in leaf for t in
+                                      ("queue", "backlog")):
+            if av >= 3 * bv:
+                F.add("queue-depth-blowup",
+                      "high" if av >= 10 * bv else "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "A much deeper queue converts overload from fast, "
+                      "visible rejection into silent latency and memory "
+                      "growth; queued work is often stale by the time it "
+                      "runs, and retries pile onto it.",
+                      "Keep queues shallow and shed or reject early; "
+                      "alert on queue age, not just depth.")
+            elif av * 4 <= bv:
+                F.add("queue-capacity-cut", "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "Cutting queue capacity to a quarter or less sheds "
+                      "work that previously waited; producers that assumed "
+                      "buffering now see errors at peak.",
+                      "Check producers handle rejection, or stage the cut.")
+        if numeric and bv > 0 and any(t in leaf for t in
+                                      ("concurrency", "max_workers",
+                                       "worker_threads", "max_in_flight",
+                                       "max_inflight")):
+            if av >= 3 * bv:
+                F.add("concurrency-blowup",
+                      "high" if av >= 5 * bv else "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "Tripling in-flight concurrency triples instantaneous "
+                      "load on every downstream and removes the backpressure "
+                      "that was protecting them.",
+                      "Raise concurrency in steps while watching downstream "
+                      "saturation, not just local throughput.")
+            elif 0 < av * 3 <= bv:
+                F.add("concurrency-cut", "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "Cutting concurrency to a third or less caps "
+                      "throughput regardless of replica count and can "
+                      "starve latency-sensitive paths sharing the pool.",
+                      "Verify peak demand fits, or split pools by priority.")
+        if numeric and "rate_limit" in leaf and bv > 0:
+            if av == 0:
+                F.add("rate-limit-removed", "high", label,
+                      "%s %s: %s -> 0 (unlimited)" % (label, key, bv),
+                      "Zero usually means no limit: the protection against "
+                      "a retrying or abusive caller disappears entirely.",
+                      "Keep a finite limit; raise it deliberately instead.")
+            elif av >= 3 * bv:
+                F.add("rate-limit-blowup", "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "Tripling an admitted rate triples worst-case load "
+                      "the downstream must absorb from this caller.",
+                      "Confirm the downstream budget covers the new rate "
+                      "times replica count.")
+        if "feature" in key.lower() and isinstance(bv, bool) \
+                and isinstance(av, bool) and bv != av:
+            F.add("feature-flag-flip", "medium", label,
+                  "%s %s: %s -> %s" % (label, key, bv, av),
+                  "A flag flip is a launch, not a config tweak: it can "
+                  "enable an untested code path for all traffic at once, "
+                  "and flipping back may not undo data it wrote.",
+                  "Roll out to a small cohort first, name the metric "
+                  "that decides, and check the off path still works.")
 
 
 def compare_pair(F, before, after):

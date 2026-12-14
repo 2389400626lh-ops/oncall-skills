@@ -450,3 +450,33 @@ class AppConfigTest(unittest.TestCase):
         rules = {f["rule"] for f in json.loads(out.stdout)["findings"]}
         self.assertTrue({"retry-amplification", "timeout-blowup",
                          "circuit-breaker-disabled", "retry-backoff-removed"} <= rules)
+
+
+class AppConfigCapacityTest(unittest.TestCase):
+    def _rules(self, before, after):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as td:
+            b, a = os.path.join(td, "b.yaml"), os.path.join(td, "a.yaml")
+            open(b, "w").write(before); open(a, "w").write(after)
+            out = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "risk_check.py"), "--before", b, "--after", a],
+                                 capture_output=True, text=True)
+        return {f["rule"] for f in json.loads(out.stdout)["findings"]}
+
+    def test_pool_queue_concurrency_blowups_flagged(self):
+        before = ("service: api\ndatabase:\n  connection_pool_size: 20\n"
+                  "workers:\n  queue_capacity: 500\n  max_concurrency: 50\n")
+        after = before.replace(": 20", ": 200").replace(": 500", ": 20000").replace(": 50", ": 500")
+        self.assertTrue({"connection-pool-blowup", "queue-depth-blowup",
+                         "concurrency-blowup"} <= self._rules(before, after))
+
+    def test_shrinks_flag_and_flag_flip(self):
+        before = ("service: api\ndatabase:\n  connection_pool_size: 90\n"
+                  "workers:\n  queue_capacity: 800\nfeature_flags:\n  new_flow: false\n")
+        after = before.replace(": 90", ": 20").replace(": 800", ": 100").replace("false", "true")
+        self.assertTrue({"connection-pool-starvation", "queue-capacity-cut",
+                         "feature-flag-flip"} <= self._rules(before, after))
+
+    def test_modest_tuning_is_clean(self):
+        before = "service: api\ndatabase:\n  connection_pool_size: 20\nworkers:\n  queue_capacity: 500\n"
+        after = before.replace(": 20", ": 25").replace(": 500", ": 600")
+        self.assertEqual(self._rules(before, after), set())

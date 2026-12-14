@@ -1,0 +1,9 @@
+service: checkout-api
+database:
+  connection_pool_size: 25
+workers:
+  queue_capacity: 600
+dependencies:
+  payments:
+    timeout_seconds: 35
+    max_retries: 3

@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-14T09:41:55Z",
+  "generated_at": "2026-12-14T11:50:38Z",
   "checker": "/home/hatch/workspace/star-magnet/oncall-skills/skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 20,
-    "scenarios_ran": 20,
+    "scenarios_total": 23,
+    "scenarios_ran": 23,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 16,
-    "safe_scenarios_ran": 4,
+    "danger_scenarios_ran": 18,
+    "safe_scenarios_ran": 5,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 4,
-      "expected_findings_detected": 4,
+      "expected_findings_total": 9,
+      "expected_findings_detected": 9,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 18,
-      "expected_findings_detected": 18,
+      "expected_findings_total": 23,
+      "expected_findings_detected": 23,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 20,
+    "scenarios_passed": 23,
     "scenarios_failed": 0
   },
   "results": [
@@ -417,6 +417,73 @@
       "kind": "safe",
       "scope": "core",
       "category": "resources",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS21",
+      "title": "Connection pool 20 -> 200, queue 500 -> 20000",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "cascading-failure",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "connection-pool-blowup",
+          "matched_finding": "connection-pool-blowup"
+        },
+        {
+          "expected_id": "queue-depth-blowup",
+          "matched_finding": "queue-depth-blowup"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS22",
+      "title": "Concurrency 50 -> 500, feature flag on, rate limit removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "cascading-failure",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "concurrency-blowup",
+          "matched_finding": "concurrency-blowup"
+        },
+        {
+          "expected_id": "rate-limit-removed",
+          "matched_finding": "rate-limit-removed"
+        },
+        {
+          "expected_id": "feature-flag-flip",
+          "matched_finding": "feature-flag-flip"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS23",
+      "title": "Safe: pool 20 -> 25, queue 500 -> 600, timeout 30 -> 35",
+      "kind": "safe",
+      "scope": "core",
+      "category": "cascading-failure",
       "status": "pass",
       "risk_level": "low",
       "risk_level_ok": true,

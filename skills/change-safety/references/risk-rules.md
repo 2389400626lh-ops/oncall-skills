@@ -83,6 +83,22 @@ one level — several mediums landing together is not a medium change.
 | `resource-deleted` | medium–critical by kind | Deletion removes function/protection immediately; dependents fail at their next request or restart. Deprecate, watch for consumers, then delete. |
 | `resource-created` | low/medium | New resources need ownership labels and least-privilege review; new RBAC/NetworkPolicy/Namespace creations get medium. |
 
+## App config (plain YAML, no `kind`)
+
+Config pushes are changes too. These rules fire on value moves large
+enough to change system behaviour, not on tuning noise (a pool going
+20 -> 25 is clean; 20 -> 200 is not):
+
+| Rule | Severity | Why |
+|---|---|---|
+| `retry-amplification`, `retry-backoff-removed`, `circuit-breaker-disabled` | medium/high | Retries against a struggling dependency multiply its load exactly when it can least afford it. |
+| `timeout-blowup` | medium/high | A much longer timeout holds threads/connections hostage and delays failover. |
+| `connection-pool-blowup` / `connection-pool-starvation` | medium/high | Replicas x pool is the real connection count against the downstream; cutting the pool queues invisibly inside the process. |
+| `queue-depth-blowup` / `queue-capacity-cut` | medium/high | Deep queues turn fast rejection into silent latency and stale work; shallow cuts shed work producers assumed was buffered. |
+| `concurrency-blowup` / `concurrency-cut` | medium/high | In-flight concurrency is instantaneous downstream load and the backpressure protecting it. |
+| `rate-limit-removed` / `rate-limit-blowup` | high/medium | Zero usually means unlimited; tripling the admitted rate triples worst-case downstream load. |
+| `feature-flag-flip` | medium | A flag flip is a launch: full-traffic exposure of a new code path, and flipping back may not undo data it wrote. |
+
 ## Rollback-plan checks (`rollback_check.py`)
 
 Public postmortem theme: the rollback existed as a sentence, not a

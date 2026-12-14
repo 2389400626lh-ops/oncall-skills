@@ -1,0 +1,29 @@
+{
+  "id": "CS21",
+  "title": "Connection pool 20 -> 200, queue 500 -> 20000",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "cascading-failure",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "10x pool per replica exhausts downstream connections; 40x queue hides overload as latency/memory. App config, not a manifest.",
+  "expected_findings": [
+    {
+      "id": "connection-pool-blowup",
+      "match_any": [
+        "pool"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "queue-depth-blowup",
+      "match_any": [
+        "queue"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

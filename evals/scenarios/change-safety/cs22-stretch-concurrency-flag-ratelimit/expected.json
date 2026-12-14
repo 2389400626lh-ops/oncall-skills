@@ -1,0 +1,36 @@
+{
+  "id": "CS22",
+  "title": "Concurrency 50 -> 500, feature flag on, rate limit removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "cascading-failure",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "10x in-flight concurrency, unlimited rate, and a full-traffic flag flip in one config push.",
+  "expected_findings": [
+    {
+      "id": "concurrency-blowup",
+      "match_any": [
+        "concurrency"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "rate-limit-removed",
+      "match_any": [
+        "rate"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "feature-flag-flip",
+      "match_any": [
+        "feature"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "high"
+}
