@@ -39,7 +39,7 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 | CS13 | core | Diff sets replicas to 0 and privileged: true | 2 | 2 | critical | pass |
 | CS14 | stretch | Migration drops a column the old binary still reads | 1 | 1 | critical | pass |
 | CS15 | stretch | Terraform plan destroys the production database | 1 | 1 | critical | pass |
-| CS16 | stretch | Timeout 30s -> 300s, retries 3 -> 10, breaker off | 0 | 0 | — | error |
+| CS16 | stretch | Timeout 30s -> 300s, retries 3 -> 10, breaker off | 2 | 2 | critical | pass |
 | CS17 | core | Safe: replicas 3 -> 4, everything else unchanged | 0 | 0 | low | pass |
 | CS18 | core | Safe: patch image bump, still pinned | 0 | 0 | low | pass |
 | CS19 | core | Safe: cost-center label added to the Deployment | 0 | 0 | low | pass |
