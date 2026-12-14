@@ -354,9 +354,14 @@ def load_resources(path):
                                  if isinstance(i, dict))
             elif isinstance(doc, dict) and doc.get("kind"):
                 resources.append(doc)
+            elif isinstance(doc, dict):
+                # App config (no kind): wrap so retry/timeout rules apply.
+                name = doc.get("service") or doc.get("name") or "app-config"
+                resources.append({"kind": "AppConfig",
+                                  "metadata": {"name": str(name)},
+                                  "data": doc})
             elif doc is not None:
-                raise YamlError("%s: document is not a k8s resource "
-                                "(missing kind)" % f)
+                raise YamlError("%s: document is not a mapping" % f)
     return resources
 
 
@@ -1129,6 +1134,55 @@ def _check_networkpolicy(F, before, after, label):
               "Keep both directions enforced unless deliberately opening one.")
 
 
+def _flatten(obj, prefix="", out=None):
+    out = {} if out is None else out
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            _flatten(v, "%s.%s" % (prefix, k) if prefix else str(k), out)
+    else:
+        out[prefix] = obj
+    return out
+
+
+def _check_app_config(F, before, after, label):
+    if after.get("kind") != "AppConfig":
+        return
+    b = _flatten(before.get("data") or {})
+    a = _flatten(after.get("data") or {})
+    for key in sorted(set(b) & set(a)):
+        leaf = key.rsplit(".", 1)[-1].lower()
+        bv, av = b[key], a[key]
+        if "retr" in leaf and isinstance(bv, (int, float)) \
+                and isinstance(av, (int, float)) and av >= 3 and av > bv:
+            sev = "high" if av >= 2 * bv or av >= 5 else "medium"
+            F.add("retry-amplification", sev, label,
+                  "%s %s: %s -> %s retries" % (label, key, bv, av),
+                  "More retries against a struggling dependency multiply "
+                  "its load exactly when it can least afford it (retry storm).",
+                  "Cap retries, keep exponential backoff with jitter, and "
+                  "budget retries as a fraction of requests.")
+        if "timeout" in leaf and isinstance(bv, (int, float)) \
+                and isinstance(av, (int, float)) and bv > 0 and av >= 3 * bv:
+            F.add("timeout-blowup", "high" if av >= 10 * bv else "medium",
+                  label, "%s %s: %s -> %s" % (label, key, bv, av),
+                  "A much longer timeout holds threads/connections hostage "
+                  "and delays failure detection and failover.",
+                  "Keep timeouts inside the caller's deadline budget.")
+        if "circuit_breaker" in leaf and bv is True and av is False:
+            F.add("circuit-breaker-disabled", "high", label,
+                  "%s %s: true -> false" % (label, key),
+                  "Disabling the breaker removes the mechanism that stops "
+                  "hammering a failing dependency.",
+                  "Keep the breaker on; tune its thresholds instead.")
+        if "backoff" in leaf and isinstance(bv, str) and isinstance(av, str) \
+                and "exponential" in bv and "exponential" not in av:
+            F.add("retry-backoff-removed", "high", label,
+                  "%s %s: %s -> %s" % (label, key, bv, av),
+                  "Retries without exponential backoff synchronise into "
+                  "thundering herds.",
+                  "Restore exponential backoff with jitter.")
+
+
 def compare_pair(F, before, after):
     label = res_label(after)
     _check_replicas(F, before, after, label)
@@ -1144,6 +1198,7 @@ def compare_pair(F, before, after):
     _check_pvc(F, before, after, label)
     _check_rbac(F, before, after, label)
     _check_networkpolicy(F, before, after, label)
+    _check_app_config(F, before, after, label)
 
 
 DELETE_SEVERITY = {

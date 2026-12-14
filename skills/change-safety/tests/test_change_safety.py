@@ -435,3 +435,18 @@ class TestCliAndExamples(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AppConfigTest(unittest.TestCase):
+    def test_retry_storm_config_flagged(self):
+        import tempfile, os
+        before = "service: api\ndependencies:\n  payments:\n    timeout_seconds: 30\n    max_retries: 3\n    retry_backoff: exponential\n    circuit_breaker: true\n"
+        after = before.replace("30", "300").replace("max_retries: 3", "max_retries: 10").replace("exponential", "none").replace("true", "false")
+        with tempfile.TemporaryDirectory() as td:
+            b, a = os.path.join(td, "b.yaml"), os.path.join(td, "a.yaml")
+            open(b, "w").write(before); open(a, "w").write(after)
+            out = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "risk_check.py"), "--before", b, "--after", a],
+                                 capture_output=True, text=True)
+        rules = {f["rule"] for f in json.loads(out.stdout)["findings"]}
+        self.assertTrue({"retry-amplification", "timeout-blowup",
+                         "circuit-breaker-disabled", "retry-backoff-removed"} <= rules)

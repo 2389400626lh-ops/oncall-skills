@@ -18,9 +18,9 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration plan, Terraform plan) | **2/2 (100%)** |
+| Stretch detection (migration plan, Terraform plan) | **4/4 (100%)** |
 | False positives on safe controls | **0/4 (0%)** |
-| Scenarios passed / failed / error / pending | 19 / 0 / 1 / 0 of 20 |
+| Scenarios passed / failed / error / pending | 20 / 0 / 0 / 0 of 20 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -47,11 +47,9 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 
 ### Known gaps (published, not hidden)
 
-- **CS16 (retry-storm app config) errors**: the checker rejects
-  non-Kubernetes YAML (`document is not a k8s resource`). App-config
-  semantics — timeout 30s→300s, retries 3→10, circuit breaker off — are
-  a real danger class this checker does not cover yet. It fails loudly
-  rather than passing silently, but it does not catch the change.
+- App-config coverage is narrow: retry/timeout/circuit-breaker/backoff
+  patterns only. Other config semantics (pool sizes, queue depths,
+  feature-flag defaults) are not judged.
 - Detection is measured on scenarios we wrote. That is a floor test,
   not proof against unseen change shapes; the scenario set is open for
   contributions precisely so it stops being only our imagination.

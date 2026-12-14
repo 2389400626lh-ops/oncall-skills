@@ -23,7 +23,7 @@ Ask your agent things like:
 Most skill packs are prose. Prose is advice an agent may or may not follow at 3 a.m. Every skill here ships a deterministic, stdlib-only Python check the agent actually runs — JSON in, JSON out, no dependencies — and the repo publishes [eval results](evals/EVALS.md) against planted-danger scenarios:
 
 - **Change-safety checker: 14/14 core dangers detected, 0/4 false positives** on safe controls (replicas→0, `:latest`, probes removed, plaintext secret, privileged container, PDB weakened, PVC shrink, cluster-admin, …). Reproduce: `python3 evals/run_evals.py`.
-- Known limits are published too, not hidden: app-config semantics (retry storms) are out of scope for the manifest checker today. See [EVALS.md](evals/EVALS.md).
+- Known limits are published too, not hidden. See [EVALS.md](evals/EVALS.md).
 
 ## Install
 
@@ -102,7 +102,7 @@ python3 tools/validate_oncall.py path/to/ONCALL.md
 
 ## Evals
 
-[evals/](evals/) contains the methodology, 20 change-safety scenarios (planted dangers + safe controls), 6 agent-behavior scenarios with rubrics, and the runner. [EVALS.md](evals/EVALS.md) publishes the measured results and the known gaps. 151 unit tests across the pack run in CI.
+[evals/](evals/) contains the methodology, 20 change-safety scenarios (planted dangers + safe controls), 6 agent-behavior scenarios with rubrics, and the runner. [EVALS.md](evals/EVALS.md) publishes the measured results and the known gaps. 152 unit tests across the pack run in CI.
 
 ## Contributing
 
