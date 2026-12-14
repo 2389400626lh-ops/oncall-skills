@@ -6,7 +6,7 @@
 
 **Your coding agent can write the deploy. This pack makes it check the deploy first.**
 
-Nine production-engineering skills for AI coding agents — change safety, alert triage, rollback calls, postmortems — where every skill ships a deterministic check the agent actually runs, not just prose it may or may not follow at 3 a.m. The checks are Python 3 stdlib only: JSON in, JSON out, no dependencies, no network, read-only. A human approves every write.
+Most SRE skill packs are prose: advice an agent may follow, skim, or ignore at 3 a.m., with nothing to stop the merge either way. This pack is nine production-engineering skills — change safety, alert triage, rollback calls, postmortems — where every skill ships a deterministic check the agent actually runs. Python 3 stdlib only: JSON in, JSON out, no dependencies, no network, read-only. A human approves every write.
 
 ```bash
 npx skills add aniketatgithub/oncall-skills --skill change-safety -a claude-code
@@ -19,6 +19,14 @@ Start with `change-safety`, the flagship. Then ask your agent:
 - *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
 Proof, not promises: the change-safety checker passes **23/23 published eval scenarios** (14/14 core planted dangers, 9/9 stretch, **0/5 false positives** on safe controls), and **155 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
+
+Same dangerous manifest change, two reviews — replicas 6 → 0, wildcard RBAC verbs, `retry_budget` key removed, PDB deleted ([full example](skills/change-safety/examples/b-dangerous-change/)):
+
+| Without an executable check | With `change-safety` (real output) |
+|---|---|
+| The verdict is the model's opinion that run — it may flag the change, skim it, or approve it, and a re-run can disagree | `risk_level: critical`, `gate: stop-human-approval-required` |
+| Nothing blocks the merge: no exit code, nothing for CI to gate on | **13 findings**, incl. `rbac-wildcard-added` and `replicas-to-zero` (critical), `configmap-key-removed`, `pdb-deleted` (high) |
+| Accuracy is unmeasured — you find out what it misses in production | `exit=2` under `--fail-on high`; accuracy published: 23/23 eval scenarios, 0/5 false positives |
 
 ![change-safety demo](docs/demo.gif)
 
@@ -71,7 +79,7 @@ That exit code is the point: wire `--fail-on high` into CI and the dangerous cha
 
 ## Why executable checks
 
-Most skill packs are prose. Prose is advice. Every skill here pairs its `SKILL.md` judgment with a deterministic script, so the verdict is reproducible, testable in CI, and arguable on evidence: the rollback script prints a trace of every rule it applied, fired or not; the triage script names the facts it is missing instead of guessing. And because the checks are code, their accuracy is measurable — hence the [published evals](evals/EVALS.md), including the gaps.
+Prose is advice. Every skill here pairs its `SKILL.md` judgment with a deterministic script, so the verdict is reproducible, testable in CI, and arguable on evidence — and because the checks are code, their accuracy is measurable, hence the [published evals](evals/EVALS.md), including the gaps. The structural comparison with prose-only packs: [docs/comparison.md](docs/comparison.md).
 
 ## Skills
 
@@ -125,10 +133,12 @@ python3 tools/validate_oncall.py path/to/ONCALL.md
 
 ## Evals
 
-[evals/](evals/) contains the methodology, 23 change-safety scenarios (planted dangers + safe controls), 6 agent-behavior scenarios with rubrics, and the runner. [EVALS.md](evals/EVALS.md) publishes the measured results and the known gaps. 155 unit tests across the pack run in CI.
+[evals/](evals/) holds the methodology, 23 change-safety scenarios, 6 agent-behavior rubrics, and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
 
 ## Contributing
 
 New rules, scenarios, and skills welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Every check needs a test; every eval claim needs a reproducible run. Questions and war stories: [Discussions](https://github.com/aniketatgithub/oncall-skills/discussions).
 
 Maintained by [Aniket Kumar Tikariha](https://github.com/aniketatgithub), a production engineer. MIT licensed.
+
+**Follow along:** Watch → *Releases only* for new rules and eval results (v0.2 brings agent-behavior eval numbers — guided vs. unguided runs, published either way). Ran the checker on a real change? [Post a change the checker caught (or missed)](https://github.com/aniketatgithub/oncall-skills/discussions/10) — real artifacts become new rules. If this would have stopped a page for you, a star helps other on-call engineers find it.
