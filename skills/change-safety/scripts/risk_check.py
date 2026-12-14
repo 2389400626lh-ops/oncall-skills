@@ -1526,6 +1526,30 @@ _DIFF_RULES = [
      "binary still reading it, and rollback cannot restore the data."),
     (r"(?i)\bTRUNCATE\s+TABLE\b", "*", "destructive-ddl", "critical",
      "TRUNCATE destroys all rows; there is no rollback."),
+    (r"(?i)\bADD\s+(?:COLUMN\s+)?(?!(?:CONSTRAINT|CHECK|PRIMARY|FOREIGN|UNIQUE|INDEX)\b)(?!.*\bDEFAULT\b)(?!.*\bIS\s+NOT\s+NULL\b).*\bNOT\s+NULL\b", "*",
+     "sql-add-column-not-null", "high",
+     "Adding a NOT NULL column without a DEFAULT fails on non-empty tables "
+     "or forces a blocking table rewrite; add nullable, backfill, then constrain."),
+    (r"(?i)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?!CONCURRENTLY\b)", "*",
+     "sql-non-concurrent-index", "high",
+     "CREATE INDEX without CONCURRENTLY takes a write lock on live tables "
+     "for the duration of the build; use CREATE [UNIQUE] INDEX CONCURRENTLY."),
+    (r"(?i)\bRENAME\s+(?:COLUMN|TABLE|TO)\b", "*",
+     "sql-rename-schema-object", "high",
+     "Renaming a column or table breaks deployed binaries still reading the "
+     "old name, and code rollback does not undo schema renames."),
+    (r"(?i)\bDELETE\s+FROM\s+\S+(?!.*\bWHERE\b)", "*",
+     "sql-unscoped-dml", "critical",
+     "Unscoped DELETE without a WHERE clause deletes every row in the table; "
+     "confirm intent and backup before running."),
+    (r"(?i)\bUPDATE\s+\S+\s+SET\b(?!.*\bWHERE\b)", "*",
+     "sql-unscoped-dml", "critical",
+     "Unscoped UPDATE without a WHERE clause modifies every row in the table; "
+     "confirm intent and backup before running."),
+    (r"(?i)\bALTER\b.*\bSET\s+NOT\s+NULL\b", "*",
+     "sql-set-not-null", "high",
+     "ALTER TABLE ... SET NOT NULL scans and locks the table unless preceded "
+     "by a backfill and validated NOT NULL CHECK constraint."),
     (r"will be destroyed", "*", "resource-destroy", "critical",
      "Plan destroys a resource; if it holds data, confirm a final "
      "snapshot/backup exists and deletion protection was removed on purpose."),
@@ -1535,6 +1559,45 @@ _DIFF_RULES = [
     (r"skip_final_snapshot\s*=\s*true", "*", "resource-destroy", "critical",
      "skip_final_snapshot=true: destroying this database leaves no snapshot."),
 ]
+
+_SQL_PLAN_RULES = {
+    "destructive-ddl",
+    "sql-add-column-not-null",
+    "sql-non-concurrent-index",
+    "sql-rename-schema-object",
+    "sql-unscoped-dml",
+    "sql-set-not-null",
+}
+
+_SET_NOT_NULL_SAFE_RE = re.compile(
+    r"(?i)\b(backfill(?:ed|ing)?|validate\s+constraint|not\s+valid)\b"
+)
+
+
+def _is_comment_line(line):
+    """Return True if a diff/plan line is a SQL or shell comment."""
+    s = line.lstrip()
+    if s.startswith(("---", "+++")):
+        return False
+    if s.startswith("--"):
+        return True
+    if s.startswith(("+", "-")):
+        s = s[1:].lstrip()
+    return s.startswith(("--", "#", "/*", "*"))
+
+
+def _statement_has_where(all_lines, start_idx):
+    """Check whether a SQL statement starting at start_idx has a WHERE clause before ';'."""
+    for idx in range(start_idx, len(all_lines)):
+        raw = all_lines[idx]
+        if _is_comment_line(raw):
+            continue
+        cleaned = raw[1:] if raw.startswith(("+", "-")) and not raw.startswith(("+++", "---")) else raw
+        if re.search(r"(?i)\bWHERE\b", cleaned):
+            return True
+        if ";" in cleaned or (idx > start_idx and not cleaned.strip()):
+            return False
+    return False
 
 
 def analyse_diff(text):
@@ -1553,10 +1616,17 @@ def analyse_diff(text):
             removed.append(line[1:])
     added_text = "\n".join(added)
     all_lines = text.splitlines()
+    has_set_not_null_prep = bool(_SET_NOT_NULL_SAFE_RE.search(text))
     for pattern, side, rule, sev, msg in _DIFF_RULES:
+        if rule == "sql-set-not-null" and has_set_not_null_prep:
+            continue
         lines = added if side == "+" else removed if side == "-" else all_lines
-        for body in lines:
+        for idx, body in enumerate(lines):
+            if rule in _SQL_PLAN_RULES and _is_comment_line(body):
+                continue
             if re.search(pattern, body):
+                if rule == "sql-unscoped-dml" and _statement_has_where(lines, idx):
+                    continue
                 if side == "-" and body.strip() and body.strip() in added_text:
                     continue
                 F.add(rule, sev, "(diff)", "%s %s" % (side, body.strip()), msg,

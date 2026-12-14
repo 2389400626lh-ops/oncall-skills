@@ -102,6 +102,22 @@ enough to change system behaviour, not on tuning noise (a pool going
 | `batch-size-blowup` / `batch-size-cut` | medium/high | A much larger batch multiplies memory, downstream payload, and poison-record blast radius; a much smaller one multiplies flush overhead and can cap throughput below arrival rate. |
 | `flag-rollout-blowup` | medium/high | Jumping a rollout cohort (e.g. 5% -> 100%) skips every intermediate signal; the new path meets full traffic, data variety, and load simultaneously. |
 
+## Plan-text rules (SQL migrations and Terraform plans, `--diff`)
+
+When `--diff` receives a SQL migration plan or Terraform plan text, these
+line-level rules flag irreversible or lock-inducing operations (comment lines
+starting with `--`, `#`, or `/*` are skipped):
+
+| Rule | Severity | Why |
+|---|---|---|
+| `destructive-ddl` | critical | `DROP COLUMN`, `DROP TABLE`, and `TRUNCATE TABLE` are irreversible for running binaries and cannot be undone by code rollback. |
+| `sql-unscoped-dml` | critical | `DELETE FROM <table>` or `UPDATE <table> SET ...` without a `WHERE` clause affects every row in the table. Single-line and multi-line statements with `WHERE` stay clean. |
+| `sql-add-column-not-null` | high | `ADD COLUMN ... NOT NULL` without a `DEFAULT` fails on non-empty tables or rewrites the table under lock; add nullable, backfill, then constrain. Statements with `DEFAULT` stay clean. |
+| `sql-non-concurrent-index` | high | `CREATE [UNIQUE] INDEX` without `CONCURRENTLY` holds a write lock on live Postgres tables for the duration of the build. `CREATE [UNIQUE] INDEX CONCURRENTLY` stays clean. |
+| `sql-rename-schema-object` | high | `RENAME COLUMN`, `RENAME TABLE`, or `RENAME TO` breaks deployed binaries still reading the old name, and code rollback does not undo schema renames. |
+| `sql-set-not-null` | high | `ALTER TABLE ... SET NOT NULL` takes an exclusive lock and full table scan unless preceded by a backfill or validated `NOT VALID` `CHECK` constraint. |
+| `resource-destroy` | critical | Terraform plan lines showing resources to destroy or `skip_final_snapshot = true` risk unrecoverable data loss. |
+
 ## Rollback-plan checks (`rollback_check.py`)
 
 Public postmortem theme: the rollback existed as a sentence, not a
