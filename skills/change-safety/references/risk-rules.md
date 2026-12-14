@@ -106,7 +106,8 @@ enough to change system behaviour, not on tuning noise (a pool going
 
 When `--diff` receives a SQL migration plan or Terraform plan text, these
 line-level rules flag irreversible or lock-inducing operations (comment lines
-starting with `--`, `#`, or `/*` are skipped):
+starting with `--`, `#`, or `/*` are skipped; in a unified diff only
+added lines are judged, so removing a dangerous statement stays clean):
 
 | Rule | Severity | Why |
 |---|---|---|

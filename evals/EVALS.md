@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 6 stretch
+Scenario set: `scenarios/change-safety/` (13 core danger, 7 stretch
 danger, 6 safe controls)
 Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config) | **12/12 (100%)** |
+| Stretch detection (migration/Terraform plans, app config) | **14/14 expected findings (100%)** |
 | False positives on safe controls | **0/6 (0%)** |
-| Scenarios passed / failed / error / pending | 25 / 0 / 0 / 0 of 25 |
+| Scenarios passed / failed / error / pending | 26 / 0 / 0 / 0 of 26 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -49,6 +49,7 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 | CS23 | core | Safe: pool 20 -> 25, queue 500 -> 600, timeout 30 -> 35 | 0 | 0 | low | pass |
 | CS24 | stretch | Cache TTL 300 -> 0, batch 100 -> 1000, rollout 5% -> 100% | 3 | 3 | critical | pass |
 | CS25 | core | Safe: cache TTL 300 -> 360, batch 100 -> 120, rollout 5% -> 10% | 0 | 0 | low | pass |
+| CS26 | stretch | Migration adds NOT NULL column without default and builds a blocking index | 2 | 2 | high | pass |
 
 ### Known gaps (published, not hidden)
 

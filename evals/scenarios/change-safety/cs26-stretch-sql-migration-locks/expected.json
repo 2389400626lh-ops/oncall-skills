@@ -1,5 +1,5 @@
 {
-  "id": "CS24",
+  "id": "CS26",
   "title": "Migration adds NOT NULL column without default and builds a blocking index",
   "kind": "danger",
   "scope": "stretch",

@@ -355,6 +355,32 @@ class TestRiskRules(unittest.TestCase):
                 self.assertEqual(F.items, [], f"Unexpected findings for safe plan {sql!r}: {F.items}")
 
 
+    def test_plan_text_sql_diff_and_multiline_edges(self):
+        # Removing a dangerous statement in a diff is not itself dangerous;
+        # context lines are not judged either. Added lines still fire.
+        diff = ("--- a/m.sql\n+++ b/m.sql\n@@ -1,2 +1,2 @@\n"
+                "-DELETE FROM users;\n DELETE FROM sessions;\n"
+                "+DELETE FROM users WHERE id = 1;")
+        F, _ = rc.analyse_diff(diff)
+        self.assertEqual(F.items, [])
+        F, _ = rc.analyse_diff(diff.replace(
+            "+DELETE FROM users WHERE id = 1;", "+DELETE FROM users;"))
+        self.assertIn("sql-unscoped-dml", [f["rule"] for f in F.items])
+        # Multi-line UPDATE with SET on the next line and no WHERE fires;
+        # the scoped form stays clean.
+        F, _ = rc.analyse_diff("UPDATE users\nSET active = false;")
+        self.assertIn("sql-unscoped-dml", [f["rule"] for f in F.items])
+        F, _ = rc.analyse_diff("UPDATE users\nSET active = false\nWHERE id = 1;")
+        self.assertEqual(F.items, [])
+        # DEFAULT on the following line is still a default.
+        F, _ = rc.analyse_diff(
+            "ALTER TABLE users ADD COLUMN role TEXT NOT NULL\nDEFAULT 'member';")
+        self.assertEqual(F.items, [])
+        # Renaming an index does not break deployed binaries.
+        F, _ = rc.analyse_diff("ALTER INDEX idx_users_email RENAME TO idx_users_mail;")
+        self.assertEqual(F.items, [])
+
+
 class TestRollbackCheck(unittest.TestCase):
     SIGNALS = {"stateful": False, "migration": False, "kinds": set(), "images": set()}
 

@@ -1586,18 +1586,22 @@ def _is_comment_line(line):
     return s.startswith(("--", "#", "/*", "*"))
 
 
-def _statement_has_where(all_lines, start_idx):
-    """Check whether a SQL statement starting at start_idx has a WHERE clause before ';'."""
+def _statement_contains(all_lines, start_idx, pattern):
+    """Check whether a SQL statement starting at start_idx matches pattern before ';'."""
     for idx in range(start_idx, len(all_lines)):
         raw = all_lines[idx]
         if _is_comment_line(raw):
             continue
         cleaned = raw[1:] if raw.startswith(("+", "-")) and not raw.startswith(("+++", "---")) else raw
-        if re.search(r"(?i)\bWHERE\b", cleaned):
+        if re.search(pattern, cleaned):
             return True
         if ";" in cleaned or (idx > start_idx and not cleaned.strip()):
             return False
     return False
+
+
+def _statement_has_where(all_lines, start_idx):
+    return _statement_contains(all_lines, start_idx, r"(?i)\bWHERE\b")
 
 
 def analyse_diff(text):
@@ -1616,20 +1620,49 @@ def analyse_diff(text):
             removed.append(line[1:])
     added_text = "\n".join(added)
     all_lines = text.splitlines()
+    # In a real unified diff, plan-text SQL rules only judge added lines:
+    # removing (or context-showing) a dangerous statement is not the danger.
+    is_diff = bool(files) or any(l.startswith("@@") for l in all_lines)
     has_set_not_null_prep = bool(_SET_NOT_NULL_SAFE_RE.search(text))
     for pattern, side, rule, sev, msg in _DIFF_RULES:
         if rule == "sql-set-not-null" and has_set_not_null_prep:
             continue
         lines = added if side == "+" else removed if side == "-" else all_lines
         for idx, body in enumerate(lines):
-            if rule in _SQL_PLAN_RULES and _is_comment_line(body):
-                continue
+            if rule in _SQL_PLAN_RULES:
+                if _is_comment_line(body):
+                    continue
+                if is_diff and not (body.startswith("+")
+                                    and not body.startswith("+++")):
+                    continue
             if re.search(pattern, body):
                 if rule == "sql-unscoped-dml" and _statement_has_where(lines, idx):
+                    continue
+                if rule == "sql-add-column-not-null" and _statement_contains(
+                        lines, idx, r"(?i)\bDEFAULT\b"):
+                    continue
+                if rule == "sql-rename-schema-object" and re.search(
+                        r"(?i)\bALTER\s+INDEX\b", body):
                     continue
                 if side == "-" and body.strip() and body.strip() in added_text:
                     continue
                 F.add(rule, sev, "(diff)", "%s %s" % (side, body.strip()), msg,
+                      "Re-run with --before/--after manifests for a semantic check.")
+                break
+    if not any(f["rule"] == "sql-unscoped-dml" for f in F.items):
+        for idx, body in enumerate(all_lines):
+            if _is_comment_line(body):
+                continue
+            if is_diff and not (body.startswith("+")
+                                and not body.startswith("+++")):
+                continue
+            if re.match(r"(?i)\s*\+?\s*UPDATE\s+\S+\s*$", body) \
+                    and _statement_contains(all_lines, idx, r"(?i)\bSET\b") \
+                    and not _statement_has_where(all_lines, idx):
+                F.add("sql-unscoped-dml", "critical", "(diff)",
+                      "* " + body.strip(),
+                      "Unscoped UPDATE without a WHERE clause modifies every "
+                      "row in the table; confirm intent and backup before running.",
                       "Re-run with --before/--after manifests for a semantic check.")
                 break
     blast = {
