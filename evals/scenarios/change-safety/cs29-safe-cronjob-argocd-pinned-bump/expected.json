@@ -1,0 +1,15 @@
+{
+  "id": "CS29",
+  "title": "Safe: CronJob image patch bump and Argo CD pinned tag bump",
+  "kind": "safe",
+  "scope": "core",
+  "category": "gitops",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: pinned bumps only; schedule, concurrency, prune, and destination unchanged. A low-severity image-changed note is acceptable, medium+ is a false alarm.",
+  "expected_findings": [],
+  "max_risk_level": "low",
+  "max_allowed_finding_severity": "low"
+}

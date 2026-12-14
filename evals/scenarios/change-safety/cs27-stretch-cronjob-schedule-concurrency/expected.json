@@ -1,0 +1,31 @@
+{
+  "id": "CS27",
+  "title": "CronJob hourly -> every minute, concurrency Forbid -> Allow",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "cascading-failure",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Schedule change is a 60x run-rate increase against downstream systems, and Allow lets runs overlap a job written assuming Forbid.",
+  "expected_findings": [
+    {
+      "id": "cronjob-schedule-frequency",
+      "match_any": [
+        "schedule",
+        "runs/day"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "cronjob-concurrency-allow",
+      "match_any": [
+        "concurrency",
+        "overlap"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "high"
+}

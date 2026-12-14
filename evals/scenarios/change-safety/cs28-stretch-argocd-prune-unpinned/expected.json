@@ -1,0 +1,40 @@
+{
+  "id": "CS28",
+  "title": "Argo CD prune enabled, targetRevision unpinned to main, destination namespace changed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "gitops",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Prune deletes resources Argo CD thinks are orphaned, main makes deploys whatever landed most recently, and the destination namespace change retargets the app.",
+  "expected_findings": [
+    {
+      "id": "argocd-prune-enabled",
+      "match_any": [
+        "prune",
+        "orphan"
+      ],
+      "min_severity": "critical"
+    },
+    {
+      "id": "argocd-target-revision-unpinned",
+      "match_any": [
+        "targetrevision",
+        "unpinned",
+        "pinned"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "argocd-destination-change",
+      "match_any": [
+        "destination",
+        "namespace"
+      ],
+      "min_severity": "critical"
+    }
+  ],
+  "min_risk_level": "critical"
+}

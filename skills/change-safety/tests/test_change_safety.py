@@ -594,3 +594,122 @@ class AppConfigCacheBatchRolloutTest(unittest.TestCase):
         before = "service: api\nauth:\n  token_ttl_seconds: 3600\n"
         after = before.replace(": 3600", ": 60")
         self.assertNotIn("cache-ttl-cut", self._rules(before, after))
+
+
+def cronjob(schedule="0 * * * *", suspend=False, concurrency="Forbid",
+            image="registry.example.com/billing:1.0.0"):
+    return {
+        "apiVersion": "batch/v1", "kind": "CronJob",
+        "metadata": {"name": "billing", "namespace": "prod"},
+        "spec": {
+            "schedule": schedule, "suspend": suspend,
+            "concurrencyPolicy": concurrency,
+            "jobTemplate": {"spec": {"template": {"spec": {
+                "restartPolicy": "OnFailure",
+                "containers": [{"name": "billing", "image": image}],
+            }}}},
+        },
+    }
+
+
+def argo_app(target="v1.2.3", prune=False, self_heal=False, automated=True,
+             namespace="prod", path="k8s/prod"):
+    spec = {
+        "source": {"repoURL": "https://example.com/repo.git", "path": path,
+                   "targetRevision": target},
+        "destination": {"server": "https://kubernetes.default.svc",
+                        "namespace": namespace},
+    }
+    if automated:
+        spec["syncPolicy"] = {"automated": {"prune": prune,
+                                            "selfHeal": self_heal}}
+    return {"apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
+            "metadata": {"name": "web", "namespace": "argocd"},
+            "spec": spec}
+
+
+class TestCronJob(unittest.TestCase):
+    def test_suspend_flagged(self):
+        _, _, found = rules([cronjob()], [cronjob(suspend=True)])
+        self.assertIn("cronjob-suspended", found)
+
+    def test_schedule_frequency_blowup_flagged_high(self):
+        F, _, found = rules([cronjob()], [cronjob(schedule="* * * * *")])
+        self.assertIn("cronjob-schedule-frequency", found)
+        sev = [f["severity"] for f in F.items
+               if f["rule"] == "cronjob-schedule-frequency"]
+        self.assertEqual(sev, ["high"])
+
+    def test_schedule_slowdown_is_medium_change(self):
+        _, _, found = rules([cronjob()], [cronjob(schedule="0 0 * * *")])
+        self.assertIn("cronjob-schedule-changed", found)
+        self.assertNotIn("cronjob-schedule-frequency", found)
+
+    def test_concurrency_allow_flagged(self):
+        _, _, found = rules([cronjob()], [cronjob(concurrency="Allow")])
+        self.assertIn("cronjob-concurrency-allow", found)
+
+    def test_concurrency_policy_removed_defaults_to_allow(self):
+        after = cronjob()
+        del after["spec"]["concurrencyPolicy"]
+        _, _, found = rules([cronjob()], [after])
+        self.assertIn("cronjob-concurrency-allow", found)
+
+    def test_image_bump_only_is_clean(self):
+        _, _, found = rules(
+            [cronjob()],
+            [cronjob(image="registry.example.com/billing:1.0.1")])
+        self.assertEqual(found - {"image-change"}, set())
+
+    def test_unchanged_is_clean(self):
+        _, _, found = rules([cronjob()], [cronjob()])
+        self.assertEqual(found, set())
+
+    def test_cron_estimator(self):
+        self.assertEqual(rc._cron_runs_per_day("0 * * * *"), 24)
+        self.assertEqual(rc._cron_runs_per_day("@hourly"), 24)
+        self.assertEqual(rc._cron_runs_per_day("*/15 * * * *"), 96)
+        self.assertAlmostEqual(rc._cron_runs_per_day("0 0 * * 1"), 1 / 7)
+        self.assertIsNone(rc._cron_runs_per_day("not a schedule"))
+        self.assertIsNone(rc._cron_runs_per_day("0 0 * *"))
+
+
+class TestArgoCDApplication(unittest.TestCase):
+    def test_prune_enabled_critical(self):
+        F, _, found = rules([argo_app()], [argo_app(prune=True)])
+        self.assertIn("argocd-prune-enabled", found)
+        sev = [f["severity"] for f in F.items
+               if f["rule"] == "argocd-prune-enabled"]
+        self.assertEqual(sev, ["critical"])
+
+    def test_selfheal_enabled_flagged(self):
+        _, _, found = rules([argo_app()], [argo_app(self_heal=True)])
+        self.assertIn("argocd-selfheal-enabled", found)
+
+    def test_automated_sync_newly_enabled_flagged(self):
+        _, _, found = rules([argo_app(automated=False)], [argo_app()])
+        self.assertIn("argocd-automated-sync-enabled", found)
+
+    def test_target_revision_unpinned_flagged(self):
+        for floating in ("HEAD", "main", "feature-branch"):
+            _, _, found = rules([argo_app()], [argo_app(target=floating)])
+            self.assertIn("argocd-target-revision-unpinned", found, floating)
+
+    def test_pinned_tag_bump_is_clean(self):
+        _, _, found = rules([argo_app()], [argo_app(target="v1.2.4")])
+        self.assertEqual(found, set())
+
+    def test_destination_namespace_change_critical(self):
+        _, _, found = rules([argo_app()], [argo_app(namespace="staging")])
+        self.assertIn("argocd-destination-change", found)
+
+    def test_source_path_change_flagged(self):
+        _, _, found = rules([argo_app()], [argo_app(path="k8s/staging")])
+        self.assertIn("argocd-source-change", found)
+
+    def test_non_argocd_application_ignored(self):
+        before = argo_app()
+        after = argo_app(prune=True)
+        before["apiVersion"] = after["apiVersion"] = "example.com/v1"
+        _, _, found = rules([before], [after])
+        self.assertEqual(found, set())

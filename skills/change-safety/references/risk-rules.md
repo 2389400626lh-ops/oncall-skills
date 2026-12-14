@@ -83,6 +83,20 @@ one level — several mediums landing together is not a medium change.
 | `resource-deleted` | medium–critical by kind | Deletion removes function/protection immediately; dependents fail at their next request or restart. Deprecate, watch for consumers, then delete. |
 | `resource-created` | low/medium | New resources need ownership labels and least-privilege review; new RBAC/NetworkPolicy/Namespace creations get medium. |
 
+## Scheduled jobs and GitOps
+
+| Rule | Severity | Why |
+|---|---|---|
+| `cronjob-suspended` | high | A suspended CronJob silently stops running; for a billing, cleanup, or report job nobody notices until the missing output is noticed. |
+| `cronjob-schedule-frequency` | high | Estimated run rate up 4x or more (e.g. hourly -> every minute is 60x): downstream load, cost, and duplicate-work risk scale with it. Frequency is estimated from the cron expression, aliases included. |
+| `cronjob-schedule-changed` | medium | Any other schedule move: a slower cadence can starve consumers of the job's output, a shifted one can collide with other batch windows. |
+| `cronjob-concurrency-allow` | medium | `Forbid`/`Replace` -> `Allow` (including removing the field, which defaults to Allow) lets runs overlap a job written assuming it never overlaps itself. |
+| `argocd-prune-enabled` | critical | The next sync deletes resources Argo CD thinks are orphaned; after a path or chart change that can be a whole namespace's worth of "orphans". |
+| `argocd-destination-change` | critical | Pointing an Application at a different cluster/namespace is a migration wearing an edit's clothes. |
+| `argocd-target-revision-unpinned` | high | Pinned tag/SHA -> branch or `HEAD`: deploys become "whatever landed most recently" and rollback cannot name what was running. A pinned-tag bump stays clean. |
+| `argocd-source-change` | high | New `repoURL`/`path` means a different manifest set; combined with prune, the old source's resources become deletion candidates. |
+| `argocd-automated-sync-enabled`, `argocd-selfheal-enabled` | medium | Human-approved deploys become automatic; selfHeal reverts manual incident fixes while you are making them. |
+
 ## App config (plain YAML, no `kind`)
 
 Config pushes are changes too. These rules fire on value moves large

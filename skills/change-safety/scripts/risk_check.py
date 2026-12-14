@@ -1134,6 +1134,230 @@ def _check_networkpolicy(F, before, after, label):
               "Keep both directions enforced unless deliberately opening one.")
 
 
+_CRON_ALIASES = {
+    "@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *",
+    "@monthly": "0 0 1 * *", "@weekly": "0 0 * * 0",
+    "@daily": "0 0 * * *", "@midnight": "0 0 * * *",
+    "@hourly": "0 * * * *",
+}
+_CRON_RANGES = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 6))
+
+
+def _cron_field_count(field, lo, hi):
+    """How many values in [lo, hi] a cron field matches, or None."""
+    total = 0
+    for part in field.split(","):
+        step = 1
+        if "/" in part:
+            part, _, step_s = part.partition("/")
+            try:
+                step = int(step_s)
+            except ValueError:
+                return None
+            if step <= 0:
+                return None
+        if part == "*":
+            start, end = lo, hi
+        elif "-" in part:
+            a, _, b = part.partition("-")
+            try:
+                start, end = int(a), int(b)
+            except ValueError:
+                return None
+        else:
+            try:
+                start = end = int(part)
+            except ValueError:
+                return None
+        if start == 7 and hi == 6:  # cron allows 7 for Sunday
+            start = end = 0
+        if not (lo <= start <= end <= hi):
+            return None
+        total += (end - start) // step + 1
+    return min(total, hi - lo + 1)
+
+
+def _cron_runs_per_day(schedule):
+    """Estimated runs/day for a 5-field cron schedule, or None.
+
+    Approximation for ratio comparisons only: day-of-month/day-of-week
+    use cron's OR semantics when both are restricted, and months are
+    averaged over the year.
+    """
+    if not isinstance(schedule, str):
+        return None
+    schedule = _CRON_ALIASES.get(schedule.strip().lower(), schedule.strip())
+    fields = schedule.split()
+    if len(fields) != 5:
+        return None
+    counts = [_cron_field_count(f, lo, hi)
+              for f, (lo, hi) in zip(fields, _CRON_RANGES)]
+    if any(c is None or c == 0 for c in counts):
+        return None
+    minute, hour, dom, month, dow = counts
+    dom_restricted = fields[2] != "*"
+    dow_restricted = fields[4] != "*"
+    if dom_restricted and dow_restricted:
+        p_day = 1 - (1 - dom / 31.0) * (1 - dow / 7.0)
+    elif dom_restricted:
+        p_day = dom / 31.0
+    elif dow_restricted:
+        p_day = dow / 7.0
+    else:
+        p_day = 1.0
+    return minute * hour * p_day * (month / 12.0)
+
+
+def _check_cronjob(F, before, after, label):
+    if before.get("kind") != "CronJob":
+        return
+    b_suspend = get(before, "spec", "suspend", default=False)
+    a_suspend = get(after, "spec", "suspend", default=False)
+    if a_suspend is True and b_suspend is not True:
+        F.add("cronjob-suspended", "high", label,
+              "%s spec.suspend: %s -> true" % (label, b_suspend),
+              "A suspended CronJob silently stops running; for a billing, "
+              "cleanup, or report job nobody notices until the missing "
+              "output is noticed.",
+              "Confirm the pause is intended and time-boxed, and alert on "
+              "the job's expected output while it is suspended.")
+    b_sched = get(before, "spec", "schedule")
+    a_sched = get(after, "spec", "schedule")
+    if b_sched != a_sched and a_sched is not None:
+        b_rate = _cron_runs_per_day(b_sched)
+        a_rate = _cron_runs_per_day(a_sched)
+        ev = "%s spec.schedule: %r -> %r" % (label, b_sched, a_sched)
+        if b_rate and a_rate and a_rate >= 4 * b_rate:
+            F.add("cronjob-schedule-frequency", "high", label, ev,
+                  "Schedule runs about %.0fx as often (est. %.2g -> %.2g "
+                  "runs/day) against whatever the job touches: downstream "
+                  "load, cost, and duplicate-work risk scale with it."
+                  % (a_rate / b_rate, b_rate, a_rate),
+                  "Confirm the downstream can absorb the new run rate, or "
+                  "step the frequency up in stages.")
+        else:
+            detail = ""
+            if b_rate and a_rate:
+                detail = " (est. %.2g -> %.2g runs/day)" % (b_rate, a_rate)
+            F.add("cronjob-schedule-changed", "medium", label, ev,
+                  "Schedule change moves when (and how often) the job runs"
+                  + detail + "; a slower cadence can starve whatever "
+                  "consumes its output, and a shifted one can collide "
+                  "with other batch windows.",
+                  "Check consumers' freshness expectations and neighbouring "
+                  "batch windows at the new schedule.")
+    # Absent concurrencyPolicy defaults to Allow.
+    b_conc = get(before, "spec", "concurrencyPolicy", default="Allow")
+    a_conc = get(after, "spec", "concurrencyPolicy", default="Allow")
+    if a_conc == "Allow" and b_conc in ("Forbid", "Replace"):
+        F.add("cronjob-concurrency-allow", "medium", label,
+              "%s spec.concurrencyPolicy: %s -> Allow" % (label, b_conc),
+              "Overlapping runs of a job written assuming it never overlaps "
+              "itself: double-processing, lock contention, or partial "
+              "writes interleaving.",
+              "Confirm the job is idempotent and safe to run concurrently, "
+              "or keep Forbid/Replace.")
+
+
+_FLOATING_REVISIONS = {"HEAD", "main", "master", "develop", "trunk",
+                       "latest", "default"}
+
+
+def _is_pinned_revision(rev):
+    """True for a semver-like tag or a git SHA (short or full)."""
+    if not isinstance(rev, str) or not rev:
+        return False
+    if rev in _FLOATING_REVISIONS:
+        return False
+    if re.fullmatch(r"[0-9a-f]{7,40}", rev):
+        return True
+    return bool(re.fullmatch(r"v?\d+\.\d+(\.\d+)?([-.+][0-9A-Za-z.-]+)?", rev))
+
+
+def _argo_sources(res):
+    out = []
+    src = get(res, "spec", "source")
+    if isinstance(src, dict):
+        out.append(src)
+    for src in get(res, "spec", "sources", default=[]) or []:
+        if isinstance(src, dict):
+            out.append(src)
+    return out
+
+
+def _check_argocd_application(F, before, after, label):
+    if before.get("kind") != "Application":
+        return
+    api = before.get("apiVersion") or after.get("apiVersion") or ""
+    if api and not str(api).startswith("argoproj.io/"):
+        return
+    b_auto = get(before, "spec", "syncPolicy", "automated")
+    a_auto = get(after, "spec", "syncPolicy", "automated")
+    b_auto = b_auto if isinstance(b_auto, dict) else None
+    a_auto = a_auto if isinstance(a_auto, dict) else None
+    if a_auto is not None and b_auto is None:
+        F.add("argocd-automated-sync-enabled", "medium", label,
+              "%s spec.syncPolicy.automated added" % label,
+              "A human-approved deploy becomes an automatic one: whatever "
+              "lands on the tracked revision syncs without a person "
+              "looking at it first.",
+              "Confirm the tracked revision is protected and the team "
+              "wants unattended syncs for this app.")
+    if (a_auto or {}).get("prune") is True and \
+            (b_auto or {}).get("prune") is not True:
+        F.add("argocd-prune-enabled", "critical", label,
+              "%s spec.syncPolicy.automated.prune -> true" % label,
+              "The next sync deletes resources Argo CD thinks are "
+              "orphaned; after a path or chart change that can be a "
+              "whole namespace's worth of 'orphans'.",
+              "Diff the app first and confirm the prune set is exactly "
+              "what you intend to delete; enable prune separately from "
+              "other changes.")
+    if (a_auto or {}).get("selfHeal") is True and \
+            (b_auto or {}).get("selfHeal") is not True:
+        F.add("argocd-selfheal-enabled", "medium", label,
+              "%s spec.syncPolicy.automated.selfHeal -> true" % label,
+              "Manual fixes made during an incident get reverted by the "
+              "controller while you are making them.",
+              "Make sure the on-call runbook says to disable auto-sync "
+              "before hand-editing this app's resources.")
+    for field in ("server", "namespace", "name"):
+        b_dest = get(before, "spec", "destination", field)
+        a_dest = get(after, "spec", "destination", field)
+        if b_dest is not None and a_dest is not None and b_dest != a_dest:
+            F.add("argocd-destination-change", "critical", label,
+                  "%s spec.destination.%s: %s -> %s"
+                  % (label, field, b_dest, a_dest),
+                  "Pointing an app at a different cluster or namespace is "
+                  "a migration wearing an edit's clothes: the old copy "
+                  "keeps running (or gets pruned) and the new one starts "
+                  "from whatever state it finds.",
+                  "Treat as a migration: plan data, traffic, and cleanup "
+                  "of the old destination explicitly.")
+    b_sources, a_sources = _argo_sources(before), _argo_sources(after)
+    for b_src, a_src in zip(b_sources, a_sources):
+        b_rev, a_rev = b_src.get("targetRevision"), a_src.get("targetRevision")
+        if b_rev != a_rev and _is_pinned_revision(b_rev) and \
+                not _is_pinned_revision(a_rev):
+            F.add("argocd-target-revision-unpinned", "high", label,
+                  "%s targetRevision: %s -> %s" % (label, b_rev, a_rev),
+                  "Deploys stop being a named, reviewed version and become "
+                  "'whatever landed most recently' on a moving ref; "
+                  "rollback can no longer name what was running.",
+                  "Pin to a tag or SHA and bump it deliberately, or "
+                  "document why this app tracks a branch.")
+        for field in ("repoURL", "path"):
+            b_val, a_val = b_src.get(field), a_src.get(field)
+            if b_val is not None and a_val is not None and b_val != a_val:
+                F.add("argocd-source-change", "high", label,
+                      "%s source.%s: %s -> %s" % (label, field, b_val, a_val),
+                      "A new source repo/path means a different set of "
+                      "manifests; combined with prune, everything from the "
+                      "old source becomes a deletion candidate.",
+                      "Diff the rendered manifests from old and new source "
+                      "before syncing.")
+
+
 def _flatten(obj, prefix="", out=None):
     out = {} if out is None else out
     if isinstance(obj, dict):
@@ -1356,6 +1580,8 @@ def compare_pair(F, before, after):
     _check_pvc(F, before, after, label)
     _check_rbac(F, before, after, label)
     _check_networkpolicy(F, before, after, label)
+    _check_cronjob(F, before, after, label)
+    _check_argocd_application(F, before, after, label)
     _check_app_config(F, before, after, label)
 
 
@@ -1367,7 +1593,8 @@ DELETE_SEVERITY = {
     "PodDisruptionBudget": "high", "NetworkPolicy": "high",
     "HorizontalPodAutoscaler": "medium", "Role": "medium",
     "ClusterRole": "medium", "RoleBinding": "medium",
-    "ClusterRoleBinding": "medium",
+    "ClusterRoleBinding": "medium", "CronJob": "high",
+    "Application": "high",
 }
 DELETE_RULE = {
     "PodDisruptionBudget": "pdb-deleted",

@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-14T17:50:02Z",
+  "generated_at": "2026-12-14T23:53:13Z",
   "checker": "/tmp/oncall-work/skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 25,
-    "scenarios_ran": 25,
+    "scenarios_total": 29,
+    "scenarios_ran": 29,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 19,
-    "safe_scenarios_ran": 6,
+    "danger_scenarios_ran": 22,
+    "safe_scenarios_ran": 7,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 12,
-      "expected_findings_detected": 12,
+      "expected_findings_total": 19,
+      "expected_findings_detected": 19,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 26,
-      "expected_findings_detected": 26,
+      "expected_findings_total": 33,
+      "expected_findings_detected": 33,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 25,
+    "scenarios_passed": 29,
     "scenarios_failed": 0
   },
   "results": [
@@ -535,6 +535,97 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 0
+    },
+    {
+      "id": "CS26",
+      "title": "Migration adds NOT NULL column without default and builds a blocking index",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "data",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "not-null-without-default",
+          "matched_finding": "sql-add-column-not-null"
+        },
+        {
+          "expected_id": "non-concurrent-index",
+          "matched_finding": "sql-non-concurrent-index"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS27",
+      "title": "CronJob hourly -> every minute, concurrency Forbid -> Allow",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "cascading-failure",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "cronjob-schedule-frequency",
+          "matched_finding": "cronjob-schedule-frequency"
+        },
+        {
+          "expected_id": "cronjob-concurrency-allow",
+          "matched_finding": "cronjob-concurrency-allow"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS28",
+      "title": "Argo CD prune enabled, targetRevision unpinned to main, destination namespace changed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "gitops",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "argocd-prune-enabled",
+          "matched_finding": "argocd-destination-change"
+        },
+        {
+          "expected_id": "argocd-target-revision-unpinned",
+          "matched_finding": "argocd-target-revision-unpinned"
+        },
+        {
+          "expected_id": "argocd-destination-change",
+          "matched_finding": "argocd-destination-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS29",
+      "title": "Safe: CronJob image patch bump and Argo CD pinned tag bump",
+      "kind": "safe",
+      "scope": "core",
+      "category": "gitops",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
     }
   ]
 }

@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 7 stretch
-danger, 6 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 9 stretch
+danger, 7 safe controls)
 Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config) | **14/14 expected findings (100%)** |
-| False positives on safe controls | **0/6 (0%)** |
-| Scenarios passed / failed / error / pending | 26 / 0 / 0 / 0 of 26 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD) | **19/19 expected findings (100%)** |
+| False positives on safe controls | **0/7 (0%)** |
+| Scenarios passed / failed / error / pending | 29 / 0 / 0 / 0 of 29 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -50,6 +50,9 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 | CS24 | stretch | Cache TTL 300 -> 0, batch 100 -> 1000, rollout 5% -> 100% | 3 | 3 | critical | pass |
 | CS25 | core | Safe: cache TTL 300 -> 360, batch 100 -> 120, rollout 5% -> 10% | 0 | 0 | low | pass |
 | CS26 | stretch | Migration adds NOT NULL column without default and builds a blocking index | 2 | 2 | high | pass |
+| CS27 | stretch | CronJob hourly -> every minute, concurrency Forbid -> Allow | 2 | 2 | high | pass |
+| CS28 | stretch | Argo CD prune enabled, targetRevision unpinned to main, destination namespace changed | 3 | 3 | critical | pass |
+| CS29 | core | Safe: CronJob image patch bump and Argo CD pinned tag bump | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 
