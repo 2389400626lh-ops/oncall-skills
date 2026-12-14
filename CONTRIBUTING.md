@@ -23,3 +23,27 @@ python3 evals/run_evals.py deterministic
 2. Document it in `skills/change-safety/references/risk-rules.md`.
 3. Add a test and, for a new danger class, a scenario under `evals/scenarios/change-safety/`.
 4. Re-run evals; update `evals/EVALS.md` if numbers move.
+
+## Good first issues
+
+New here? Start with the
+[good first issue](https://github.com/aniketatgithub/oncall-skills/labels/good%20first%20issue)
+label — each one is scoped, states its acceptance criteria, and says
+which files to touch. Comment on the issue to claim it so two people
+do not build the same thing. Bigger or design-first work is labelled
+[help wanted](https://github.com/aniketatgithub/oncall-skills/labels/help%20wanted);
+agree the approach in the issue before writing code.
+
+Not sure where your idea fits? Open a "New rule / scenario request"
+issue with a before/after example of the dangerous pattern. A concrete
+example from real on-call experience (generalised, no employer
+specifics) is the most valuable thing you can bring.
+
+## Pull requests
+
+- One rule, scenario, or example per PR where you can; small PRs get
+  reviewed faster.
+- Link the issue you claimed (`Closes #N`).
+- Include the safe control: proof the new check stays silent on the
+  benign version of the change.
+- Run the full test loop above before pushing; CI runs the same.
