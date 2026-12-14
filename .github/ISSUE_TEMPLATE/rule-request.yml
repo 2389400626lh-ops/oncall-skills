@@ -6,6 +6,20 @@ body:
     id: pattern
     attributes:
       label: The dangerous pattern
-      description: Before/after example if you have one (redact secrets). Why is it dangerous?
+      description: Before/after example if you have one (redact secrets). Why is it dangerous — what breaks, for whom, how fast?
     validations:
       required: true
+  - type: textarea
+    id: safe-control
+    attributes:
+      label: The safe version that must NOT fire
+      description: A benign change that looks similar. Rules ship with a safe control so they do not cry wolf; this is the most valuable part of the request.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity you would assign
+      options:
+        - critical — can take a service down or hand over access by itself
+        - high — likely degrades availability or removes a protection
+        - medium — needs a named verification step
+        - not sure

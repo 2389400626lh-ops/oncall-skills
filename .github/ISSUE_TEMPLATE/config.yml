@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and war stories
+    url: https://github.com/aniketatgithub/oncall-skills/discussions
+    about: Ask how a skill behaves, or share the change it would have caught.
+  - name: Security reports
+    url: https://github.com/aniketatgithub/oncall-skills/security/advisories/new
+    about: Report a check that can be made to miss a danger, privately.

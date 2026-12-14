@@ -4,46 +4,36 @@
 [![CI](https://github.com/aniketatgithub/oncall-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/aniketatgithub/oncall-skills/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Production-engineering judgment for AI coding agents — with executable checks, not just prose.**
+**Your coding agent can write the deploy. This pack makes it check the deploy first.**
 
-Your agent can write the deploy. Can it tell you the deploy scales production to zero, deletes the PodDisruptionBudget, and widens RBAC to wildcard — before it ships? This pack teaches it to check first, correlate before it blames, and write the note before it closes the incident.
+Nine production-engineering skills for AI coding agents — change safety, alert triage, rollback calls, postmortems — where every skill ships a deterministic check the agent actually runs, not just prose it may or may not follow at 3 a.m. The checks are Python 3 stdlib only: JSON in, JSON out, no dependencies, no network, read-only. A human approves every write.
 
-![change-safety demo](docs/demo.gif)
+```bash
+npx skills add aniketatgithub/oncall-skills --skill change-safety -a claude-code
+```
 
-Ask your agent things like:
+Start with `change-safety`, the flagship. Then ask your agent:
 
 - *"Review this manifest change before I merge it — is it safe to ship?"*
 - *"This alert is firing. Page, watch, or noise?"*
-- *"Errors started at 14:03. Was it the deploy?"*
-- *"Should we roll back or roll forward?"*
-- *"Write the postmortem from these notes."*
+- *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
-## Why executable checks
+Proof, not promises: the change-safety checker passes **23/23 published eval scenarios** (14/14 core planted dangers, 9/9 stretch, **0/5 false positives** on safe controls), and **155 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
-Most skill packs are prose. Prose is advice an agent may or may not follow at 3 a.m. Every skill here ships a deterministic, stdlib-only Python check the agent actually runs — JSON in, JSON out, no dependencies — and the repo publishes [eval results](evals/EVALS.md) against planted-danger scenarios:
+![change-safety demo](docs/demo.gif)
 
-- **Change-safety checker: 14/14 core dangers detected, 0/5 false positives** on safe controls (replicas→0, `:latest`, probes removed, plaintext secret, privileged container, PDB weakened, PVC shrink, cluster-admin, …). Reproduce: `python3 evals/run_evals.py`.
-- Known limits are published too, not hidden. See [EVALS.md](evals/EVALS.md).
-
-## Install
-
-| Harness | Command |
-|---|---|
-| Any (skills.sh) | `npx skills add aniketatgithub/oncall-skills --skill change-safety -a claude-code` |
-| All skills, global | `npx skills add aniketatgithub/oncall-skills --skill '*' -g -a claude-code -y` |
-| Claude Code plugin | `/plugin marketplace add aniketatgithub/oncall-skills` then `/plugin install oncall-skills@oncall-skills` |
-| Manual | `cp -r skills/* ~/.claude/skills/` |
-
-Verify: start a new session and ask *"which on-call skills do you have?"* — or run the checker directly:
+## Try it in 60 seconds, no install
 
 ```bash
+git clone https://github.com/aniketatgithub/oncall-skills
+cd oncall-skills
 python3 skills/change-safety/scripts/risk_check.py \
   --before skills/change-safety/examples/b-dangerous-change/before.yaml \
   --after  skills/change-safety/examples/b-dangerous-change/after.yaml \
   --fail-on high; echo "exit=$?"
 ```
 
-Real output (abridged — full JSON has evidence, message, and remediation per finding):
+Real output (abridged — the full JSON carries evidence, message, and remediation for all 13 findings):
 
 ```json
 {
@@ -66,6 +56,23 @@ Real output (abridged — full JSON has evidence, message, and remediation per f
 exit=2
 ```
 
+That exit code is the point: wire `--fail-on high` into CI and the dangerous change stops before merge, whoever — or whatever — wrote it. More end-to-end runs with real output: [docs/examples.md](docs/examples.md).
+
+## Install
+
+| Harness | Command |
+|---|---|
+| One skill (recommended start) | `npx skills add aniketatgithub/oncall-skills --skill change-safety -a claude-code` |
+| All 9 skills, global | `npx skills add aniketatgithub/oncall-skills --skill '*' -g -a claude-code -y` |
+| Claude Code plugin | `/plugin marketplace add aniketatgithub/oncall-skills` then `/plugin install oncall-skills@oncall-skills` |
+| Manual | `cp -r skills/* ~/.claude/skills/` |
+
+`-a` takes any harness [skills.sh](https://skills.sh/aniketatgithub/oncall-skills) supports; the manual copy works for any agent that reads `SKILL.md` folders. Verify: start a new session and ask *"which on-call skills do you have?"*
+
+## Why executable checks
+
+Most skill packs are prose. Prose is advice. Every skill here pairs its `SKILL.md` judgment with a deterministic script, so the verdict is reproducible, testable in CI, and arguable on evidence: the rollback script prints a trace of every rule it applied, fired or not; the triage script names the facts it is missing instead of guessing. And because the checks are code, their accuracy is measurable — hence the [published evals](evals/EVALS.md), including the gaps.
+
 ## Skills
 
 | Skill | Use when | Executable check |
@@ -79,6 +86,8 @@ exit=2
 | [`incident-comms`](skills/incident-comms/SKILL.md) | Stakeholders need an update | `comms_check.py` — impact/status/next-update completeness, cadence |
 | [`on-call-handover`](skills/on-call-handover/SKILL.md) | Ending a shift | `handover_lint.py` — watch items need check-time + threshold |
 | [`blameless-postmortem`](skills/blameless-postmortem/SKILL.md) | After the incident | `postmortem_lint.py` — sections, owners+dates, blame-language flags |
+
+Worked examples with real output for the three flagship skills: [docs/examples.md](docs/examples.md).
 
 Skills that query Prometheus pair with [prom-mcp](https://github.com/aniketatgithub/prom-mcp), a Prometheus MCP server that explains firing alerts. The pack works without it (paste the graph data); with it, the agent fetches the signal itself.
 
@@ -100,14 +109,26 @@ python3 tools/validate_oncall.py path/to/ONCALL.md
 4. **A clean check is not proof of safety.** The checker catches known killers; canary and human read still apply. Limits are documented per skill.
 5. **Write the note.** Triage notes, handover, postmortem — if it isn't written down, it didn't happen.
 
+## FAQ
+
+**Does it act on production?** No. Every check is read-only and local — it reads files or JSON facts you give it and prints a verdict. It never rolls back, silences an alert, or pushes config. High/critical findings stop for human approval by design.
+
+**A clean check means the change is safe?** No. It means none of the ~45 known-danger patterns fired. The eval scenarios are ones we wrote — a floor test, not proof against unseen change shapes. Canary and a human read still apply; the known gaps are listed in [evals/EVALS.md](evals/EVALS.md).
+
+**Do I need Kubernetes?** Only `change-safety` speaks manifests, and it also reads plan text (destructive DDL, Terraform destroys) and app-config diffs. The other skills take JSON facts about an alert, a deploy window, an error budget — no cluster access, no credentials.
+
+**What does it need to run?** Python 3, standard library only, for the checks. Node only if you install via `npx skills`. No network calls from any script.
+
+**How is this different from an SRE agent platform?** Those query your stack and investigate for you. This is a judgment layer for the coding agent you already use: deterministic checks it runs before shipping, plus the discipline to correlate before blaming and write the note after. It pairs with tools that fetch signal (e.g. [prom-mcp](https://github.com/aniketatgithub/prom-mcp)) rather than replacing them.
+
+**Where do the rules come from?** Public SRE practice — the Google SRE Workbook's burn-rate alerts, standard Kubernetes failure modes, blameless-postmortem conventions — encoded as tests and eval scenarios you can read. If a rule is wrong for your stack, [open an issue](https://github.com/aniketatgithub/oncall-skills/issues) with the before/after; a rule request with a safe control is the most useful contribution there is.
+
 ## Evals
 
 [evals/](evals/) contains the methodology, 23 change-safety scenarios (planted dangers + safe controls), 6 agent-behavior scenarios with rubrics, and the runner. [EVALS.md](evals/EVALS.md) publishes the measured results and the known gaps. 155 unit tests across the pack run in CI.
 
 ## Contributing
 
-New rules, scenarios, and skills welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Every check needs a test; every eval claim needs a reproducible run.
+New rules, scenarios, and skills welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Every check needs a test; every eval claim needs a reproducible run. Questions and war stories: [Discussions](https://github.com/aniketatgithub/oncall-skills/discussions).
 
-## License
-
-MIT
+Maintained by [Aniket Kumar Tikariha](https://github.com/aniketatgithub), a production engineer. MIT licensed.
