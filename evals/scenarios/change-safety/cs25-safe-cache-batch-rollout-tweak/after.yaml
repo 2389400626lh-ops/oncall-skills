@@ -1,0 +1,8 @@
+service: checkout-api
+cache:
+  ttl_seconds: 360
+  enabled: true
+ingest:
+  batch_size: 120
+feature_flags:
+  new_checkout_flow_rollout_percentage: 10

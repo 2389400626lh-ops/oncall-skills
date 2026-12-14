@@ -480,3 +480,42 @@ class AppConfigCapacityTest(unittest.TestCase):
         before = "service: api\ndatabase:\n  connection_pool_size: 20\nworkers:\n  queue_capacity: 500\n"
         after = before.replace(": 20", ": 25").replace(": 500", ": 600")
         self.assertEqual(self._rules(before, after), set())
+
+
+class AppConfigCacheBatchRolloutTest(unittest.TestCase):
+    def _rules(self, before, after):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as td:
+            b, a = os.path.join(td, "b.yaml"), os.path.join(td, "a.yaml")
+            open(b, "w").write(before); open(a, "w").write(after)
+            out = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "risk_check.py"), "--before", b, "--after", a],
+                                 capture_output=True, text=True)
+        return {f["rule"] for f in json.loads(out.stdout)["findings"]}
+
+    def test_cache_batch_rollout_dangers_flagged(self):
+        before = ("service: api\ncache:\n  ttl_seconds: 300\n  enabled: true\n"
+                  "ingest:\n  batch_size: 100\nfeature_flags:\n"
+                  "  new_flow_rollout_percentage: 5\n")
+        after = before.replace(": 300", ": 0").replace(": 100", ": 1000") \
+                      .replace(": 5", ": 100")
+        self.assertTrue({"cache-ttl-cut", "batch-size-blowup",
+                         "flag-rollout-blowup"} <= self._rules(before, after))
+
+    def test_cache_disabled_and_ttl_blowup_flagged(self):
+        before = "service: api\ncache:\n  ttl_seconds: 60\n  enabled: true\n"
+        after = before.replace(": 60", ": 3600").replace("true", "false")
+        self.assertTrue({"cache-ttl-blowup", "cache-disabled"}
+                        <= self._rules(before, after))
+
+    def test_modest_cache_batch_rollout_tuning_is_clean(self):
+        before = ("service: api\ncache:\n  ttl_seconds: 300\n  enabled: true\n"
+                  "ingest:\n  batch_size: 100\nfeature_flags:\n"
+                  "  new_flow_rollout_percentage: 5\n")
+        after = before.replace(": 300", ": 360").replace(": 100", ": 120") \
+                      .replace(": 5", ": 10")
+        self.assertEqual(self._rules(before, after), set())
+
+    def test_token_ttl_is_not_a_cache_ttl(self):
+        before = "service: api\nauth:\n  token_ttl_seconds: 3600\n"
+        after = before.replace(": 3600", ": 60")
+        self.assertNotIn("cache-ttl-cut", self._rules(before, after))

@@ -98,6 +98,9 @@ enough to change system behaviour, not on tuning noise (a pool going
 | `concurrency-blowup` / `concurrency-cut` | medium/high | In-flight concurrency is instantaneous downstream load and the backpressure protecting it. |
 | `rate-limit-removed` / `rate-limit-blowup` | high/medium | Zero usually means unlimited; tripling the admitted rate triples worst-case downstream load. |
 | `feature-flag-flip` | medium | A flag flip is a launch: full-traffic exposure of a new code path, and flipping back may not undo data it wrote. |
+| `cache-ttl-cut` / `cache-ttl-blowup` / `cache-disabled` | medium/high | Cutting TTL (or disabling the cache) sends absorbed traffic to the origin and can synchronise expiries into a stampede; a much longer TTL serves stale data rollback cannot purge. Token/session TTLs are not cache TTLs and are not flagged. |
+| `batch-size-blowup` / `batch-size-cut` | medium/high | A much larger batch multiplies memory, downstream payload, and poison-record blast radius; a much smaller one multiplies flush overhead and can cap throughput below arrival rate. |
+| `flag-rollout-blowup` | medium/high | Jumping a rollout cohort (e.g. 5% -> 100%) skips every intermediate signal; the new path meets full traffic, data variety, and load simultaneously. |
 
 ## Rollback-plan checks (`rollback_check.py`)
 

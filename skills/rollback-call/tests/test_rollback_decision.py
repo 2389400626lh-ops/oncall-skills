@@ -20,6 +20,12 @@ class T(unittest.TestCase):
     def test_forward_only_migration_escalates(self):
         r = mod.decide(variant(forward_only_migration=True, data_corruption_risk=True))
         self.assertEqual(r["call"], "ESCALATE")
+
+    def test_escalate_reason_names_the_actual_trigger(self):
+        # SLO breach only, no hard trigger: reason must not claim one.
+        r = mod.decide(variant(forward_only_migration=True))
+        self.assertEqual(r["call"], "ESCALATE")
+        self.assertTrue(r["reason"].startswith("SLO breaching"), r["reason"])
     def test_roll_forward_when_fix_ready_and_not_breaching(self):
         r = mod.decide(variant(slo_breaching=False,
             fix_forward={"written": True, "eta_min": 5, "pipeline_healthy": True}))

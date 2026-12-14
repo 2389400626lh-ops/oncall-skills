@@ -18,7 +18,7 @@ Start with `change-safety`, the flagship. Then ask your agent:
 - *"This alert is firing. Page, watch, or noise?"*
 - *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
-Proof, not promises: the change-safety checker passes **23/23 published eval scenarios** (14/14 core planted dangers, 9/9 stretch, **0/5 false positives** on safe controls), and **155 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
+Proof, not promises: the change-safety checker passes **25/25 published eval scenarios** (14/14 core planted dangers, 12/12 stretch, **0/6 false positives** on safe controls), and **160 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
 Same dangerous manifest change, two reviews — replicas 6 → 0, wildcard RBAC verbs, `retry_budget` key removed, PDB deleted ([full example](skills/change-safety/examples/b-dangerous-change/)):
 
@@ -26,7 +26,7 @@ Same dangerous manifest change, two reviews — replicas 6 → 0, wildcard RBAC 
 |---|---|
 | The verdict is the model's opinion that run — it may flag the change, skim it, or approve it, and a re-run can disagree | `risk_level: critical`, `gate: stop-human-approval-required` |
 | Nothing blocks the merge: no exit code, nothing for CI to gate on | **13 findings**, incl. `rbac-wildcard-added` and `replicas-to-zero` (critical), `configmap-key-removed`, `pdb-deleted` (high) |
-| Accuracy is unmeasured — you find out what it misses in production | `exit=2` under `--fail-on high`; accuracy published: 23/23 eval scenarios, 0/5 false positives |
+| Accuracy is unmeasured — you find out what it misses in production | `exit=2` under `--fail-on high`; accuracy published: 25/25 eval scenarios, 0/6 false positives |
 
 ![change-safety demo](docs/demo.gif)
 
@@ -133,7 +133,7 @@ python3 tools/validate_oncall.py path/to/ONCALL.md
 
 ## Evals
 
-[evals/](evals/) holds the methodology, 23 change-safety scenarios, 6 agent-behavior rubrics, and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
+[evals/](evals/) holds the methodology, 25 change-safety scenarios, 6 agent-behavior rubrics, and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
 
 ## Contributing
 

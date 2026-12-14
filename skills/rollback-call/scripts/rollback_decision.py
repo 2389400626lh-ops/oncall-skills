@@ -68,7 +68,9 @@ def decide(inp):
     if coincidence and not hard:
         call, why = "HOLD", "correlation says coincidence: rolling back breaks a healthy service and keeps the incident"
     elif forward_only and (hard or breaching or growing):
-        call, why = "ESCALATE", "hard trigger but a forward-only migration makes rollback a data decision, not a deploy decision — incident commander + data owner, now"
+        trigger = ("hard trigger" if hard else
+                   "SLO breaching" if breaching else "blast radius growing")
+        call, why = "ESCALATE", trigger + " but a forward-only migration makes rollback a data decision, not a deploy decision — incident commander + data owner, now"
     elif hard or (breaching and correlation == "likely") or (growing and correlation == "likely"):
         call = "ROLL_BACK"
         why = ("hard trigger present" if hard else

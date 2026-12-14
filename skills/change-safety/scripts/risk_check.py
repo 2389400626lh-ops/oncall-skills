@@ -1255,6 +1255,81 @@ def _check_app_config(F, before, after, label):
                       "the downstream must absorb from this caller.",
                       "Confirm the downstream budget covers the new rate "
                       "times replica count.")
+        key_l = key.lower()
+        if numeric and bv > 0 and "ttl" in leaf and \
+                ("cache" in key_l
+                 or leaf in ("ttl", "ttl_seconds", "ttl_ms",
+                             "cache_ttl", "cache_ttl_seconds")):
+            if av == 0 or av * 4 <= bv:
+                F.add("cache-ttl-cut",
+                      "high" if av == 0 or av * 10 <= bv else "medium",
+                      label, "%s %s: %s -> %s" % (label, key, bv, av),
+                      "Cutting cache TTL to a quarter or less (or zero) "
+                      "sends the traffic the cache was absorbing straight "
+                      "to the origin; expiries that were spread out can "
+                      "synchronise into a stampede.",
+                      "Stage the cut, add request coalescing / stale-"
+                      "while-revalidate, and watch origin load, not just "
+                      "hit rate.")
+            elif av >= 4 * bv:
+                F.add("cache-ttl-blowup",
+                      "high" if av >= 10 * bv else "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "A much longer cache TTL serves stale data for far "
+                      "longer; revocations, price/config changes, and "
+                      "bad writes stay visible until expiry, and rollback "
+                      "does not purge what is already cached.",
+                      "Confirm the staleness budget allows it and that "
+                      "there is a purge/invalidation path.")
+        if "cache" in key_l and leaf in ("enabled", "cache_enabled") \
+                and bv is True and av is False:
+            F.add("cache-disabled", "high", label,
+                  "%s %s: true -> false" % (label, key),
+                  "Disabling the cache moves its entire absorbed load "
+                  "onto the origin at once; origins sized for cache "
+                  "misses rarely survive cache-off traffic.",
+                  "Shed or rate-limit first, or disable for a small "
+                  "cohort while watching origin saturation.")
+        if numeric and bv > 0 and "batch" in leaf and any(
+                t in leaf for t in ("size", "count", "limit", "max")):
+            if av >= 3 * bv:
+                F.add("batch-size-blowup",
+                      "high" if av >= 5 * bv else "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "A much larger batch multiplies memory per flush, "
+                      "payload size against the downstream, and the blast "
+                      "radius of one poison record failing the whole batch.",
+                      "Raise in steps; check memory headroom and the "
+                      "downstream's max payload / timeout at the new size.")
+            elif 0 < av * 3 <= bv:
+                F.add("batch-size-cut", "medium", label,
+                      "%s %s: %s -> %s" % (label, key, bv, av),
+                      "Cutting batch size to a third or less multiplies "
+                      "request/flush overhead and can cap throughput "
+                      "below the arrival rate, growing lag silently.",
+                      "Verify throughput at the smaller batch still "
+                      "exceeds peak arrival rate.")
+        if numeric and 0 <= bv <= 100 and 0 <= av <= 100 and (
+                "rollout" in key_l
+                or ("flag" in key_l and ("percent" in leaf
+                                         or "percentage" in leaf))):
+            if av == 100 and bv <= 25:
+                F.add("flag-rollout-blowup", "high", label,
+                      "%s %s: %s%% -> 100%%" % (label, key, bv),
+                      "Jumping a rollout from a small cohort straight to "
+                      "100% skips every intermediate signal; the new path "
+                      "meets full traffic, full data variety, and full "
+                      "load for the first time simultaneously.",
+                      "Step through intermediate cohorts with a named "
+                      "metric and dwell time at each step.")
+            elif av - bv >= 40 or (bv > 0 and av >= 5 * bv and av >= 50):
+                F.add("flag-rollout-blowup", "medium", label,
+                      "%s %s: %s%% -> %s%%" % (label, key, bv, av),
+                      "A large single-step rollout increase exposes far "
+                      "more traffic to the new path before the previous "
+                      "cohort's signal can be read.",
+                      "Increase in smaller steps and let each cohort's "
+                      "metrics settle before the next.")
         if "feature" in key.lower() and isinstance(bv, bool) \
                 and isinstance(av, bool) and bv != av:
             F.add("feature-flag-flip", "medium", label,

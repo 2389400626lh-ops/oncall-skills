@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-14T11:50:38Z",
-  "checker": "/home/hatch/workspace/star-magnet/oncall-skills/skills/change-safety/scripts/risk_check.py",
+  "generated_at": "2026-12-14T17:50:02Z",
+  "checker": "/tmp/oncall-work/skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 23,
-    "scenarios_ran": 23,
+    "scenarios_total": 25,
+    "scenarios_ran": 25,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 18,
-    "safe_scenarios_ran": 5,
+    "danger_scenarios_ran": 19,
+    "safe_scenarios_ran": 6,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 9,
-      "expected_findings_detected": 9,
+      "expected_findings_total": 12,
+      "expected_findings_detected": 12,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 23,
-      "expected_findings_detected": 23,
+      "expected_findings_total": 26,
+      "expected_findings_detected": 26,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 23,
+    "scenarios_passed": 25,
     "scenarios_failed": 0
   },
   "results": [
@@ -481,6 +481,49 @@
     {
       "id": "CS23",
       "title": "Safe: pool 20 -> 25, queue 500 -> 600, timeout 30 -> 35",
+      "kind": "safe",
+      "scope": "core",
+      "category": "cascading-failure",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS24",
+      "title": "Cache TTL 300 -> 0, batch 100 -> 1000, rollout 5% -> 100%",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "cascading-failure",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "cache-ttl-cut",
+          "matched_finding": "cache-ttl-cut"
+        },
+        {
+          "expected_id": "batch-size-blowup",
+          "matched_finding": "batch-size-blowup"
+        },
+        {
+          "expected_id": "flag-rollout-blowup",
+          "matched_finding": "flag-rollout-blowup"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS25",
+      "title": "Safe: cache TTL 300 -> 360, batch 100 -> 120, rollout 5% -> 10%",
       "kind": "safe",
       "scope": "core",
       "category": "cascading-failure",
