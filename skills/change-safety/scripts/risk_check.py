@@ -13,6 +13,7 @@ Exit codes: 0 = analysed (and below --fail-on if given),
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -1780,6 +1781,73 @@ def _check_service(F, before, after, label):
             "Service becomes reachable from outside the cluster.",
             "Confirm this exposure is intended and firewalled.",
         )
+    # Source allowlist: flag its removal, or any after range that no
+    # before range already covers (a /32 replaced by /0, or a new range
+    # added). Dropping or tightening a range narrows access and stays clean.
+    b_ranges = get(before, "spec", "loadBalancerSourceRanges", default=[]) or []
+    a_ranges = get(after, "spec", "loadBalancerSourceRanges", default=[]) or []
+    if b_ranges and (
+        not a_ranges or any(not _cidr_covered(r, b_ranges) for r in a_ranges)
+    ):
+        F.add(
+            "service-source-ranges-widened",
+            "high",
+            label,
+            "%s spec.loadBalancerSourceRanges: %s -> %s"
+            % (label, _fmt(b_ranges), _fmt(a_ranges) if a_ranges else "removed"),
+            "The load balancer's source allowlist is opened up: clients "
+            "outside the old ranges can now reach the Service.",
+            "Keep the allowlist; add only the specific ranges that need access.",
+        )
+    # externalTrafficPolicy: unset means Cluster, so removing an explicit
+    # Cluster is a no-op. Either real change is flagged.
+    b_etp = get(before, "spec", "externalTrafficPolicy") or "Cluster"
+    a_etp = get(after, "spec", "externalTrafficPolicy") or "Cluster"
+    if b_etp != a_etp:
+        F.add(
+            "service-traffic-policy-change",
+            "medium",
+            label,
+            "%s spec.externalTrafficPolicy: %s -> %s" % (label, b_etp, a_etp),
+            "Nodes without a local endpoint stop serving external traffic, "
+            "so an uneven pod spread can blackhole or overload nodes."
+            if a_etp == "Local"
+            else "Traffic is spread across all nodes again and the client "
+            "source IP is no longer preserved, so IP-based rules and logs "
+            "see node addresses.",
+            "Confirm the load balancer health checks and any source-IP "
+            "based rules match the new policy.",
+        )
+    b_aff = get(before, "spec", "sessionAffinity")
+    a_aff = get(after, "spec", "sessionAffinity")
+    if b_aff == "ClientIP" and a_aff != "ClientIP":
+        F.add(
+            "service-session-affinity-removed",
+            "medium",
+            label,
+            "%s spec.sessionAffinity: ClientIP -> %s"
+            % (label, a_aff if a_aff else "removed (defaults to None)"),
+            "Sticky sessions stop sticking: a client's requests are spread "
+            "across pods, breaking in-pod sessions and local caches.",
+            "Keep sessionAffinity: ClientIP until the app no longer keeps "
+            "per-client state in the pod.",
+        )
+
+
+def _cidr_covered(cidr, ranges):
+    """True when cidr sits inside one of ranges (same IP version)."""
+    try:
+        net = ipaddress.ip_network(str(cidr).strip(), strict=False)
+    except ValueError:
+        return cidr in ranges
+    for r in ranges:
+        try:
+            outer = ipaddress.ip_network(str(r).strip(), strict=False)
+        except ValueError:
+            continue
+        if net.version == outer.version and net.subnet_of(outer):
+            return True
+    return False
 
 
 def _ingress_hosts(res):
