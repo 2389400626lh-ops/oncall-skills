@@ -1,0 +1,14 @@
+{
+  "id": "CS55",
+  "title": "Safe: HPA maxReplicas raised modestly 10 -> 12, floor unchanged",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: the autoscaling ceiling rises by 20% for headroom; minReplicas and the scale target are unchanged, so nothing scales down or away.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "CS54",
+  "title": "Safe: Ingress path added alongside existing path, TLS unchanged",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: a /health path is added next to the existing / path; host, TLS block, and existing backend are untouched.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

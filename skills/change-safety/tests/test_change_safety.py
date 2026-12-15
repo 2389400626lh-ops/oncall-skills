@@ -281,6 +281,40 @@ class TestRiskRules(unittest.TestCase):
         self.assertIn("ingress-host-change", found)
         self.assertIn("ingress-tls-removed", found)
 
+    def test_ingress_backend_added_path_is_clean(self):
+        def ingress(paths):
+            return {
+                "kind": "Ingress",
+                "metadata": {"name": "web", "namespace": "prod"},
+                "spec": {
+                    "tls": [{"hosts": ["example.com"]}],
+                    "rules": [{"host": "example.com", "http": {"paths": paths}}],
+                },
+            }
+
+        def path(p, svc="web", port=80, path_type="Prefix"):
+            return {
+                "path": p,
+                "pathType": path_type,
+                "backend": {"service": {"name": svc, "port": {"number": port}}},
+            }
+
+        before = ingress([path("/")])
+        # Added path alongside the existing route: no repointing.
+        _, _, found = rules([before], [ingress([path("/"), path("/health")])])
+        self.assertNotIn("ingress-backend-change", found)
+        # Existing route repointed to another Service: fires.
+        _, _, found = rules([before], [ingress([path("/", svc="web-v2")])])
+        self.assertIn("ingress-backend-change", found)
+        # Existing route removed: fires.
+        _, _, found = rules(
+            [ingress([path("/"), path("/api")])], [ingress([path("/")])]
+        )
+        self.assertIn("ingress-backend-change", found)
+        # pathType narrowing on an existing route: fires.
+        _, _, found = rules([before], [ingress([path("/", path_type="Exact")])])
+        self.assertIn("ingress-backend-change", found)
+
     def test_strategy_max_unavailable_100(self):
         after = deployment()
         after["spec"]["strategy"]["rollingUpdate"]["maxUnavailable"] = "100%"

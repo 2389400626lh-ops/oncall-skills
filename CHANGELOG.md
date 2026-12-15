@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Background-worker ONCALL.md example (`examples/worker-service/`):
+  lag/completion/DLQ SLOs, no-progress and poison-message alerts,
+  DLQ-replay and pause runbooks, in-flight-message rollback.
+- Safe-control eval scenarios CS53-CS56 (ConfigMap key added, Ingress
+  path added, HPA ceiling raised modestly, digest-pinned image bump):
+  56/56 eval scenarios, 0/21 false positives, 257 unit tests. CS54
+  caught `ingress-backend-change` over-firing on a pure path
+  addition; the rule now fires only when an existing route is
+  repointed, narrowed, or removed.
+
 - Pod sysctl and host-users rules (`sysctl-added`,
   `sysctl-value-changed`, `host-users-weakened`, the last contributed
   in PR #36) with eval scenarios CS51/CS52: 127 named rules, 52/52

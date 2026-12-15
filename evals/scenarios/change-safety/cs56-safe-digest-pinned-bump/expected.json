@@ -1,0 +1,14 @@
+{
+  "id": "CS56",
+  "title": "Safe: image bump pinned by digest to a new digest",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: the image moves to a new immutable digest; replicas, resources, and probes are unchanged.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

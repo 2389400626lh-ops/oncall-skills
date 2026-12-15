@@ -1,0 +1,14 @@
+{
+  "id": "CS53",
+  "title": "Safe: ConfigMap key added, existing keys unchanged",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Control: a new optional key is added; no existing key is removed or changed, so current consumers keep reading the same values.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

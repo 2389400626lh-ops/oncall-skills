@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: checkout-config
+  namespace: production
+data:
+  LOG_LEVEL: info
+  FEATURE_NEW_CART: "false"
+  CACHE_WARMUP: "true"

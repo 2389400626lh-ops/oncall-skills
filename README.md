@@ -18,7 +18,7 @@ Start with `change-safety`, the flagship. Then ask your agent:
 - *"This alert is firing. Page, watch, or noise?"*
 - *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
-Proof, not promises: the change-safety checker passes **52/52 published eval scenarios** (14/14 core findings, 56/56 stretch findings, **0/17 false positives** on safe controls), and **255 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
+Proof, not promises: the change-safety checker passes **56/56 published eval scenarios** (14/14 core findings, 56/56 stretch findings, **0/21 false positives** on safe controls), and **257 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
 Listed in [Build with Claude](https://github.com/davepoon/buildwithclaude) and on [skills.sh](https://skills.sh/aniketatgithub/oncall-skills).
 
@@ -28,7 +28,7 @@ Same dangerous manifest change, two reviews — replicas 6 → 0, wildcard RBAC 
 |---|---|
 | The verdict is the model's opinion that run — it may flag the change, skim it, or approve it, and a re-run can disagree | `risk_level: critical`, `gate: stop-human-approval-required` |
 | Nothing blocks the merge: no exit code, nothing for CI to gate on | **13 findings**, incl. `rbac-wildcard-added` and `replicas-to-zero` (critical), `configmap-key-removed`, `pdb-deleted` (high) |
-| Accuracy is unmeasured — you find out what it misses in production | `exit=2` under `--fail-on high`; accuracy published: 52/52 eval scenarios, 0/17 false positives |
+| Accuracy is unmeasured — you find out what it misses in production | `exit=2` under `--fail-on high`; accuracy published: 56/56 eval scenarios, 0/21 false positives |
 
 ![Terminal demo: change-safety flags a dangerous manifest change as critical with 13 findings and exit code 2](docs/demo.gif)
 
@@ -105,7 +105,7 @@ Skills that query Prometheus pair with [prom-mcp](https://github.com/aniketatgit
 
 Services carry a README for humans and an AGENTS.md for coding agents. On-call gets a wiki nobody can find at 3 a.m. — and agents can't read at all.
 
-**[ONCALL.md](spec/ONCALL.md)** is a convention for the file an agent (or a tired human) reads first during an incident: SLOs, dashboards, alerts, runbooks, dependencies, rollback, escalation, known failure modes. One file, repo root, links over duplication, visible staleness date. Includes a [validator](tools/validate_oncall.py), a [full example](examples/sample-service/ONCALL.md), a [minimal example](examples/minimal/ONCALL.md), and the [rationale](spec/WHY.md).
+**[ONCALL.md](spec/ONCALL.md)** is a convention for the file an agent (or a tired human) reads first during an incident: SLOs, dashboards, alerts, runbooks, dependencies, rollback, escalation, known failure modes. One file, repo root, links over duplication, visible staleness date. Includes a [validator](tools/validate_oncall.py), a [full example](examples/sample-service/ONCALL.md), a [background-worker example](examples/worker-service/ONCALL.md), a [minimal example](examples/minimal/ONCALL.md), and the [rationale](spec/WHY.md).
 
 ```bash
 python3 tools/validate_oncall.py path/to/ONCALL.md
