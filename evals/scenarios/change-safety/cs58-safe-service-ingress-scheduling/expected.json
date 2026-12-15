@@ -1,0 +1,14 @@
+{
+  "id": "CS58",
+  "title": "Safe: source allowlist narrowed, Ingress class pinned, scheduling gate removed, preemption restored, pinned patch bump",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "None. The allowlist drops a range, the Ingress class that was already serving is pinned explicitly, the scheduling gate is removed, preemption returns to the default, and the image is a pinned patch bump.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

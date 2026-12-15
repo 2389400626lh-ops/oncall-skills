@@ -9,6 +9,17 @@ measured values at each release, reproducible with
 
 ## [Unreleased]
 
+### Added
+
+- Nine change-safety rules from external contributions (PRs #42-#45):
+  Service `loadBalancerSourceRanges` widening (CIDR-coverage aware),
+  `externalTrafficPolicy` change, session affinity removal,
+  `publishNotReadyAddresses` enabled, `healthCheckNodePort` change on
+  Local LoadBalancer Services, Ingress class change/removal and
+  default-backend change, pod `schedulingGates` added, and
+  `preemptionPolicy: Never`. Eval scenarios CS57/CS58: 136 named
+  rules, 58/58 eval scenarios, 0/22 false positives, 279 unit tests.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added

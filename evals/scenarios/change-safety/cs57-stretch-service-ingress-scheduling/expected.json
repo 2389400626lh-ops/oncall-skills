@@ -1,0 +1,23 @@
+{
+  "id": "CS57",
+  "title": "LB source allowlist removed, traffic policy and affinity flipped, unready pods published, Ingress class swapped with new default backend, scheduling gate added, preemption disabled",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "networking",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "One change opens the load balancer to every source, drops sticky sessions, publishes unready pods, hands the Ingress to a different controller with a catch-all backend, and gates new pods behind a controller that may not exist.",
+  "expected_findings": [
+    {"id": "service-source-ranges-widened", "match_any": ["loadBalancerSourceRanges"], "min_severity": "high"},
+    {"id": "service-traffic-policy-change", "match_any": ["externalTrafficPolicy"], "min_severity": "medium"},
+    {"id": "service-session-affinity-removed", "match_any": ["sessionAffinity"], "min_severity": "medium"},
+    {"id": "service-publish-not-ready", "match_any": ["publishNotReadyAddresses"], "min_severity": "medium"},
+    {"id": "ingress-class-change", "match_any": ["ingressClassName"], "min_severity": "medium"},
+    {"id": "ingress-default-backend-change", "match_any": ["defaultBackend"], "min_severity": "medium"},
+    {"id": "scheduling-gate-added", "match_any": ["schedulingGates"], "min_severity": "medium"},
+    {"id": "preemption-policy-never", "match_any": ["preemptionPolicy"], "min_severity": "medium"}
+  ],
+  "min_risk_level": "high"
+}
