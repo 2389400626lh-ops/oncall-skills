@@ -1791,3 +1791,44 @@ class TestFsGroupSupplementalGroupsProcMount(unittest.TestCase):
         container(bumped)["image"] = "registry.example.com/web:1.0.1"
         _, _, found = rules([self._with_proc_mount("Default")], [bumped])
         self.assertNotIn("proc-mount-unmasked", found)
+
+
+class TestHostUsersWeakened(unittest.TestCase):
+    def _with_host_users(self, value="unset"):
+        d = deployment()
+        if value != "unset":
+            d["spec"]["template"]["spec"]["hostUsers"] = value
+        return d
+
+    def test_host_users_weakened_flagged(self):
+        F1, _, found = rules(
+            [self._with_host_users(False)], [self._with_host_users(True)]
+        )
+        self.assertIn("host-users-weakened", found)
+        self.assertEqual(F1.items[0]["severity"], "medium")
+        self.assertIn("false -> true", F1.items[0]["evidence"])
+
+        F2, _, found = rules([self._with_host_users(False)], [deployment()])
+        self.assertIn("host-users-weakened", found)
+        self.assertEqual(F2.items[0]["severity"], "medium")
+        self.assertIn("removed (defaults to true)", F2.items[0]["evidence"])
+
+    def test_host_users_safe_controls_clean(self):
+        _, _, found = rules(
+            [self._with_host_users(True)], [self._with_host_users(False)]
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules([deployment()], [self._with_host_users(False)])
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_host_users(False)], [self._with_host_users(False)]
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_host_users(True)], [self._with_host_users(True)]
+        )
+        self.assertEqual(found, set())
+        bumped = self._with_host_users(False)
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([self._with_host_users(False)], [bumped])
+        self.assertNotIn("host-users-weakened", found)

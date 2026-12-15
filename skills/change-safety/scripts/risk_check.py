@@ -1376,6 +1376,22 @@ def _check_pod_spec(F, before, after, label):
             "Enable shareProcessNamespace only when containers must signal "
             "each other, and run sidecars unprivileged.",
         )
+    if bps.get("hostUsers") is False and aps.get("hostUsers") is not False:
+        a_host_users = aps.get("hostUsers")
+        F.add(
+            "host-users-weakened",
+            "medium",
+            label,
+            "%s hostUsers: false -> %s"
+            % (
+                label,
+                "true" if a_host_users is True else "removed (defaults to true)",
+            ),
+            "Pod drops user-namespace isolation (hostUsers: false), so "
+            "container UIDs map directly onto host UIDs again.",
+            "Keep hostUsers: false unless the workload requires host UID/GID "
+            "mapping or a feature unsupported in user namespaces.",
+        )
     # dnsPolicy: unset means ClusterFirst. Only flag leaving the
     # ClusterFirst family; removing an explicit ClusterFirst is a no-op.
     b_dns = bps.get("dnsPolicy") or "ClusterFirst"
