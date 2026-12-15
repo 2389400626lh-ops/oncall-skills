@@ -310,3 +310,28 @@ class TestCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CheckVersions(unittest.TestCase):
+    def test_repo_versions_consistent(self):
+        import importlib.util
+
+        root = REPO_DIR
+        spec = importlib.util.spec_from_file_location(
+            "check_versions", root / "tools" / "check_versions.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.check(root), [])
+
+    def test_changelog_version_parsing(self):
+        import importlib.util
+
+        root = REPO_DIR
+        spec = importlib.util.spec_from_file_location(
+            "check_versions", root / "tools" / "check_versions.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        text = "# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-01-01\n"
+        self.assertEqual(mod.changelog_version(text), "1.2.3")

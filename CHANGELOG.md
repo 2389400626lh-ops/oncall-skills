@@ -1,0 +1,63 @@
+# Changelog
+
+All notable changes to oncall-skills are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/) as defined in
+[docs/RELEASING.md](docs/RELEASING.md). Eval and test numbers below are the
+measured values at each release, reproducible with
+`python3 evals/run_evals.py` and the unit-test loop in CONTRIBUTING.md.
+
+## [Unreleased]
+
+### Added
+
+- CI quality gates: ruff lint + format check, Python 3.10–3.13 test
+  matrix, coverage floor on the check scripts, SHA-pinned actions with
+  dependabot upkeep.
+- Architecture documentation and decision records (`docs/architecture.md`,
+  `docs/adr/`), troubleshooting guide, CODEOWNERS.
+- Version-consistency check (`tools/check_versions.py`) so plugin and
+  marketplace metadata cannot drift from the changelog again.
+
+### Fixed
+
+- Marketplace metadata still advertised 0.1.0 after the 0.2.0 release.
+- README eval-scenario count and release footer were stale.
+- Eval results JSON embedded the runner's absolute local path; it now
+  records the repo-relative checker path.
+
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- Change-safety rule families: app-config capacity (connection pool,
+  queue depth, concurrency, rate limit, feature-flag flips), cache
+  TTL/disabled, batch size, flag-rollout cohort jumps, SQL migration
+  plan-text (first external contribution), CronJob schedule/concurrency,
+  Argo CD prune/destination/targetRevision, Job fan-out/retry/deadline,
+  ServiceAccount token automount, seccomp/AppArmor confinement,
+  ResourceQuota. Checker: 76 → 98 named rules.
+- Eval scenarios CS21–CS35 (35 total: 35/35 passing, 0/9 false
+  positives, 213 unit tests).
+
+### Changed
+
+- Plugin metadata prepared for directory review; demo video removed from
+  the plugin bundle (GIF remains in the README).
+
+## [0.1.0] - 2026-12-14
+
+### Added
+
+- Nine skills, each pairing `SKILL.md` judgment with a deterministic
+  Python 3 stdlib check: change-safety (76 named rules, blast radius,
+  CI gate exit code, rollback-plan checker), alert-triage,
+  deploy-correlation, rollback-call, error-budget-check, capacity-check,
+  incident-comms, on-call-handover, blameless-postmortem.
+- ONCALL.md spec v0.1 with validator and full/minimal examples.
+- Published evals: 26/26 scenarios, 0/6 false positives, 163 unit tests;
+  known gaps documented in `evals/EVALS.md`.
+
+[Unreleased]: https://github.com/aniketatgithub/oncall-skills/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/aniketatgithub/oncall-skills/releases/tag/v0.2.0
+[0.1.0]: https://github.com/aniketatgithub/oncall-skills/releases/tag/v0.1.0
