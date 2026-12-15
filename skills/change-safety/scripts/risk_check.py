@@ -899,6 +899,27 @@ def _check_pod_spec(F, before, after, label):
               "Pod shares the host network namespace: port collisions and "
               "node-level exposure.",
               "Avoid hostNetwork unless the workload is node infrastructure.")
+    if bps.get("hostPID") is not True and aps.get("hostPID") is True:
+        F.add("host-pid-enabled", "high", label,
+              "%s hostPID -> true" % label,
+              "Pod shares the host PID namespace: containers see and can "
+              "signal every process on the node.",
+              "Avoid hostPID unless running a node-level diagnostic agent.")
+    if bps.get("hostIPC") is not True and aps.get("hostIPC") is True:
+        F.add("host-ipc-enabled", "high", label,
+              "%s hostIPC -> true" % label,
+              "Pod shares the host IPC namespace: containers can access host "
+              "shared memory and semaphores.",
+              "Avoid hostIPC unless the workload explicitly requires host "
+              "shared memory.")
+    if bps.get("shareProcessNamespace") is not True and \
+            aps.get("shareProcessNamespace") is True:
+        F.add("share-process-namespace-enabled", "medium", label,
+              "%s shareProcessNamespace -> true" % label,
+              "Containers in the pod share a PID namespace, letting a sidecar "
+              "see and signal processes (and /proc/<pid>/environ) in the main container.",
+              "Enable shareProcessNamespace only when containers must signal each "
+              "other, and run sidecars unprivileged.")
     # Volumes
     bvol = {v.get("name"): v for v in bps.get("volumes") or [] if isinstance(v, dict)}
     avol = {v.get("name"): v for v in aps.get("volumes") or [] if isinstance(v, dict)}

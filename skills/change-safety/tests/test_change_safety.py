@@ -964,3 +964,40 @@ class TestResourceQuota(unittest.TestCase):
     def test_unchanged_quota_clean(self):
         _, _, found = rules([resource_quota()], [resource_quota()])
         self.assertEqual(found, set())
+
+
+class TestHostNamespaces(unittest.TestCase):
+    def _with_pod_field(self, field, value):
+        d = deployment()
+        d["spec"]["template"]["spec"][field] = value
+        return d
+
+    def test_host_pid_ipc_and_share_process_namespace_flagged_on_flip(self):
+        for field, expected_rule, expected_sev in (
+            ("hostPID", "host-pid-enabled", "high"),
+            ("hostIPC", "host-ipc-enabled", "high"),
+            ("shareProcessNamespace", "share-process-namespace-enabled", "medium"),
+        ):
+            with self.subTest(field=field):
+                F, _, found = rules([deployment()], [self._with_pod_field(field, True)])
+                self.assertIn(expected_rule, found)
+                matched = [item for item in F.items if item["rule"] == expected_rule]
+                self.assertEqual(matched[0]["severity"], expected_sev)
+
+    def test_already_true_or_disabled_stays_clean(self):
+        for field in ("hostPID", "hostIPC", "shareProcessNamespace"):
+            with self.subTest(field=field):
+                already = self._with_pod_field(field, True)
+                disabled = self._with_pod_field(field, False)
+                _, _, stay_true = rules([already], [already])
+                _, _, turn_off = rules([already], [disabled])
+                self.assertEqual(stay_true, set())
+                self.assertEqual(turn_off, set())
+
+    def test_unchanged_and_pinned_image_bump_stay_clean(self):
+        _, _, unchanged = rules([deployment()], [deployment()])
+        self.assertEqual(unchanged, set())
+        bumped = deployment()
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, bump_rules = rules([deployment()], [bumped])
+        self.assertEqual(bump_rules, {"image-change"})
