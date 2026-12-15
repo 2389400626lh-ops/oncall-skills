@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
       - name: Build the PR diff
         run: git diff "origin/${{ github.base_ref }}...HEAD" > change.diff
-      - uses: aniketatgithub/oncall-skills@v0.4.0
+      - uses: aniketatgithub/oncall-skills@v0.5.0
         with:
           diff: change.diff
           fail-on: high
@@ -35,7 +35,7 @@ writes the findings table to the job summary.
 ## Gate on before/after manifests
 
 ```yaml
-      - uses: aniketatgithub/oncall-skills@v0.4.0
+      - uses: aniketatgithub/oncall-skills@v0.5.0
         with:
           before: deploy/before/
           after: deploy/after/
@@ -88,7 +88,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: git diff "origin/${{ github.base_ref }}...HEAD" > change.diff
-      - uses: aniketatgithub/oncall-skills@v0.4.0
+      - uses: aniketatgithub/oncall-skills@v0.5.0
         with:
           diff: change.diff
           fail-on: high

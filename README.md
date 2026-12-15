@@ -18,7 +18,7 @@ Start with `change-safety`, the flagship. Then ask your agent:
 - *"This alert is firing. Page, watch, or noise?"*
 - *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
-Proof, not promises: the change-safety checker passes **60/60 published eval scenarios** (14/14 core findings, 69/69 stretch findings, **0/23 false positives** on safe controls), and **284 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
+Proof, not promises: the change-safety checker passes **60/60 published eval scenarios** (14/14 core findings, 69/69 stretch findings, **0/23 false positives** on safe controls), and **290 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
 Listed in [Build with Claude](https://github.com/davepoon/buildwithclaude) and on [skills.sh](https://skills.sh/aniketatgithub/oncall-skills).
 
@@ -76,7 +76,8 @@ That exit code is the point: wire `--fail-on high` into CI and the dangerous cha
 | All 9 skills, global | `npx skills add aniketatgithub/oncall-skills --skill '*' -g -a claude-code -y` |
 | Claude Code plugin | `/plugin marketplace add aniketatgithub/oncall-skills` then `/plugin install oncall-skills@oncall-skills` |
 | Manual | `cp -r skills/* ~/.claude/skills/` |
-| CI gate (GitHub Action) | `uses: aniketatgithub/oncall-skills@v0.4.0` — [docs](docs/github-action.md) |
+| CI gate (GitHub Action) | `uses: aniketatgithub/oncall-skills@v0.5.0` — [docs](docs/github-action.md) |
+| Local gate (pre-commit) | `repo: https://github.com/aniketatgithub/oncall-skills`, hook `change-safety` — [docs](docs/pre-commit.md) |
 
 `-a` takes any harness [skills.sh](https://skills.sh/aniketatgithub/oncall-skills) supports; the manual copy works for any agent that reads `SKILL.md` folders. Verify: start a new session and ask *"which on-call skills do you have?"*
 
@@ -136,7 +137,7 @@ python3 tools/validate_oncall.py path/to/ONCALL.md
 
 ## Evals
 
-[evals/](evals/) holds the methodology, 56 change-safety scenarios, 6 agent-behavior rubrics (guided-vs-unguided runs not yet published — see EVALS.md), and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
+[evals/](evals/) holds the methodology, 60 change-safety scenarios, 6 agent-behavior rubrics (guided-vs-unguided runs not yet published — see EVALS.md), and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
 
 ## Contributing
 

@@ -7,9 +7,14 @@ All notable changes to oncall-skills are recorded here. The format follows
 measured values at each release, reproducible with
 `python3 evals/run_evals.py` and the unit-test loop in CONTRIBUTING.md.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-15
 
 ### Added
+
+- pre-commit hook (`change-safety`, `.pre-commit-hooks.yaml` +
+  `tools/precommit_change_safety.py`): gates the staged change locally
+  with the same checker as the GitHub Action, `--fail-on` configurable,
+  `--json` for the full report. Setup in docs/pre-commit.md.
 
 - Nine change-safety rules from external contributions (PRs #42-#45):
   Service `loadBalancerSourceRanges` widening (CIDR-coverage aware),
@@ -26,7 +31,7 @@ measured values at each release, reproducible with
   injection into `run:`, and self-hosted runners on public triggers.
   The composite Action therefore gates workflow edits in a PR diff
   with no extra wiring. Eval scenarios CS59/CS60: 142 named rules,
-  60/60 eval scenarios, 0/23 false positives, 284 unit tests.
+  60/60 eval scenarios, 0/23 false positives, 290 unit tests.
 
 ## [0.4.0] - 2026-12-15
 
