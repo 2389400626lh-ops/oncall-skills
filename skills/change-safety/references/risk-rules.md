@@ -106,6 +106,9 @@ one level — several mediums landing together is not a medium change.
 | `networkpolicy-deleted`, `networkpolicy-allow-all` | high | Deleting a policy or adding an allow-all rule cancels segmentation silently; nothing breaks, which is the problem. |
 | `networkpolicy-types-removed` | medium | Dropping a policyType stops enforcing that direction entirely. |
 | `service-exposure-change` | medium | ClusterIP -> LoadBalancer/NodePort publishes a service that may never have been hardened for outside traffic. |
+| `service-source-ranges-widened` | high | `loadBalancerSourceRanges` removed, or given a range no old range covers (`/32 -> /0`, or a new range added): the load balancer's source allowlist opens up. Dropping or tightening a range, or adding an allowlist where there was none, stays clean. |
+| `service-traffic-policy-change` | medium | `externalTrafficPolicy` changed either way (unset counts as `Cluster`): `Cluster -> Local` can blackhole nodes with no local endpoint; `Local -> Cluster` loses the client source IP. |
+| `service-session-affinity-removed` | medium | `sessionAffinity: ClientIP` removed or set to `None`: sticky sessions silently stop sticking. Enabling affinity stays clean. |
 
 ## Lifecycle
 

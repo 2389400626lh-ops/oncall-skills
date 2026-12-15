@@ -538,6 +538,119 @@ class TestRiskRules(unittest.TestCase):
         self.assertEqual(F.items, [])
 
 
+def lb_service(**spec_over):
+    spec = {
+        "type": "LoadBalancer",
+        "selector": {"app": "web"},
+        "ports": [{"name": "http", "port": 80, "targetPort": 8080}],
+    }
+    spec.update(spec_over)
+    return {
+        "kind": "Service",
+        "metadata": {"name": "web", "namespace": "prod"},
+        "spec": spec,
+    }
+
+
+class TestServiceTrafficPolicy(unittest.TestCase):
+    def test_source_ranges_widened_flagged(self):
+        F, _, found = rules(
+            [lb_service(loadBalancerSourceRanges=["203.0.113.7/32"])],
+            [lb_service(loadBalancerSourceRanges=["0.0.0.0/0"])],
+        )
+        self.assertIn("service-source-ranges-widened", found)
+        self.assertEqual(F.items[0]["severity"], "high")
+        self.assertIn("0.0.0.0/0", F.items[0]["evidence"])
+
+        F, _, found = rules(
+            [lb_service(loadBalancerSourceRanges=["203.0.113.0/24"])],
+            [lb_service()],
+        )
+        self.assertIn("service-source-ranges-widened", found)
+        self.assertIn("removed", F.items[0]["evidence"])
+
+        _, _, found = rules(
+            [lb_service(loadBalancerSourceRanges=["203.0.113.0/24"])],
+            [
+                lb_service(
+                    loadBalancerSourceRanges=["203.0.113.0/24", "198.51.100.0/24"]
+                )
+            ],
+        )
+        self.assertIn("service-source-ranges-widened", found)
+
+    def test_external_traffic_policy_change_flagged(self):
+        F, _, found = rules([lb_service()], [lb_service(externalTrafficPolicy="Local")])
+        self.assertIn("service-traffic-policy-change", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("Cluster -> Local", F.items[0]["evidence"])
+
+        F, _, found = rules(
+            [lb_service(externalTrafficPolicy="Local")],
+            [lb_service(externalTrafficPolicy="Cluster")],
+        )
+        self.assertIn("service-traffic-policy-change", found)
+        self.assertIn("Local -> Cluster", F.items[0]["evidence"])
+
+    def test_session_affinity_removed_flagged(self):
+        F, _, found = rules(
+            [lb_service(sessionAffinity="ClientIP")],
+            [lb_service(sessionAffinity="None")],
+        )
+        self.assertIn("service-session-affinity-removed", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("ClientIP -> None", F.items[0]["evidence"])
+
+        F, _, found = rules([lb_service(sessionAffinity="ClientIP")], [lb_service()])
+        self.assertIn("service-session-affinity-removed", found)
+        self.assertIn("removed (defaults to None)", F.items[0]["evidence"])
+
+    def test_traffic_policy_safe_controls_clean(self):
+        # Source ranges narrowed: a range dropped, or tightened inside itself.
+        _, _, found = rules(
+            [
+                lb_service(
+                    loadBalancerSourceRanges=["203.0.113.0/24", "198.51.100.0/24"]
+                )
+            ],
+            [lb_service(loadBalancerSourceRanges=["203.0.113.0/24"])],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [lb_service(loadBalancerSourceRanges=["203.0.113.0/24"])],
+            [lb_service(loadBalancerSourceRanges=["203.0.113.7/32"])],
+        )
+        self.assertEqual(found, set())
+        # An allowlist added where there was none narrows access.
+        _, _, found = rules(
+            [lb_service()], [lb_service(loadBalancerSourceRanges=["203.0.113.0/24"])]
+        )
+        self.assertEqual(found, set())
+        # Affinity enabled.
+        _, _, found = rules([lb_service()], [lb_service(sessionAffinity="ClientIP")])
+        self.assertEqual(found, set())
+        # Explicit Cluster is the default, so removing it changes nothing.
+        _, _, found = rules(
+            [lb_service(externalTrafficPolicy="Cluster")], [lb_service()]
+        )
+        self.assertEqual(found, set())
+        # Unchanged values.
+        settings = {
+            "loadBalancerSourceRanges": ["203.0.113.0/24"],
+            "externalTrafficPolicy": "Local",
+            "sessionAffinity": "ClientIP",
+        }
+        _, _, found = rules([lb_service(**settings)], [lb_service(**settings)])
+        self.assertEqual(found, set())
+        # A pinned patch bump next to an unchanged Service.
+        bumped = deployment()
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules(
+            [deployment(), lb_service(**settings)], [bumped, lb_service(**settings)]
+        )
+        self.assertFalse({f for f in found if f.startswith("service-")})
+
+
 class TestRollbackCheck(unittest.TestCase):
     SIGNALS = {"stateful": False, "migration": False, "kinds": set(), "images": set()}
 
