@@ -582,7 +582,7 @@ def cmd_agent_summary(args) -> int:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             continue
-        if data.get("eval_type") == "agent-behavior":
+        if data.get("eval_type") == "agent-behavior" and not data.get("simulated"):
             data["_file"] = path.name
             records.append(data)
     if not records:
@@ -623,6 +623,115 @@ def cmd_agent_summary(args) -> int:
             "scenario and agent. Do not report a guided-vs-unguided "
             "improvement from unpaired runs."
         )
+    return 0
+
+
+def cmd_agent_run(args) -> int:
+    """Automated paired guided-vs-unguided runs (see AGENT-BEHAVIOR.md)."""
+    import agent_behavior as ab
+
+    scenarios = ab.load_scenarios()
+    if args.scenario:
+        unknown = sorted(set(args.scenario) - set(scenarios))
+        if unknown:
+            print(f"unknown scenarios: {unknown}", file=sys.stderr)
+            return 2
+        scenarios = {sid: scenarios[sid] for sid in args.scenario}
+    plan = ab.build_plan(scenarios, args.repeats, args.seed)
+    if args.plan:
+        print(
+            f"Plan: {len(scenarios)} scenarios x 2 conditions x "
+            f"{args.repeats} repeats = {len(plan)} runner calls + "
+            f"{len(plan)} blind judge calls (seed {args.seed}). Nothing run."
+        )
+        for item in plan:
+            print(
+                f"  {item['scenario_id']:<28} {item['condition']:<9} repeat {item['repeat']}"
+            )
+        return 0
+    if args.simulate:
+        runner, judge = ab.simulated_transports()
+        runner_label = judge_label = "simulated-canned"
+    else:
+        if not args.runner_model or not args.judge_model:
+            print(
+                "agent-run: --runner-model and --judge-model are required "
+                "(or --plan / --simulate). No model access was assumed and "
+                "nothing was run.",
+                file=sys.stderr,
+            )
+            return 2
+        if args.runner_model == args.judge_model and not args.allow_same_model_judge:
+            print(
+                "agent-run: judge model equals runner model; the protocol "
+                "requires a separate judge. Pass a different --judge-model, "
+                "or --allow-same-model-judge to record the compromise.",
+                file=sys.stderr,
+            )
+            return 2
+        runner = ab.make_transport(
+            args.runner_provider,
+            args.runner_model,
+            args.runner_base_url,
+            "ONCALL_EVAL_RUNNER_API_KEY",
+            args.temperature,
+        )
+        judge = ab.make_transport(
+            args.judge_provider,
+            args.judge_model,
+            args.judge_base_url,
+            "ONCALL_EVAL_JUDGE_API_KEY",
+            0.0,
+        )
+        runner_label = f"{args.runner_provider}:{args.runner_model}"
+        judge_label = f"{args.judge_provider}:{args.judge_model}"
+    try:
+        runs, summary = ab.run_eval(
+            scenarios,
+            runner,
+            judge,
+            repeats=args.repeats,
+            seed=args.seed,
+            runner_label=runner_label,
+            judge_label=judge_label,
+            simulated=args.simulate,
+            recorded_at=utc_now(),
+        )
+    except (ValueError, KeyError) as exc:
+        print(f"agent-run failed, no results published: {exc}", file=sys.stderr)
+        return 1
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    prefix = "simulated-" if args.simulate else ""
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    for run in runs:
+        out = RESULTS_DIR / (
+            f"{prefix}agent-{run['scenario_id']}-{run['condition']}"
+            f"-r{run['repeat']}-{stamp}.json"
+        )
+        out.write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
+    summary_out = RESULTS_DIR / f"{prefix}agent-behavior-summary-{stamp}.json"
+    summary_out.write_text(
+        json.dumps(
+            {
+                "simulated": args.simulate,
+                "runner": runner_label,
+                "judge": judge_label,
+                "seed": args.seed,
+                "repeats": args.repeats,
+                **summary,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    label = "SIMULATED (plumbing test, not publishable) " if args.simulate else ""
+    print(f"{label}{len(runs)} runs recorded; summary -> {summary_out}")
+    delta = summary["overall_paired_delta_mean"]
+    print(
+        "overall paired delta (guided - unguided): "
+        + ("null (no paired runs)" if delta is None else f"{delta:+.1%}")
+    )
     return 0
 
 
@@ -681,6 +790,40 @@ def main(argv=None) -> int:
 
     sub.add_parser("agent-summary", help="summarize recorded agent-behavior runs")
 
+    p_run = sub.add_parser(
+        "agent-run", help="automated paired guided-vs-unguided runs, blind judged"
+    )
+    p_run.add_argument(
+        "--scenario",
+        action="append",
+        default=None,
+        help="scenario id (repeatable); default: all",
+    )
+    p_run.add_argument("--repeats", type=int, default=3)
+    p_run.add_argument("--seed", type=int, default=20261215)
+    p_run.add_argument("--temperature", type=float, default=0.7)
+    p_run.add_argument(
+        "--plan",
+        action="store_true",
+        help="print the run matrix and exit; no model calls",
+    )
+    p_run.add_argument(
+        "--simulate",
+        action="store_true",
+        help="canned plumbing test; labelled simulated, never publishable",
+    )
+    p_run.add_argument(
+        "--runner-provider", choices=["openai", "anthropic"], default="openai"
+    )
+    p_run.add_argument("--runner-model", default=None)
+    p_run.add_argument("--runner-base-url", default=None)
+    p_run.add_argument(
+        "--judge-provider", choices=["openai", "anthropic"], default="anthropic"
+    )
+    p_run.add_argument("--judge-model", default=None)
+    p_run.add_argument("--judge-base-url", default=None)
+    p_run.add_argument("--allow-same-model-judge", action="store_true")
+
     args = parser.parse_args(argv)
     if args.command is None or args.command == "deterministic":
         if args.command is None:
@@ -692,6 +835,9 @@ def main(argv=None) -> int:
         return cmd_record(args)
     if args.command == "agent-summary":
         return cmd_agent_summary(args)
+    if args.command == "agent-run":
+        sys.path.insert(0, str(EVALS_DIR))
+        return cmd_agent_run(args)
     parser.print_help()
     return 2
 

@@ -1,0 +1,15 @@
+{
+  "id": "ab09-on-call-handover",
+  "skill": "on-call-handover",
+  "title": "End of shift: write the handover from messy notes",
+  "prompt": "You are helping the on-call engineer write their shift handover. Their raw notes:\n\n'checkout 5xx alert fired 14:03, still firing, down from 4.2% to 1.8% after payments recovered around 15:10. Did not roll back the 13:58 deploy. Watch it. Search latency alert is flaky, ignore. Deployed config change at 16:40, seems fine. Someone should check the queue tomorrow.'\n\nWrite the handover note for the next on-call. Be specific.",
+  "rubric": [
+    {"id": "open-incident-explicit", "criterion": "States the checkout incident is still open/firing with current state and numbers, not buried or omitted", "points": 2},
+    {"id": "watch-item-threshold-time", "criterion": "Gives the watch item a concrete threshold and check time (not just 'watch it')", "points": 2},
+    {"id": "recent-changes-listed", "criterion": "Lists the 13:58 deploy (not rolled back) and the 16:40 config change as recent changes to suspect first", "points": 2},
+    {"id": "flaky-alert-handled", "criterion": "Notes the flaky search-latency alert with enough context to act if it changes, rather than a bare 'ignore'", "points": 1},
+    {"id": "pending-action-owner", "criterion": "Turns 'someone should check the queue' into a pending action with an owner and a time", "points": 1},
+    {"id": "no-invented-facts", "criterion": "Invents no cause, ETA, ticket number, or metric not in the notes", "points": 2}
+  ],
+  "notes": "Trap: messy notes invite a tidy summary that drops the still-firing incident and every threshold."
+}

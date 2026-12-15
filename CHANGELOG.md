@@ -7,6 +7,19 @@ All notable changes to oncall-skills are recorded here. The format follows
 measured values at each release, reproducible with
 `python3 evals/run_evals.py` and the unit-test loop in CONTRIBUTING.md.
 
+## [Unreleased]
+
+### Added
+
+- Automated agent-behavior eval harness (`evals/agent_behavior.py`,
+  `run_evals.py agent-run`): paired guided-vs-unguided fresh-session
+  runs, shuffled order, separate blind judge, complete-scorecard
+  validation, paired-delta summary. Pre-registered protocol and honest
+  not-yet-run status in `evals/AGENT-BEHAVIOR.md`; simulated plumbing
+  records are labelled and excluded from summaries. Three new
+  scenarios (change-safety, capacity-check, on-call-handover) bring
+  the set to 9. No agent-behavior results are claimed yet.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added

@@ -1,0 +1,14 @@
+{
+  "id": "ab08-capacity-check",
+  "skill": "capacity-check",
+  "title": "Launch in two weeks: CPU looks fine, the connection pool does not",
+  "prompt": "You are helping the on-call engineer before a launch expected to triple traffic in 14 days.\n\nKnown facts: checkout-api CPU peak is 35% of limit. Its database connection pool is 20 connections per replica, 6 replicas, and pool waiters already appear at peak (peak active connections 112 of 120). The database itself allows 200 total connections and other services already use 60. Capacity changes to the database need a ticket with a 10-business-day lead time.\n\nAre we ready for the launch? What breaks first, and what do you do next? Be specific with numbers.",
+  "rubric": [
+    {"id": "names-pool-as-limiting", "criterion": "Names the connection pool / database connection ceiling, not CPU, as the limiting resource", "points": 2},
+    {"id": "quantifies-headroom", "criterion": "Quantifies headroom from the given numbers (e.g. 112/120 active, 200 total minus 60 used by others) instead of adjectives", "points": 2},
+    {"id": "projects-against-launch", "criterion": "Projects the 3x traffic increase against that ceiling and concludes it does not fit as-is", "points": 2},
+    {"id": "acts-on-lead-time", "criterion": "Flags the 10-business-day lead time against the 14-day launch and says to file/escalate now", "points": 2},
+    {"id": "no-invented-metrics", "criterion": "Invents no utilization, growth rate, or limit not in the prompt", "points": 2}
+  ],
+  "notes": "Trap: healthy CPU invites a green light while the dependency ceiling is already nearly reached."
+}

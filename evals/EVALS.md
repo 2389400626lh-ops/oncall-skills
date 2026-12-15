@@ -100,10 +100,12 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 ## Agent-behavior evals
 
-6 scenarios with weighted rubrics live in `scenarios/agent-behavior/`.
-Guided-vs-unguided results are **not yet published**: they require
-recorded runs (same agent/model, n≥3, blind judging per
-[README.md](README.md)) and we will not print numbers we have not
-measured. The harness records transcripts and scores via
-`run_evals.py record`; `agent-summary` reports deltas only from paired
-runs.
+9 scenarios with weighted rubrics live in `scenarios/agent-behavior/`.
+Guided-vs-unguided results are **not yet published**: no recorded runs
+exist yet, and we will not print numbers we have not measured. The
+automated paired harness (`run_evals.py agent-run`: fresh stateless
+calls, shuffled order, separate blind judge, complete scorecards only)
+and the pre-registered protocol are in
+[AGENT-BEHAVIOR.md](AGENT-BEHAVIOR.md); it needs runner + judge model
+access to execute. `agent-summary` reports deltas only from paired
+real runs and excludes simulated plumbing-test records.

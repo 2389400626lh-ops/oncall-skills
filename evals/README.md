@@ -109,8 +109,12 @@ Protocol for a fair comparison:
 4. Publish transcripts with scores. A delta without transcripts is
    marketing.
 
-The runner records runs; it does not drive an agent itself (any agent
-harness can produce the transcript):
+The automated runner (`agent-run`, protocol in
+[AGENT-BEHAVIOR.md](AGENT-BEHAVIOR.md)) drives paired fresh-session
+runs itself when given runner + judge model access, with shuffled
+order and blind judging. Status: harness ready, not yet run — no
+agent-behavior numbers are published until real recorded runs exist.
+Manual recording from any agent harness also works:
 
 ```bash
 python3 evals/run_evals.py record --list
