@@ -11,6 +11,11 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Image pull-policy and pod DNS override rules
+  (`image-pull-policy-weakened`, `host-aliases-change`,
+  `dns-nameservers-change`) with eval scenarios CS43/CS44: 117 named
+  rules, 44/44 eval scenarios, 0/13 false positives, 237 unit tests.
+
 - Topology-spread and graceful-shutdown rules
   (`topology-spread-removed`, `topology-spread-schedule-anyway`,
   `topology-spread-max-skew-raised`, `termination-grace-period-cut`,

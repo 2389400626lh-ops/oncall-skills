@@ -1,0 +1,14 @@
+{
+  "id": "CS44",
+  "title": "Safe: pinned patch bump, imagePullPolicy IfNotPresent -> Always, hostAliases and dnsConfig unchanged",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "None. Pinned patch bump; the pull policy is strengthened, and the existing hostAliases/dnsConfig overrides are untouched.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

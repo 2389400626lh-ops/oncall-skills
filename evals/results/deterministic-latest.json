@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T08:56:10Z",
+  "generated_at": "2026-12-15T09:41:40Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 42,
-    "scenarios_ran": 42,
+    "scenarios_total": 44,
+    "scenarios_ran": 44,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 30,
-    "safe_scenarios_ran": 12,
+    "danger_scenarios_ran": 31,
+    "safe_scenarios_ran": 13,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 43,
-      "expected_findings_detected": 43,
+      "expected_findings_total": 46,
+      "expected_findings_detected": 46,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 57,
-      "expected_findings_detected": 57,
+      "expected_findings_total": 60,
+      "expected_findings_detected": 60,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 42,
+    "scenarios_passed": 44,
     "scenarios_failed": 0
   },
   "results": [
@@ -920,6 +920,49 @@
     {
       "id": "CS42",
       "title": "Safe: pinned patch bump, grace period 60 -> 45, maxSkew 1 -> 2, spread constraints and preStop unchanged",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS43",
+      "title": "imagePullPolicy Always -> Never, hostAliases redirect added, dnsConfig nameservers swapped to a public resolver",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "runtime-behavior",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "image-pull-policy-weakened",
+          "matched_finding": "image-pull-policy-weakened"
+        },
+        {
+          "expected_id": "host-aliases-change",
+          "matched_finding": "dns-nameservers-change"
+        },
+        {
+          "expected_id": "dns-nameservers-change",
+          "matched_finding": "dns-nameservers-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS44",
+      "title": "Safe: pinned patch bump, imagePullPolicy IfNotPresent -> Always, hostAliases and dnsConfig unchanged",
       "kind": "safe",
       "scope": "core",
       "category": "safe-control",

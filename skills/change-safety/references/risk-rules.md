@@ -50,6 +50,7 @@ one level — several mediums landing together is not a medium change.
 | `image-latest-or-untagged` | high | Unpinned images mean nodes run different builds at different times, and rollback cannot name what was running. Public postmortems repeat this one. |
 | `image-repo-change` | medium | A new repository is a new artifact with new provenance, not a version bump. |
 | `image-change` | low | The normal, healthy case: a pinned tag bump. Still recorded so the report names from/to. |
+| `image-pull-policy-weakened` | medium | `imagePullPolicy` weakened (Always -> IfNotPresent/Never, IfNotPresent -> Never; unset counts as the Kubernetes default for the tag): nodes keep running a stale cached image while the rollout reports success. Strengthening, and weakening to IfNotPresent on a digest-pinned image, stay clean. |
 | `container-command-change` | medium | Entrypoint/flag changes fail at start, or start without the flags that set ports and config paths. |
 | `resource-limits-removed` | high | One pod's leak becomes the node's OOM kill, taking neighbours with it. |
 | `resource-requests-removed`, `resource-*-halved` | medium | Requests drive scheduling and HPA maths; halving limits invites throttling/OOM at peak. |
@@ -82,6 +83,8 @@ one level — several mediums landing together is not a medium change.
 | `limitrange-max-blowup` | medium | A `max` ceiling raised 4x or more: node capacity and quota envelopes sized for the old ceiling no longer hold. Small raises (2 -> 3) stay clean. |
 | `limitrange-default-removed` | medium | `default`/`defaultRequest` entries deleted: containers that omit resources silently lose their defaults, changing scheduling and eviction math. |
 | `dns-policy-change` | medium | `dnsPolicy` leaving the ClusterFirst family (to Default/None; unset counts as ClusterFirst): in-cluster service-name resolution changes silently. Removing an explicit ClusterFirst is a no-op and stays clean. |
+| `host-aliases-change` | medium | A `hostAliases` entry added or changed: pod-local hostname resolution is overridden, so traffic to a service name can land on an arbitrary IP, bypassing the Service. Removing an entry restores normal resolution and stays clean. |
+| `dns-nameservers-change` | medium | `dnsConfig.nameservers` changed (including set from unset): every lookup the pod makes goes to a different resolver; cluster service names may stop resolving and queries leak to the new operator. |
 | `runtime-class-change` | medium | `runtimeClassName` removed or swapped: the sandbox/isolation class changes under the workload. Adding one stays clean. |
 | `priority-class-removed` | medium | `priorityClassName` deleted: pods fall back to priority 0 and lose preemption/eviction fights. |
 | `priority-class-lowered` | medium | `system-node-critical`/`system-cluster-critical` swapped for a lower class. Custom-class comparisons need cluster knowledge and are not judged. |

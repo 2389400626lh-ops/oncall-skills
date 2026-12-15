@@ -1474,3 +1474,87 @@ class TestTopologySpreadAndShutdown(unittest.TestCase):
             [self._with(fields, prestop=True)], [self._with(fields, prestop=True)]
         )
         self.assertEqual(unchanged, set())
+
+
+class TestPullPolicyAndDnsOverrides(unittest.TestCase):
+    def _with(self, pod_fields=None, container_fields=None):
+        d = deployment()
+        if pod_fields:
+            d["spec"]["template"]["spec"].update(pod_fields)
+        if container_fields:
+            container(d).update(container_fields)
+        return d
+
+    def test_pull_policy_weakening_flagged(self):
+        for before, after in (
+            ("Always", "IfNotPresent"),
+            ("Always", "Never"),
+            ("IfNotPresent", "Never"),
+        ):
+            with self.subTest(before=before, after=after):
+                _, _, found = rules(
+                    [self._with(container_fields={"imagePullPolicy": before})],
+                    [self._with(container_fields={"imagePullPolicy": after})],
+                )
+                self.assertIn("image-pull-policy-weakened", found)
+        # Removing an explicit Always on a pinned tag weakens to the
+        # IfNotPresent default, so it fires too.
+        _, _, found = rules(
+            [self._with(container_fields={"imagePullPolicy": "Always"})],
+            [deployment()],
+        )
+        self.assertIn("image-pull-policy-weakened", found)
+
+    def test_pull_policy_strengthening_and_digest_clean(self):
+        _, _, found = rules(
+            [self._with(container_fields={"imagePullPolicy": "IfNotPresent"})],
+            [self._with(container_fields={"imagePullPolicy": "Always"})],
+        )
+        self.assertEqual(found, set())
+        # Digest-pinned: weakening to IfNotPresent is safe, the cached
+        # image is byte-identical. Never still fires (cache-miss pods).
+        digest = "registry.example.com/web@sha256:" + "a" * 64
+        before = self._with(
+            container_fields={"image": digest, "imagePullPolicy": "Always"}
+        )
+        after = self._with(
+            container_fields={"image": digest, "imagePullPolicy": "IfNotPresent"}
+        )
+        _, _, found = rules([before], [after])
+        self.assertEqual(found, set())
+        never = self._with(
+            container_fields={"image": digest, "imagePullPolicy": "Never"}
+        )
+        _, _, found = rules([before], [never])
+        self.assertIn("image-pull-policy-weakened", found)
+
+    def test_host_aliases_added_or_changed_flagged(self):
+        alias = [{"ip": "10.0.0.9", "hostnames": ["payments.prod.svc"]}]
+        _, _, found = rules([deployment()], [self._with({"hostAliases": alias})])
+        self.assertIn("host-aliases-change", found)
+        moved = [{"ip": "10.0.0.10", "hostnames": ["payments.prod.svc"]}]
+        _, _, found = rules(
+            [self._with({"hostAliases": alias})],
+            [self._with({"hostAliases": moved})],
+        )
+        self.assertIn("host-aliases-change", found)
+        # Removal restores normal resolution; unchanged stays clean.
+        _, _, found = rules([self._with({"hostAliases": alias})], [deployment()])
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with({"hostAliases": alias})],
+            [self._with({"hostAliases": alias})],
+        )
+        self.assertEqual(found, set())
+
+    def test_dns_nameservers_change_flagged(self):
+        before = self._with({"dnsConfig": {"nameservers": ["10.96.0.10"]}})
+        after = self._with({"dnsConfig": {"nameservers": ["8.8.8.8"]}})
+        _, _, found = rules([before], [after])
+        self.assertIn("dns-nameservers-change", found)
+        # Setting nameservers from unset fires too.
+        _, _, found = rules([deployment()], [after])
+        self.assertIn("dns-nameservers-change", found)
+        same = self._with({"dnsConfig": {"nameservers": ["10.96.0.10"]}})
+        _, _, found = rules([before], [same])
+        self.assertEqual(found, set())

@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: prod
+spec:
+  replicas: 4
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      hostAliases:
+        - ip: "10.0.0.9"
+          hostnames: ["legacy-db.internal"]
+      dnsConfig:
+        nameservers: ["10.96.0.10"]
+      containers:
+        - name: web
+          image: registry.example.com/web:1.0.0
+          imagePullPolicy: IfNotPresent
+          resources:
+            requests: {cpu: "100m", memory: "128Mi"}
+            limits: {cpu: "500m", memory: "512Mi"}

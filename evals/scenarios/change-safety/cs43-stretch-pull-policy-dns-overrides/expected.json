@@ -1,0 +1,30 @@
+{
+  "id": "CS43",
+  "title": "imagePullPolicy Always -> Never, hostAliases redirect added, dnsConfig nameservers swapped to a public resolver",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "runtime-behavior",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The rollout can report success while nodes keep a stale cached image, and pod DNS is quietly redirected: a payments service name points at an arbitrary IP and all lookups go to a public resolver.",
+  "expected_findings": [
+    {
+      "id": "image-pull-policy-weakened",
+      "match_any": ["imagePullPolicy"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "host-aliases-change",
+      "match_any": ["hostAliases"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "dns-nameservers-change",
+      "match_any": ["nameservers"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

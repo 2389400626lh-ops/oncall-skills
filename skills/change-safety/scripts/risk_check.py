@@ -827,6 +827,40 @@ def _check_image(F, b, a, label, name):
             "Pin an immutable version tag or digest.",
         )
 
+    # imagePullPolicy defaults: Always for latest/untagged, otherwise
+    # IfNotPresent. Only weakening fires; strengthening is the fix.
+    # Weakening to IfNotPresent on a digest-pinned image is safe (the
+    # cached image is byte-identical), but Never can strand pods on
+    # nodes that never pulled it.
+    def _pull_policy(c, image):
+        policy = c.get("imagePullPolicy")
+        if policy in ("Always", "IfNotPresent", "Never"):
+            return policy
+        _, tag, digest = image_tag(image) if image else (None, None, None)
+        if digest is None and tag in (None, "latest"):
+            return "Always"
+        return "IfNotPresent"
+
+    b_policy = _pull_policy(b, bi)
+    a_policy = _pull_policy(a, ai)
+    rank = {"Never": 0, "IfNotPresent": 1, "Always": 2}
+    if rank[a_policy] < rank[b_policy] and not (
+        adigest is not None and a_policy == "IfNotPresent"
+    ):
+        F.add(
+            "image-pull-policy-weakened",
+            "medium",
+            label,
+            "%s container %r imagePullPolicy: %s -> %s"
+            % (label, name, b_policy, a_policy),
+            "Nodes with a cached image stop picking up re-pushed builds "
+            "of the same tag, so a rollout can report success while "
+            "running old code; with Never, pods also fail outright on "
+            "nodes that never pulled the image.",
+            "Keep Always for mutable tags, or pin the image by digest "
+            "so the cached copy is provably the intended build.",
+        )
+
 
 def _check_resources(F, b, a, label, name):
     for section, sev in (("limits", "high"), ("requests", "medium")):
@@ -1201,6 +1235,52 @@ def _check_pod_spec(F, before, after, label):
             "in-cluster lookup the app makes.",
             "Keep ClusterFirst (ClusterFirstWithHostNet with hostNetwork) "
             "unless the replacement resolver is tested against service names.",
+        )
+
+    # hostAliases entries added or changed override DNS for the pod:
+    # a service name can be pointed at an arbitrary IP without touching
+    # the Service. Removing an entry restores normal resolution.
+    def _aliases(ps):
+        out = set()
+        for entry in ps.get("hostAliases") or []:
+            if isinstance(entry, dict) and entry.get("ip"):
+                names = tuple(sorted(entry.get("hostnames") or []))
+                out.add((entry["ip"], names))
+        return out
+
+    new_aliases = sorted(_aliases(aps) - _aliases(bps))
+    if new_aliases:
+        F.add(
+            "host-aliases-change",
+            "medium",
+            label,
+            "%s hostAliases added/changed: %s"
+            % (
+                label,
+                ", ".join(
+                    "%s=%s" % (",".join(names) or "?", ip) for ip, names in new_aliases
+                ),
+            ),
+            "Hostname resolution inside the pod is overridden: traffic "
+            "to a service name can land on an arbitrary IP, bypassing "
+            "the Service and its endpoints entirely.",
+            "Confirm each alias target is intended and owned by you; "
+            "prefer a Service/Endpoints object over a pod-local override.",
+        )
+    b_ns = get(bps, "dnsConfig", "nameservers") or []
+    a_ns = get(aps, "dnsConfig", "nameservers") or []
+    if list(b_ns) != list(a_ns):
+        F.add(
+            "dns-nameservers-change",
+            "medium",
+            label,
+            "%s dnsConfig.nameservers: %s -> %s"
+            % (label, _fmt(list(b_ns)), _fmt(list(a_ns))),
+            "Every lookup the pod makes goes to a different resolver: "
+            "cluster service names may stop resolving, and queries leak "
+            "to whoever runs the new nameserver.",
+            "Confirm the new resolver answers cluster service names, "
+            "or keep the cluster DNS and scope overrides to hostAliases.",
         )
     b_runtime = bps.get("runtimeClassName")
     a_runtime = aps.get("runtimeClassName")
