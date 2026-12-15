@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T17:45:07Z",
+  "generated_at": "2026-12-15T17:52:29Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 58,
-    "scenarios_ran": 58,
+    "scenarios_total": 60,
+    "scenarios_ran": 60,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 36,
-    "safe_scenarios_ran": 22,
+    "danger_scenarios_ran": 37,
+    "safe_scenarios_ran": 23,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 64,
-      "expected_findings_detected": 64,
+      "expected_findings_total": 69,
+      "expected_findings_detected": 69,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 78,
-      "expected_findings_detected": 78,
+      "expected_findings_total": 83,
+      "expected_findings_detected": 83,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 58,
+    "scenarios_passed": 60,
     "scenarios_failed": 0
   },
   "results": [
@@ -1273,6 +1273,57 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 1
+    },
+    {
+      "id": "CS59",
+      "title": "Workflow diff: pull_request_target head checkout, write permissions, self-hosted runner, unpinned action, script injection",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "ci-supply-chain",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "pwn-request",
+          "matched_finding": "gha-pwn-request"
+        },
+        {
+          "expected_id": "permission-write",
+          "matched_finding": "gha-permission-write"
+        },
+        {
+          "expected_id": "self-hosted-public",
+          "matched_finding": "gha-self-hosted-public-trigger"
+        },
+        {
+          "expected_id": "action-unpinned",
+          "matched_finding": "gha-action-unpinned"
+        },
+        {
+          "expected_id": "script-injection",
+          "matched_finding": "gha-script-injection"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 5
+    },
+    {
+      "id": "CS60",
+      "title": "Safe: read-only permissions, SHA-pinned checkout, env-var indirection for untrusted title",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
     }
   ]
 }

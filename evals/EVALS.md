@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 23 stretch
-danger, 22 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 24 stretch
+danger, 23 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption) | **64/64 expected findings (100%)** |
-| False positives on safe controls | **0/22 (0%)** |
-| Scenarios passed / failed / error / pending | 58 / 0 / 0 / 0 of 58 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, GitHub Actions workflow privilege escalation) | **69/69 expected findings (100%)** |
+| False positives on safe controls | **0/23 (0%)** |
+| Scenarios passed / failed / error / pending | 60 / 0 / 0 / 0 of 60 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -82,6 +82,8 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS56 | core | Safe: image bump pinned by digest to a new digest | 0 | 0 | low | pass |
 | CS57 | stretch | LB source allowlist removed, traffic policy/affinity flipped, unready pods published, Ingress class swapped + default backend, gate added, preemption off | 8 | 8 | high | pass |
 | CS58 | core | Safe: allowlist narrowed, Ingress class pinned, gate removed, preemption restored, pinned bump | 0 | 0 | low | pass |
+| CS59 | stretch | Workflow diff: pull_request_target head checkout, write permissions, self-hosted runner, unpinned action, script injection | 5 | 5 | critical | pass |
+| CS60 | core | Safe: read-only permissions, SHA-pinned checkout, env-var indirection for untrusted title | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

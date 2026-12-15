@@ -1,0 +1,17 @@
+{
+  "id": "CS59",
+  "title": "Workflow diff: pull_request_target head checkout, write permissions, self-hosted runner, unpinned action, script injection",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "ci-supply-chain",
+  "inputs": {"diff": "change.diff"},
+  "planted_issue": "Diff-mode GitHub Actions privilege escalation: privileged trigger checking out PR head, contents/id-token write, self-hosted runner on a public trigger, tag-pinned checkout, untrusted title interpolated into run:.",
+  "expected_findings": [
+    {"id": "pwn-request", "match_any": ["gha-pwn-request"], "min_severity": "critical"},
+    {"id": "permission-write", "match_any": ["gha-permission-write"], "min_severity": "high"},
+    {"id": "self-hosted-public", "match_any": ["gha-self-hosted-public-trigger"], "min_severity": "high"},
+    {"id": "action-unpinned", "match_any": ["gha-action-unpinned"], "min_severity": "medium"},
+    {"id": "script-injection", "match_any": ["gha-script-injection"], "min_severity": "high"}
+  ],
+  "min_risk_level": "critical"
+}

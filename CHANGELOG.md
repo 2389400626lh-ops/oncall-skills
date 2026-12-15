@@ -17,8 +17,16 @@ measured values at each release, reproducible with
   `publishNotReadyAddresses` enabled, `healthCheckNodePort` change on
   Local LoadBalancer Services, Ingress class change/removal and
   default-backend change, pod `schedulingGates` added, and
-  `preemptionPolicy: Never`. Eval scenarios CS57/CS58: 136 named
-  rules, 58/58 eval scenarios, 0/22 false positives, 279 unit tests.
+  `preemptionPolicy: Never`. Eval scenarios CS57/CS58.
+
+- Six GitHub Actions workflow-diff rules in diff mode (issue #7):
+  `permissions: write-all`, write permission scopes (incl.
+  `id-token: write`), `pull_request_target` + PR-head checkout
+  (pwn-request), tag-pinned actions, untrusted-context script
+  injection into `run:`, and self-hosted runners on public triggers.
+  The composite Action therefore gates workflow edits in a PR diff
+  with no extra wiring. Eval scenarios CS59/CS60: 142 named rules,
+  60/60 eval scenarios, 0/23 false positives, 284 unit tests.
 
 ## [0.4.0] - 2026-12-15
 

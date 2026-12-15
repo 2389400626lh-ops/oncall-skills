@@ -1,0 +1,11 @@
+{
+  "id": "CS60",
+  "title": "Safe: read-only permissions, SHA-pinned checkout, env-var indirection for untrusted title",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {"diff": "change.diff"},
+  "planted_issue": "None. permissions contents: read, checkout pinned to a full commit SHA, issue title passed via env: instead of interpolated into run:.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

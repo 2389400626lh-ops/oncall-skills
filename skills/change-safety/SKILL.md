@@ -32,7 +32,11 @@ kubectl kustomize overlays/prod > /tmp/after.yaml   # and the same at the base c
 
 If all you have is a patch, `risk_check.py --diff` works but is weaker
 (line heuristics, no semantics). Say so in your report and prefer
-manifests whenever they can be rendered.
+manifests whenever they can be rendered. Diff mode also checks GitHub
+Actions workflow edits in the patch (write permissions, pwn-request
+checkout, script injection, self-hosted runners on public triggers,
+tag-pinned actions) — run it on any PR that touches
+`.github/workflows/`, not just manifests.
 
 ### 2. Run the risk check
 

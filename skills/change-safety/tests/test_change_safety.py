@@ -2297,3 +2297,79 @@ class TestSarifOutput(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         doc = json.loads(proc.stdout)
         self.assertGreaterEqual(len(doc["runs"][0]["results"]), 10)
+
+
+class TestGitHubActionsDiff(unittest.TestCase):
+    def found(self, diff):
+        F, _ = rc.analyse_diff(diff)
+        return {f["rule"] for f in F.items}
+
+    def test_privilege_escalation_patterns_fire(self):
+        diff = (
+            "--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n"
+            "@@ -1,6 +1,12 @@\n"
+            "-on: pull_request\n+on: pull_request_target\n"
+            "+permissions: write-all\n"
+            " jobs:\n   test:\n"
+            "-    runs-on: ubuntu-latest\n+    runs-on: self-hosted\n"
+            "     steps:\n"
+            "+      - uses: actions/checkout@v4\n"
+            "+        with:\n"
+            "+          ref: ${{ github.event.pull_request.head.sha }}\n"
+            '+      - run: echo "${{ github.event.issue.title }}"\n'
+        )
+        self.assertTrue(
+            {
+                "gha-permissions-write-all",
+                "gha-pwn-request",
+                "gha-self-hosted-public-trigger",
+                "gha-action-unpinned",
+                "gha-script-injection",
+            }
+            <= self.found(diff)
+        )
+
+    def test_permission_write_scope_fires_read_does_not(self):
+        base = "--- a/w.yml\n+++ b/w.yml\n@@ -1,2 +1,3 @@\n on: push\n"
+        self.assertIn(
+            "gha-permission-write",
+            self.found(base + "+permissions:\n+  id-token: write\n"),
+        )
+        self.assertNotIn(
+            "gha-permission-write",
+            self.found(base + "+permissions:\n+  contents: read\n"),
+        )
+
+    def test_safe_workflow_diff_is_clean(self):
+        diff = (
+            "--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n"
+            "@@ -1,6 +1,10 @@\n"
+            " on: pull_request\n+permissions:\n+  contents: read\n"
+            " jobs:\n   test:\n     runs-on: ubuntu-latest\n     steps:\n"
+            "+      - uses: actions/checkout@"
+            "11bd71901bbe5b1630ceea73d27597364c9af683 # v4\n"
+            "+      - env:\n"
+            "+          TITLE: ${{ github.event.issue.title }}\n"
+            '+        run: echo "$TITLE"\n'
+        )
+        self.assertEqual(self.found(diff), set())
+
+    def test_existing_shape_not_reflagged_by_unrelated_edit(self):
+        diff = (
+            "--- a/w.yml\n+++ b/w.yml\n@@ -1,5 +1,5 @@\n"
+            " on: pull_request_target\n jobs:\n   test:\n"
+            "     runs-on: self-hosted\n"
+            "-    name: old\n+    name: new\n"
+        )
+        self.assertNotIn("gha-self-hosted-public-trigger", self.found(diff))
+
+    def test_run_block_script_injection_and_env_indirection(self):
+        base = "--- a/w.yml\n+++ b/w.yml\n@@ -1,3 +1,5 @@\n on: push\n steps:\n"
+        bad = base + "+  - run: |\n+      echo ${{ github.head_ref }}\n"
+        self.assertIn("gha-script-injection", self.found(bad))
+        good = (
+            base
+            + "+  - env:\n+      REF: ${{ github.head_ref }}\n"
+            + '+    run: echo "$REF"\n'
+        )
+        self.assertNotIn("gha-script-injection", self.found(good))
