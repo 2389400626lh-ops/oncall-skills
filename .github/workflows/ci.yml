@@ -69,3 +69,31 @@ jobs:
             coverage run --append -m unittest discover -s "$d"
           done
           coverage report
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Dangerous change must fail the gate
+        id: dangerous
+        uses: ./
+        continue-on-error: true
+        with:
+          before: skills/change-safety/examples/b-dangerous-change/before.yaml
+          after: skills/change-safety/examples/b-dangerous-change/after.yaml
+          fail-on: high
+      - name: Assert dangerous verdict
+        env:
+          OUTCOME: ${{ steps.dangerous.outcome }}
+          RISK: ${{ steps.dangerous.outputs.risk-level }}
+          COUNT: ${{ steps.dangerous.outputs.findings-count }}
+        run: |
+          test "$OUTCOME" = "failure"
+          test "$RISK" = "critical"
+          test "$COUNT" -ge 10
+      - name: Safe change must pass the gate
+        uses: ./
+        with:
+          before: skills/change-safety/examples/a-safe-image-bump/before.yaml
+          after: skills/change-safety/examples/a-safe-image-bump/after.yaml
+          fail-on: high

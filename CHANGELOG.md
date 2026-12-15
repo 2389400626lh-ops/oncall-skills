@@ -9,7 +9,17 @@ measured values at each release, reproducible with
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Added
+
+- Composite GitHub Action (`action.yml`): gate a pull request on the
+  change-safety checker via `uses: aniketatgithub/oncall-skills@v0.3.0`
+  with `diff` or `before`/`after` inputs, `fail-on` threshold,
+  `risk-level`/`gate`/`findings-count` outputs, and a findings table in
+  the job summary. Inputs flow through `env:` (no script interpolation).
+  CI dogfoods it on the dangerous and safe examples. Docs:
+  `docs/github-action.md`.
 
 - Background-worker ONCALL.md example (`examples/worker-service/`):
   lag/completion/DLQ SLOs, no-progress and poison-message alerts,

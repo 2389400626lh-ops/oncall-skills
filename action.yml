@@ -1,0 +1,96 @@
+name: "oncall-skills change-safety gate"
+description: >-
+  Deterministic pre-merge risk check for Kubernetes manifests, plan text,
+  and app-config diffs. 127 named rules, no dependencies, read-only.
+author: "Aniket Kumar Tikariha"
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  before:
+    description: "Before manifests (file or directory). Use with 'after'."
+    required: false
+    default: ""
+  after:
+    description: "After manifests (file or directory). Use with 'before'."
+    required: false
+    default: ""
+  diff:
+    description: >-
+      Unified diff file to check instead of before/after, e.g. the output
+      of `git diff origin/main...HEAD > change.diff`.
+    required: false
+    default: ""
+  fail-on:
+    description: "Fail the step when risk is at or above: low, medium, high, critical."
+    required: false
+    default: "high"
+
+outputs:
+  risk-level:
+    description: "Overall risk level: none, low, medium, high, or critical."
+    value: ${{ steps.check.outputs.risk-level }}
+  gate:
+    description: "Gate verdict from the checker (e.g. stop-human-approval-required)."
+    value: ${{ steps.check.outputs.gate }}
+  findings-count:
+    description: "Number of findings."
+    value: ${{ steps.check.outputs.findings-count }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: check
+      shell: bash
+      env:
+        INPUT_BEFORE: ${{ inputs.before }}
+        INPUT_AFTER: ${{ inputs.after }}
+        INPUT_DIFF: ${{ inputs.diff }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -u
+        args=()
+        if [ -n "$INPUT_DIFF" ]; then
+          args+=(--diff "$INPUT_DIFF")
+        elif [ -n "$INPUT_BEFORE" ] && [ -n "$INPUT_AFTER" ]; then
+          args+=(--before "$INPUT_BEFORE" --after "$INPUT_AFTER")
+        else
+          echo "::error::Provide either 'diff', or both 'before' and 'after'."
+          exit 1
+        fi
+        case "$INPUT_FAIL_ON" in
+          low|medium|high|critical) ;;
+          *) echo "::error::fail-on must be low, medium, high, or critical."; exit 1 ;;
+        esac
+        out="$(mktemp)"
+        set +e
+        python3 "$ACTION_PATH/skills/change-safety/scripts/risk_check.py" \
+          "${args[@]}" --fail-on "$INPUT_FAIL_ON" > "$out"
+        code=$?
+        set -e
+        cat "$out"
+        python3 - "$out" <<'PYEOF'
+        import json, os, sys
+        with open(sys.argv[1]) as fh:
+            report = json.load(fh)
+        findings = report.get("findings", [])
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            fh.write(f"risk-level={report.get('risk_level', 'none')}\n")
+            fh.write(f"gate={report.get('gate', '')}\n")
+            fh.write(f"findings-count={len(findings)}\n")
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a") as fh:
+                fh.write("## change-safety gate\n\n")
+                fh.write(f"- Risk level: **{report.get('risk_level', 'none')}**\n")
+                fh.write(f"- Gate: `{report.get('gate', '')}`\n")
+                fh.write(f"- Findings: {len(findings)}\n\n")
+                if findings:
+                    fh.write("| Severity | Rule | Evidence |\n|---|---|---|\n")
+                    for f in findings:
+                        ev = str(f.get("evidence", "")).replace("|", "\\|")
+                        fh.write(f"| {f.get('severity','')} | `{f.get('rule','')}` | {ev} |\n")
+        PYEOF
+        exit "$code"
