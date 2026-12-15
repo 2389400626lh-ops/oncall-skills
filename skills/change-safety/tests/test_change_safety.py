@@ -702,6 +702,74 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestIngressClassAndDefaultBackend(unittest.TestCase):
+    def _ing(self, cls="nginx", default=None, extra_path=False):
+        paths = [
+            {
+                "path": "/",
+                "pathType": "Prefix",
+                "backend": {"service": {"name": "web", "port": {"number": 80}}},
+            }
+        ]
+        if extra_path:
+            paths.append(
+                {
+                    "path": "/api",
+                    "pathType": "Prefix",
+                    "backend": {"service": {"name": "api", "port": {"number": 80}}},
+                }
+            )
+        spec = {
+            "tls": [{"hosts": ["example.com"]}],
+            "rules": [{"host": "example.com", "http": {"paths": paths}}],
+        }
+        if cls is not None:
+            spec["ingressClassName"] = cls
+        if default is not None:
+            spec["defaultBackend"] = {
+                "service": {"name": default, "port": {"number": 80}}
+            }
+        return {
+            "kind": "Ingress",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": spec,
+        }
+
+    def test_ingress_class_change_flagged(self):
+        F, _, found = rules([self._ing()], [self._ing(cls="traefik")])
+        self.assertIn("ingress-class-change", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("nginx -> traefik", F.items[0]["evidence"])
+
+        F, _, found = rules([self._ing()], [self._ing(cls=None)])
+        self.assertIn("ingress-class-change", found)
+        self.assertIn("removed (cluster default class)", F.items[0]["evidence"])
+
+    def test_default_backend_added_or_changed_flagged(self):
+        F, _, found = rules([self._ing()], [self._ing(default="catch-all")])
+        self.assertIn("ingress-default-backend-change", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("catch-all", F.items[0]["evidence"])
+
+        _, _, found = rules(
+            [self._ing(default="catch-all")], [self._ing(default="web")]
+        )
+        self.assertIn("ingress-default-backend-change", found)
+
+    def test_ingress_class_backend_safe_controls_clean(self):
+        _, _, found = rules(
+            [self._ing(default="catch-all")], [self._ing(default="catch-all")]
+        )
+        self.assertEqual(found, set())
+        # A path added alongside the existing ones (the CS54 shape).
+        _, _, found = rules([self._ing()], [self._ing(extra_path=True)])
+        self.assertEqual(found, set())
+        bumped = deployment()
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([deployment(), self._ing()], [bumped, self._ing()])
+        self.assertFalse({f for f in found if f.startswith("ingress-")})
+
+
 class AppConfigTest(unittest.TestCase):
     def test_retry_storm_config_flagged(self):
         import os
