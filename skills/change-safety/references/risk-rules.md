@@ -98,6 +98,8 @@ one level — several mediums landing together is not a medium change.
 | `runtime-class-change` | medium | `runtimeClassName` removed or swapped: the sandbox/isolation class changes under the workload. Adding one stays clean. |
 | `priority-class-removed` | medium | `priorityClassName` deleted: pods fall back to priority 0 and lose preemption/eviction fights. |
 | `priority-class-lowered` | medium | `system-node-critical`/`system-cluster-critical` swapped for a lower class. Custom-class comparisons need cluster knowledge and are not judged. |
+| `scheduling-gate-added` | medium | A pod `schedulingGates` entry added: gated pods stay Pending until an external controller removes the gate; if nothing does, the rollout stalls with no error. Removing a gate stays clean. |
+| `preemption-policy-never` | medium | `preemptionPolicy` unset/`PreemptLowerPriority` -> `Never`: the workload can no longer preempt lower-priority pods and may stay Pending under node pressure. Returning to `PreemptLowerPriority` or unset stays clean. |
 | `topology-spread-removed` | medium | A `topologySpreadConstraints` entry (matched by `topologyKey`) deleted: replicas can pile onto one zone/node again. |
 | `topology-spread-schedule-anyway` | medium | `whenUnsatisfiable: DoNotSchedule -> ScheduleAnyway` (removal counts, it is the default): the hard spread guarantee becomes best-effort. |
 | `topology-spread-max-skew-raised` | medium | `maxSkew` raised 3x or more (1 -> 10): most replicas can land in one domain while the constraint still passes. Small raises (1 -> 2) stay clean. |
