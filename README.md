@@ -146,3 +146,10 @@ New rules, scenarios, and skills welcome — see [CONTRIBUTING.md](CONTRIBUTING.
 Maintained by [Aniket Kumar Tikariha](https://github.com/aniketatgithub), a production engineer. MIT licensed.
 
 **Follow along:** Watch → *Releases only* ([releases](https://github.com/aniketatgithub/oncall-skills/releases)) for new rules and eval results (next: agent-behavior eval numbers — guided vs. unguided runs, published either way). Ran the checker on a real change? [Post a change the checker caught (or missed)](https://github.com/aniketatgithub/oncall-skills/discussions/10) — real artifacts become new rules. If this would have stopped a page for you, a star helps other on-call engineers find it.
+
+## Related
+
+- [prom-mcp](https://github.com/aniketatgithub/prom-mcp) — Prometheus MCP server for AI agents: query metrics, explain firing alerts, discover series.
+- [shardeval](https://github.com/aniketatgithub/shardeval) — shard your own evals: measure the FULL vs SHARDED accuracy drop from multi-turn task sharding, with a CI gate.
+- [camelguard](https://github.com/aniketatgithub/camelguard) — CaMeL-style capability runtime for MCP agents: plan-then-execute with provenance tags so untrusted tool output cannot steer control flow.
+- [compactionguard](https://github.com/aniketatgithub/compactionguard) — never lose a constraint to context compaction: preserve-instructions, recoverable store, post-compaction re-injection, retention audit.
