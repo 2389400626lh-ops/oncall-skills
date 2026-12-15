@@ -105,7 +105,7 @@ Skills that query Prometheus pair with [prom-mcp](https://github.com/aniketatgit
 
 Services carry a README for humans and an AGENTS.md for coding agents. On-call gets a wiki nobody can find at 3 a.m. — and agents can't read at all.
 
-**[ONCALL.md](spec/ONCALL.md)** is a convention for the file an agent (or a tired human) reads first during an incident: SLOs, dashboards, alerts, runbooks, dependencies, rollback, escalation, known failure modes. One file, repo root, links over duplication, visible staleness date. Includes a [validator](tools/validate_oncall.py), a [full example](examples/sample-service/ONCALL.md), a [minimal example](examples/minimal/ONCALL.md), and the [rationale](spec/WHY.md).
+**[ONCALL.md](spec/ONCALL.md)** is a convention for the file an agent (or a tired human) reads first during an incident: SLOs, dashboards, alerts, runbooks, dependencies, rollback, escalation, known failure modes. One file, repo root, links over duplication, visible staleness date. Includes a [validator](tools/validate_oncall.py), a [full example](examples/sample-service/ONCALL.md), a [background-worker example](examples/worker-service/ONCALL.md), a [minimal example](examples/minimal/ONCALL.md), and the [rationale](spec/WHY.md).
 
 ```bash
 python3 tools/validate_oncall.py path/to/ONCALL.md

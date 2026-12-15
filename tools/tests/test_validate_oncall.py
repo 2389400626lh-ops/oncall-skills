@@ -83,6 +83,14 @@ class TestExamples(unittest.TestCase):
         self.assertEqual(result["warnings"], [])
         self.assertEqual(result["last_reviewed"], "2026-12-01")
 
+    def test_worker_service_is_valid_and_clean(self):
+        text = (REPO_DIR / "examples/worker-service/ONCALL.md").read_text()
+        result = validate(text, today=TODAY)
+        self.assertTrue(result["valid"], result["errors"])
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["warnings"], [])
+        self.assertIn("Known failure modes", result["sections_present"])
+
     def test_minimal_is_valid(self):
         text = (REPO_DIR / "examples/minimal/ONCALL.md").read_text()
         result = validate(text, today=TODAY)
