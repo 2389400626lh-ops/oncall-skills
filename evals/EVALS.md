@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 33 stretch
-danger, 28 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 35 stretch
+danger, 29 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, GitHub Actions workflow privilege escalation) | **86/86 expected findings (100%)** |
-| False positives on safe controls | **0/28 (0%)** |
-| Scenarios passed / failed / error / pending | 74 / 0 / 0 / 0 of 74 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation) | **91/91 expected findings (100%)** |
+| False positives on safe controls | **0/29 (0%)** |
+| Scenarios passed / failed / error / pending | 77 / 0 / 0 / 0 of 77 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -98,6 +98,9 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS72 | stretch | StatefulSet serviceName changed, PVC retention whenDeleted Retain -> Delete | 2 | 2 | high | pass |
 | CS73 | stretch | ExternalName Service repointed to a different host | 1 | 1 | high | pass |
 | CS74 | core | Safe: serviceName/externalName unchanged, retention back to Retain, pinned patch bump | 0 | 0 | low | pass |
+| CS75 | stretch | Validating webhook failurePolicy Fail -> Ignore, namespaceSelector labels dropped | 2 | 2 | high | pass |
+| CS76 | stretch | APIService backend repointed, caBundle removed, version changed | 3 | 3 | high | pass |
+| CS77 | core | Safe: failurePolicy Ignore -> Fail, selector narrowed, caBundle rotated | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

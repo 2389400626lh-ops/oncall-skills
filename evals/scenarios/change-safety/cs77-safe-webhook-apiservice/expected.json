@@ -1,0 +1,15 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS77",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "max_allowed_finding_severity": "low",
+  "max_risk_level": "low",
+  "planted_issue": "None. failurePolicy strengthens Ignore -> Fail, selector labels are narrowed, caBundle is rotated (changed but present), backend and group/version are unchanged, and labels are added.",
+  "scope": "core",
+  "title": "Safe: failurePolicy Ignore -> Fail, selector narrowed, caBundle rotated"
+}

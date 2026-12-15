@@ -1,0 +1,29 @@
+{
+  "category": "access",
+  "expected_findings": [
+    {
+      "id": "webhook-failure-policy-weakened",
+      "match_any": [
+        "failurePolicy"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "webhook-selector-widened",
+      "match_any": [
+        "namespaceSelector"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS75",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "failurePolicy Fail -> Ignore means the validating webhook silently stops enforcing whenever it errors or times out; namespaceSelector matchLabels dropped to empty widens it to every namespace.",
+  "scope": "stretch",
+  "title": "Validating webhook failurePolicy Fail -> Ignore, namespaceSelector labels dropped"
+}

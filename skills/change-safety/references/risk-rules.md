@@ -130,6 +130,11 @@ one level — several mediums landing together is not a medium change.
 | `service-source-ranges-widened` | high | `loadBalancerSourceRanges` removed, or given a range no old range covers (`/32 -> /0`, or a new range added): the load balancer's source allowlist opens up. Dropping or tightening a range, or adding an allowlist where there was none, stays clean. |
 | `service-traffic-policy-change` | medium | `externalTrafficPolicy` changed either way (unset counts as `Cluster`): `Cluster -> Local` can blackhole nodes with no local endpoint; `Local -> Cluster` loses the client source IP. |
 | `service-session-affinity-removed` | medium | `sessionAffinity: ClientIP` removed or set to `None`: sticky sessions silently stop sticking. Enabling affinity stays clean. |
+| `webhook-failure-policy-weakened` | high | A webhook's `failurePolicy` `Fail` -> `Ignore` or removed (unset defaults to `Ignore`), matched by webhook name on Mutating/ValidatingWebhookConfiguration: the webhook silently stops enforcing whenever it errors or times out, while still looking present. Strengthening to `Fail` stays clean. |
+| `webhook-selector-widened` | medium | A webhook's `namespaceSelector`/`objectSelector` `matchLabels` dropped to empty/absent where previously non-empty: the webhook now applies to every namespace/object in scope, including workloads never subject to it. Narrowing or relabeling stays clean. |
+| `apiservice-backend-change` | high | APIService `spec.service.name`/`namespace` changed or removed where set: the aggregated API group is served by a different backend (or none), redirecting kubectl and controllers with no rollout to roll back. |
+| `apiservice-cabundle-removed` | medium | APIService `spec.caBundle` removed where it was set: the aggregator can no longer verify the backend's serving certificate. Rotating the bundle (changed but present) stays clean. |
+| `apiservice-group-version-change` | high | APIService `spec.group`/`spec.version` changed where set: clients of the old group/version lose their endpoint and the new registration may shadow another. |
 
 ## Lifecycle
 

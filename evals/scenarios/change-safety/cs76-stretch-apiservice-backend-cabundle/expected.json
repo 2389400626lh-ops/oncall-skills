@@ -1,0 +1,36 @@
+{
+  "category": "access",
+  "expected_findings": [
+    {
+      "id": "apiservice-backend-change",
+      "match_any": [
+        "spec.service"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "apiservice-cabundle-removed",
+      "match_any": [
+        "caBundle"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "apiservice-group-version-change",
+      "match_any": [
+        "spec.version"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "id": "CS76",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "spec.service.name repointed to a different backend, spec.caBundle removed so the aggregator cannot verify it, and spec.version changed under the same APIService registration.",
+  "scope": "stretch",
+  "title": "APIService backend repointed, caBundle removed, version changed"
+}

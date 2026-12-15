@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: policy
+  labels: {team: platform}
+webhooks:
+  - name: policy.example.com
+    failurePolicy: Fail
+    namespaceSelector:
+      matchLabels: {env: prod, tier: critical}
+    clientConfig:
+      service:
+        name: policy-webhook
+        namespace: platform
+        path: /validate
+---
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1beta1.metrics.example.com
+  labels: {team: platform}
+spec:
+  group: metrics.example.com
+  version: v1beta1
+  service:
+    name: metrics-api
+    namespace: monitoring
+  caBundle: bmV3LWNhLWJ1bmRsZQ==

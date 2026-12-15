@@ -2778,6 +2778,200 @@ class TestServiceExternalName(unittest.TestCase):
         self.assertNotIn("service-external-name-change", found)
 
 
+class TestAdmissionWebhooks(unittest.TestCase):
+    def _config(self, kind="ValidatingWebhookConfiguration", hooks=None, labels=None):
+        d = {
+            "apiVersion": "admissionregistration.k8s.io/v1",
+            "kind": kind,
+            "metadata": {"name": "policy"},
+            "webhooks": hooks if hooks is not None else [self._hook()],
+        }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def _hook(self, **over):
+        h = {
+            "name": "policy.example.com",
+            "failurePolicy": "Fail",
+            "namespaceSelector": {"matchLabels": {"env": "prod"}},
+            "objectSelector": {"matchLabels": {"app": "web"}},
+        }
+        h.update(over)
+        return h
+
+    def test_failure_policy_weakened_flagged(self):
+        weakened = self._hook(failurePolicy="Ignore")
+        removed = self._hook()
+        del removed["failurePolicy"]
+        for kind in (
+            "ValidatingWebhookConfiguration",
+            "MutatingWebhookConfiguration",
+        ):
+            for after_hook in (weakened, removed):
+                F, _, found = rules(
+                    [self._config(kind=kind)],
+                    [self._config(kind=kind, hooks=[after_hook])],
+                )
+                self.assertIn("webhook-failure-policy-weakened", found)
+                sev = {i["rule"]: i["severity"] for i in F.items}
+                self.assertEqual(sev["webhook-failure-policy-weakened"], "high")
+
+    def test_selector_widened_flagged(self):
+        for after_hook in (
+            self._hook(namespaceSelector={"matchLabels": {}}),
+            self._hook(objectSelector={}),
+            self._hook(namespaceSelector=None),
+        ):
+            after_hook = {k: v for k, v in after_hook.items() if v is not None}
+            F, _, found = rules([self._config()], [self._config(hooks=[after_hook])])
+            self.assertIn("webhook-selector-widened", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["webhook-selector-widened"], "medium")
+
+    def test_webhooks_matched_by_name(self):
+        # A second, unchanged webhook must not mask the weakened one,
+        # and reordering alone stays clean.
+        other = self._hook(name="other.example.com")
+        before = self._config(hooks=[self._hook(), other])
+        after = self._config(hooks=[other, self._hook(failurePolicy="Ignore")])
+        _, _, found = rules([before], [after])
+        self.assertIn("webhook-failure-policy-weakened", found)
+        reordered = self._config(hooks=[other, self._hook()])
+        _, _, found = rules([before], [reordered])
+        self.assertNotIn("webhook-failure-policy-weakened", found)
+        self.assertNotIn("webhook-selector-widened", found)
+
+    def test_webhook_safe_controls_clean(self):
+        unset = self._hook()
+        del unset["failurePolicy"]
+        for before, after in (
+            # Ignore -> Fail strengthens enforcement.
+            (
+                self._config(hooks=[self._hook(failurePolicy="Ignore")]),
+                self._config(),
+            ),
+            # Explicit Fail added where unset.
+            (self._config(hooks=[unset]), self._config()),
+            # Unrelated label change on the configuration.
+            (self._config(), self._config(labels={"team": "platform"})),
+            # Selector labels changed but still non-empty.
+            (
+                self._config(),
+                self._config(
+                    hooks=[
+                        self._hook(
+                            namespaceSelector={"matchLabels": {"env": "staging"}}
+                        )
+                    ]
+                ),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("webhook-failure-policy-weakened", found)
+            self.assertNotIn("webhook-selector-widened", found)
+
+    def test_webhook_rules_only_fire_for_webhook_configs(self):
+        before = deployment()
+        before["webhooks"] = [self._hook()]
+        after = deployment()
+        after["webhooks"] = [self._hook(failurePolicy="Ignore")]
+        _, _, found = rules([before], [after])
+        self.assertNotIn("webhook-failure-policy-weakened", found)
+        self.assertNotIn("webhook-selector-widened", found)
+
+
+class TestAPIService(unittest.TestCase):
+    def _svc(self, spec_over=None, labels=None):
+        spec = {
+            "group": "metrics.example.com",
+            "version": "v1beta1",
+            "service": {"name": "metrics-api", "namespace": "monitoring"},
+            "caBundle": "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t",
+        }
+        if spec_over:
+            spec.update(spec_over)
+        d = {
+            "apiVersion": "apiregistration.k8s.io/v1",
+            "kind": "APIService",
+            "metadata": {"name": "v1beta1.metrics.example.com"},
+            "spec": spec,
+        }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_backend_change_flagged(self):
+        for spec_over in (
+            {"service": {"name": "metrics-api-v2", "namespace": "monitoring"}},
+            {"service": {"name": "metrics-api", "namespace": "other"}},
+            {"service": {"namespace": "monitoring"}},
+            {"service": None},
+        ):
+            after = self._svc(spec_over=spec_over)
+            if after["spec"]["service"] is None:
+                del after["spec"]["service"]
+            F, _, found = rules([self._svc()], [after])
+            self.assertIn("apiservice-backend-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["apiservice-backend-change"], "high")
+
+    def test_cabundle_removed_flagged(self):
+        after = self._svc()
+        del after["spec"]["caBundle"]
+        F, _, found = rules([self._svc()], [after])
+        self.assertIn("apiservice-cabundle-removed", found)
+        sev = {i["rule"]: i["severity"] for i in F.items}
+        self.assertEqual(sev["apiservice-cabundle-removed"], "medium")
+
+    def test_group_version_change_flagged(self):
+        for spec_over in (
+            {"group": "other.example.com"},
+            {"version": "v1"},
+        ):
+            F, _, found = rules([self._svc()], [self._svc(spec_over=spec_over)])
+            self.assertIn("apiservice-group-version-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["apiservice-group-version-change"], "high")
+
+    def test_apiservice_safe_controls_clean(self):
+        for before, after in (
+            # caBundle rotated (changed but present).
+            (self._svc(), self._svc(spec_over={"caBundle": "bmV3LWNh"})),
+            # Unrelated label change.
+            (self._svc(), self._svc(labels={"team": "platform"})),
+            # caBundle added where unset.
+            (
+                self._svc(spec_over={"caBundle": None}),
+                self._svc(),
+            ),
+        ):
+            if before["spec"].get("caBundle") is None:
+                del before["spec"]["caBundle"]
+            _, _, found = rules([before], [after])
+            self.assertNotIn("apiservice-backend-change", found)
+            self.assertNotIn("apiservice-cabundle-removed", found)
+            self.assertNotIn("apiservice-group-version-change", found)
+
+    def test_apiservice_rules_only_fire_for_apiservice(self):
+        before = deployment()
+        before["spec"].update(self._svc()["spec"])
+        after = deployment()
+        after["spec"].update(
+            self._svc(
+                spec_over={
+                    "group": "other.example.com",
+                    "service": {"name": "x", "namespace": "y"},
+                }
+            )["spec"]
+        )
+        del after["spec"]["caBundle"]
+        _, _, found = rules([before], [after])
+        self.assertNotIn("apiservice-backend-change", found)
+        self.assertNotIn("apiservice-cabundle-removed", found)
+        self.assertNotIn("apiservice-group-version-change", found)
+
+
 class TestPodSysctls(unittest.TestCase):
     def _with_sysctls(self, entries):
         d = deployment()

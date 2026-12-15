@@ -11,6 +11,21 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Five admission-webhook/APIService change-safety rules (issues
+  #55, #56): `webhook-failure-policy-weakened` (high; webhook
+  `failurePolicy` `Fail` -> `Ignore`/removed, matched by webhook
+  name on both webhook configuration kinds),
+  `webhook-selector-widened` (medium; `namespaceSelector`/
+  `objectSelector` `matchLabels` dropped to empty/absent where
+  previously non-empty), `apiservice-backend-change` (high;
+  `spec.service.name`/`namespace` changed or removed),
+  `apiservice-cabundle-removed` (medium; `spec.caBundle` removed
+  where set, rotation stays clean), and
+  `apiservice-group-version-change` (high; `spec.group`/
+  `spec.version` changed). Eval scenarios CS75/CS76/CS77: 164
+  named rules, 77/77 eval scenarios, 0/29 false positives, 338
+  unit tests.
+
 - Three StatefulSet-identity/Service-redirect change-safety rules
   (issues #53, #54): `statefulset-service-name-change` (high;
   `spec.serviceName` changed or removed where set, setting it where

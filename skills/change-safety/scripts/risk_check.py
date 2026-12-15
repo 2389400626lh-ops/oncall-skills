@@ -2632,6 +2632,132 @@ def _check_deletion_protection(F, before, after, label):
         )
 
 
+def _check_admission_webhooks(F, before, after, label):
+    if before.get("kind") not in (
+        "MutatingWebhookConfiguration",
+        "ValidatingWebhookConfiguration",
+    ):
+        return
+    b_hooks = [h for h in (before.get("webhooks") or []) if isinstance(h, dict)]
+    a_by_name = {
+        h["name"]: h
+        for h in (after.get("webhooks") or [])
+        if isinstance(h, dict) and h.get("name")
+    }
+    policy_problems = []
+    selector_problems = []
+    for b_hook in b_hooks:
+        name = b_hook.get("name")
+        a_hook = a_by_name.get(name)
+        if a_hook is None:
+            continue
+        # Unset failurePolicy defaults to Ignore, so removing an
+        # explicit Fail weakens enforcement the same way.
+        if b_hook.get("failurePolicy") == "Fail" and (
+            a_hook.get("failurePolicy") != "Fail"
+        ):
+            policy_problems.append(
+                "%s failurePolicy: Fail -> %s"
+                % (
+                    name,
+                    a_hook.get("failurePolicy") or "unset (defaults to Ignore)",
+                )
+            )
+        for field in ("namespaceSelector", "objectSelector"):
+            b_labels = get(b_hook, field, "matchLabels") or {}
+            a_labels = get(a_hook, field, "matchLabels") or {}
+            if b_labels and not a_labels:
+                selector_problems.append(
+                    "%s %s.matchLabels: %s -> empty" % (name, field, _fmt(b_labels))
+                )
+    if policy_problems:
+        F.add(
+            "webhook-failure-policy-weakened",
+            "high",
+            label,
+            "%s webhooks: %s" % (label, "; ".join(policy_problems)),
+            "The webhook now silently stops enforcing whenever it "
+            "errors or times out: the policy control still looks "
+            "present in the configuration but no longer blocks "
+            "anything when it matters.",
+            "Keep failurePolicy: Fail for enforcement webhooks, or "
+            "make the fail-open choice explicit and alert on webhook "
+            "errors so the gap is visible.",
+        )
+    if selector_problems:
+        F.add(
+            "webhook-selector-widened",
+            "medium",
+            label,
+            "%s webhooks: %s" % (label, "; ".join(selector_problems)),
+            "Dropping the selector labels widens the webhook to "
+            "every namespace/object in scope: workloads that were "
+            "never subject to it can now be mutated, rejected, or "
+            "slowed by it.",
+            "Keep the selector labels, or widen in stages while "
+            "watching webhook latency and rejection rates.",
+        )
+
+
+def _check_apiservice(F, before, after, label):
+    if before.get("kind") != "APIService":
+        return
+    backend_problems = []
+    for field in ("name", "namespace"):
+        b_val = get(before, "spec", "service", field)
+        a_val = get(after, "spec", "service", field)
+        if b_val and a_val != b_val:
+            backend_problems.append(
+                "spec.service.%s: %s -> %s" % (field, b_val, a_val or "removed")
+            )
+    if backend_problems:
+        F.add(
+            "apiservice-backend-change",
+            "high",
+            label,
+            "%s %s" % (label, "; ".join(backend_problems)),
+            "The aggregated API group is now served by a different "
+            "backend Service (or none): kubectl and controllers "
+            "using this API surface hit a different implementation "
+            "with no rollout to roll back.",
+            "Confirm the new backend serves the same API contract, "
+            "or register a new version and migrate clients first.",
+        )
+    # Rotating caBundle (changed but present) stays clean; removing
+    # it leaves the aggregator unable to verify the backend.
+    if get(before, "spec", "caBundle") and not get(after, "spec", "caBundle"):
+        F.add(
+            "apiservice-cabundle-removed",
+            "medium",
+            label,
+            "%s spec.caBundle removed" % label,
+            "The aggregator can no longer verify the backend's "
+            "serving certificate, so requests to this API group "
+            "fail TLS verification or fall back to unverified "
+            "connections depending on configuration.",
+            "Keep caBundle set; rotate it by replacing the value, not by removing it.",
+        )
+    gv_problems = []
+    for field in ("group", "version"):
+        b_val = get(before, "spec", field)
+        a_val = get(after, "spec", field)
+        if b_val and a_val != b_val:
+            gv_problems.append("spec.%s: %s -> %s" % (field, b_val, a_val or "removed"))
+    if gv_problems:
+        F.add(
+            "apiservice-group-version-change",
+            "high",
+            label,
+            "%s %s" % (label, "; ".join(gv_problems)),
+            "The APIService now claims a different API "
+            "group/version: clients of the old group/version lose "
+            "their endpoint, and the new one may shadow another "
+            "registration.",
+            "Register the new group/version as its own APIService "
+            "and migrate clients before removing the old one.",
+        )
+
+
 def _rbac_wildcards(res):
     out = set()
     for rule in res.get("rules") or []:
@@ -3642,6 +3768,8 @@ def compare_pair(F, before, after):
     _check_pvc(F, before, after, label)
     _check_storage_class(F, before, after, label)
     _check_deletion_protection(F, before, after, label)
+    _check_admission_webhooks(F, before, after, label)
+    _check_apiservice(F, before, after, label)
     _check_rbac(F, before, after, label)
     _check_networkpolicy(F, before, after, label)
     _check_cronjob(F, before, after, label)

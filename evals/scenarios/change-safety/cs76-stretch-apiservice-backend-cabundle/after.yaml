@@ -1,0 +1,10 @@
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1beta1.metrics.example.com
+spec:
+  group: metrics.example.com
+  version: v1
+  service:
+    name: metrics-api-v2
+    namespace: monitoring

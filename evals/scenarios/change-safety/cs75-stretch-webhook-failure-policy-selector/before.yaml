@@ -1,0 +1,16 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: policy
+webhooks:
+  - name: policy.example.com
+    failurePolicy: Fail
+    namespaceSelector:
+      matchLabels: {env: prod}
+    objectSelector:
+      matchLabels: {app: web}
+    clientConfig:
+      service:
+        name: policy-webhook
+        namespace: platform
+        path: /validate
