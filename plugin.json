@@ -1,8 +1,8 @@
 {
   "name": "oncall-skills",
   "displayName": "Oncall Skills",
-  "version": "0.2.0",
-  "description": "Production-engineering judgment for AI coding agents: change-safety checks, alert triage, deploy correlation, rollback calls, error budgets, capacity, incident comms, handover, and blameless postmortems — each with a deterministic executable check.",
+  "version": "0.2.1",
+  "description": "Production-engineering judgment for AI coding agents: change-safety checks, alert triage, deploy correlation, rollback calls, error budgets, capacity, incident comms, handover, and blameless postmortems \u2014 each with a deterministic executable check.",
   "author": {
     "name": "Aniket Kumar Tikariha",
     "url": "https://github.com/aniketatgithub"

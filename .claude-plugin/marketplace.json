@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "Production-engineering skills for AI coding agents, with executable checks and published evals.",
-    "version": "0.2.0"
+    "version": "0.2.1"
   },
   "plugins": [
     {
       "name": "oncall-skills",
       "source": "./",
       "description": "Change-safety, alert triage, deploy correlation, rollback calls, error budgets, capacity, incident comms, handover, postmortems.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "category": "development",
       "keywords": [
         "sre",

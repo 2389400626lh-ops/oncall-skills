@@ -9,6 +9,8 @@ measured values at each release, reproducible with
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
 ### Added
 
 - CI quality gates: ruff lint + format check, Python 3.10–3.13 test
@@ -58,6 +60,7 @@ measured values at each release, reproducible with
 - Published evals: 26/26 scenarios, 0/6 false positives, 163 unit tests;
   known gaps documented in `evals/EVALS.md`.
 
-[Unreleased]: https://github.com/aniketatgithub/oncall-skills/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/aniketatgithub/oncall-skills/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/aniketatgithub/oncall-skills/releases/tag/v0.2.1
 [0.2.0]: https://github.com/aniketatgithub/oncall-skills/releases/tag/v0.2.0
 [0.1.0]: https://github.com/aniketatgithub/oncall-skills/releases/tag/v0.1.0
