@@ -1,0 +1,12 @@
+{
+  "id": "CS32",
+  "title": "Safe: Job small tuning, pinned image bump, automount stays off",
+  "kind": "safe",
+  "scope": "core",
+  "category": "batch",
+  "inputs": { "before": "before.yaml", "after": "after.yaml" },
+  "planted_issue": "Control: parallelism 2 -> 3, completions 20 -> 30, backoffLimit 2 -> 3, deadline 3600 -> 5400, pinned patch bump; automount stays false on both the account and the pod spec. A low-severity image-changed note is acceptable, medium+ is a false alarm.",
+  "expected_findings": [],
+  "max_risk_level": "low",
+  "max_allowed_finding_severity": "low"
+}

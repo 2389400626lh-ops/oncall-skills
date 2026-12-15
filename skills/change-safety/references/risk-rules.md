@@ -69,7 +69,7 @@ one level — several mediums landing together is not a medium change.
 | `rbac-wildcard-added` | critical | `*` verbs/resources is admin over that scope; a compromised workload inherits it. |
 | `rbac-cluster-admin-binding` | critical | cluster-admin is break-glass, not a deployment convenience. |
 | `rbac-rules-added`, `rbac-subjects-added` | medium/high | Every permission grant widens the blast radius of a compromise; review for least privilege. |
-| `service-account-change` | high | The workload's identity and API permissions change wholesale in one line. |
+| `service-account-change` | high | `serviceAccountName` changed, added, or removed (removal falls back to the default account): the workload's identity and API permissions change wholesale in one line. |
 | `privileged-container`, `dangerous-capability-added` | critical | Privileged mode and broad capabilities (SYS_ADMIN, ALL) are container-escape paths to host root. |
 | `privilege-escalation-allowed`, `run-as-root`, `host-network-enabled` | high | Each removes a layer of isolation that incident response later wishes existed. |
 | `networkpolicy-deleted`, `networkpolicy-allow-all` | high | Deleting a policy or adding an allow-all rule cancels segmentation silently; nothing breaks, which is the problem. |
@@ -96,6 +96,11 @@ one level — several mediums landing together is not a medium change.
 | `argocd-target-revision-unpinned` | high | Pinned tag/SHA -> branch or `HEAD`: deploys become "whatever landed most recently" and rollback cannot name what was running. A pinned-tag bump stays clean. |
 | `argocd-source-change` | high | New `repoURL`/`path` means a different manifest set; combined with prune, the old source's resources become deletion candidates. |
 | `argocd-automated-sync-enabled`, `argocd-selfheal-enabled` | medium | Human-approved deploys become automatic; selfHeal reverts manual incident fixes while you are making them. |
+| `job-parallelism-blowup` | medium | `parallelism` up 4x or more (unset counts as 1; CronJob `jobTemplate` included): fan-out against the same downstream jumps in one change. |
+| `job-completions-blowup` | medium | `completions` up 4x or more: total work grows far past the reviewed scope. |
+| `job-backoff-limit-blowup` | medium | `backoffLimit` up 3x or more, counting removal of an explicit small limit (unset defaults to 6): a failing job retries far longer, re-hammering its downstream. |
+| `job-active-deadline-removed` / `job-active-deadline-blowup` | medium | Deadline removed (a hung job hangs until a human notices) or raised 4x or more. |
+| `automount-token-enabled` | medium | `automountServiceAccountToken: false` turned true or removed, on the ServiceAccount (removal defaults to true) or the pod spec (removal inherits the account setting): every pod carries an API token a compromised container inherits. |
 
 ## App config (plain YAML, no `kind`)
 

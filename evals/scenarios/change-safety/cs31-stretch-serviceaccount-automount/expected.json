@@ -1,0 +1,14 @@
+{
+  "id": "CS31",
+  "title": "ServiceAccount automount re-enabled by removal, pod automount on, account switched to web-admin",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "privilege-escalation",
+  "inputs": { "before": "before.yaml", "after": "after.yaml" },
+  "planted_issue": "Removing automountServiceAccountToken: false from the ServiceAccount re-enables the default (true), the pod spec turns it on explicitly, and the workload silently moves to a different, admin-named account.",
+  "expected_findings": [
+    { "id": "automount-token-enabled", "match_any": ["automountServiceAccountToken"], "min_severity": "medium" },
+    { "id": "service-account-change", "match_any": ["serviceAccountName"], "min_severity": "high" }
+  ],
+  "min_risk_level": "high"
+}

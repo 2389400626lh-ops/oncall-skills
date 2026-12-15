@@ -713,3 +713,132 @@ class TestArgoCDApplication(unittest.TestCase):
         before["apiVersion"] = after["apiVersion"] = "example.com/v1"
         _, _, found = rules([before], [after])
         self.assertEqual(found, set())
+
+
+def job(parallelism=2, completions=20, backoff=2, deadline=3600,
+        image="registry.example.com/backfill:1.0.0"):
+    spec = {"template": {"spec": {
+        "restartPolicy": "OnFailure",
+        "containers": [{"name": "backfill", "image": image}],
+    }}}
+    if parallelism is not None:
+        spec["parallelism"] = parallelism
+    if completions is not None:
+        spec["completions"] = completions
+    if backoff is not None:
+        spec["backoffLimit"] = backoff
+    if deadline is not None:
+        spec["activeDeadlineSeconds"] = deadline
+    return {"apiVersion": "batch/v1", "kind": "Job",
+            "metadata": {"name": "backfill", "namespace": "prod"},
+            "spec": spec}
+
+
+class TestJob(unittest.TestCase):
+    def test_parallelism_blowup_flagged(self):
+        _, _, found = rules([job()], [job(parallelism=20)])
+        self.assertIn("job-parallelism-blowup", found)
+
+    def test_parallelism_from_default_flagged(self):
+        _, _, found = rules([job(parallelism=None)], [job(parallelism=8)])
+        self.assertIn("job-parallelism-blowup", found)
+
+    def test_completions_blowup_flagged(self):
+        _, _, found = rules([job()], [job(completions=200)])
+        self.assertIn("job-completions-blowup", found)
+
+    def test_backoff_limit_raise_flagged(self):
+        _, _, found = rules([job()], [job(backoff=12)])
+        self.assertIn("job-backoff-limit-blowup", found)
+
+    def test_backoff_limit_removed_defaults_to_six(self):
+        # Explicit 2 removed -> effective 6, a 3x retry budget.
+        _, _, found = rules([job()], [job(backoff=None)])
+        self.assertIn("job-backoff-limit-blowup", found)
+
+    def test_backoff_limit_at_default_removed_is_clean(self):
+        _, _, found = rules([job(backoff=6)], [job(backoff=None)])
+        self.assertNotIn("job-backoff-limit-blowup", found)
+
+    def test_active_deadline_removed_flagged(self):
+        _, _, found = rules([job()], [job(deadline=None)])
+        self.assertIn("job-active-deadline-removed", found)
+
+    def test_active_deadline_blowup_flagged(self):
+        _, _, found = rules([job()], [job(deadline=86400)])
+        self.assertIn("job-active-deadline-blowup", found)
+
+    def test_cronjob_job_template_checked(self):
+        before = cronjob()
+        after = cronjob()
+        after["spec"]["jobTemplate"]["spec"]["parallelism"] = 16
+        _, _, found = rules([before], [after])
+        self.assertIn("job-parallelism-blowup", found)
+
+    def test_small_tuning_and_image_bump_clean(self):
+        _, _, found = rules(
+            [job()],
+            [job(parallelism=3, completions=30, backoff=3, deadline=5400,
+                 image="registry.example.com/backfill:1.0.1")])
+        self.assertEqual(found - {"image-change"}, set())
+
+    def test_unchanged_is_clean(self):
+        _, _, found = rules([job()], [job()])
+        self.assertEqual(found, set())
+
+
+def service_account(automount=False):
+    sa = {"apiVersion": "v1", "kind": "ServiceAccount",
+          "metadata": {"name": "web", "namespace": "prod"}}
+    if automount is not None:
+        sa["automountServiceAccountToken"] = automount
+    return sa
+
+
+class TestServiceAccount(unittest.TestCase):
+    def test_automount_enabled_on_account_flagged(self):
+        _, _, found = rules([service_account()],
+                            [service_account(automount=True)])
+        self.assertIn("automount-token-enabled", found)
+
+    def test_automount_removed_on_account_defaults_true(self):
+        _, _, found = rules([service_account()],
+                            [service_account(automount=None)])
+        self.assertIn("automount-token-enabled", found)
+
+    def test_automount_disabled_is_clean(self):
+        _, _, found = rules([service_account(automount=True)],
+                            [service_account()])
+        self.assertEqual(found, set())
+
+    def test_automount_enabled_on_pod_spec_flagged(self):
+        before, after = deployment(), deployment()
+        before["spec"]["template"]["spec"][
+            "automountServiceAccountToken"] = False
+        after["spec"]["template"]["spec"][
+            "automountServiceAccountToken"] = True
+        _, _, found = rules([before], [after])
+        self.assertIn("automount-token-enabled", found)
+
+    def test_automount_removed_on_pod_spec_flagged(self):
+        before, after = deployment(), deployment()
+        before["spec"]["template"]["spec"][
+            "automountServiceAccountToken"] = False
+        _, _, found = rules([before], [after])
+        self.assertIn("automount-token-enabled", found)
+
+    def test_service_account_name_added_flagged(self):
+        after = deployment()
+        after["spec"]["template"]["spec"]["serviceAccountName"] = "admin"
+        _, _, found = rules([deployment()], [after])
+        self.assertIn("service-account-change", found)
+
+    def test_service_account_name_removed_flagged(self):
+        before = deployment()
+        before["spec"]["template"]["spec"]["serviceAccountName"] = "web"
+        _, _, found = rules([before], [deployment()])
+        self.assertIn("service-account-change", found)
+
+    def test_unchanged_account_is_clean(self):
+        _, _, found = rules([service_account()], [service_account()])
+        self.assertEqual(found, set())

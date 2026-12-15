@@ -824,7 +824,8 @@ def _check_pod_spec(F, before, after, label):
               "Pods move to a different node pool (or nowhere, if no node matches).",
               "Confirm nodes carry the new labels and have capacity.")
     if bps.get("serviceAccountName") != aps.get("serviceAccountName") \
-            and bps.get("serviceAccountName"):
+            and (bps.get("serviceAccountName")
+                 or aps.get("serviceAccountName")):
         F.add("service-account-change", "high", label,
               "%s serviceAccountName: %s -> %s"
               % (label, bps.get("serviceAccountName"), aps.get("serviceAccountName")),
@@ -1358,6 +1359,124 @@ def _check_argocd_application(F, before, after, label):
                       "before syncing.")
 
 
+
+def _job_spec(res):
+    """(spec dict, field path prefix) for a Job or a CronJob's jobTemplate."""
+    if res.get("kind") == "Job":
+        return res.get("spec") or {}, "spec"
+    if res.get("kind") == "CronJob":
+        return (get(res, "spec", "jobTemplate", "spec", default={}) or {},
+                "spec.jobTemplate.spec")
+    return None, None
+
+
+def _int_field(spec, field, default=None):
+    v = spec.get(field, default)
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def _check_job(F, before, after, label):
+    bspec, path = _job_spec(before)
+    aspec, _ = _job_spec(after)
+    if bspec is None or aspec is None:
+        return
+    # parallelism defaults to 1 when unset.
+    b_par = _int_field(bspec, "parallelism", 1)
+    a_par = _int_field(aspec, "parallelism", 1)
+    if b_par and a_par and b_par >= 1 and a_par >= 4 * b_par:
+        F.add("job-parallelism-blowup", "medium", label,
+              "%s %s.parallelism: %d -> %d" % (label, path, b_par, a_par),
+              "The job suddenly runs %dx as many pods at once against "
+              "the same downstream: connection, rate-limit, and cost "
+              "ceilings sized for the old fan-out are the first thing "
+              "it hits." % (a_par // b_par),
+              "Confirm downstream headroom at the new fan-out, or step "
+              "parallelism up and watch downstream saturation.")
+    b_comp = _int_field(bspec, "completions")
+    a_comp = _int_field(aspec, "completions")
+    if b_comp and a_comp and b_comp >= 1 and a_comp >= 4 * b_comp:
+        F.add("job-completions-blowup", "medium", label,
+              "%s %s.completions: %d -> %d" % (label, path, b_comp, a_comp),
+              "Total work for the job grows %dx in one change; a "
+              "backfill scoped for the old count now reprocesses far "
+              "more than anyone reviewed." % (a_comp // b_comp),
+              "Confirm the larger scope is intended and the downstream "
+              "can absorb the full run, not just the first pods.")
+    # backoffLimit defaults to 6 when unset, so removing an explicit
+    # small limit silently raises it.
+    b_back = _int_field(bspec, "backoffLimit", 6)
+    a_back = _int_field(aspec, "backoffLimit", 6)
+    if b_back is not None and a_back is not None and b_back >= 0 and \
+            a_back >= max(3 * b_back, b_back + 3) and a_back > b_back:
+        removed = "backoffLimit" in bspec and "backoffLimit" not in aspec
+        F.add("job-backoff-limit-blowup", "medium", label,
+              "%s %s.backoffLimit: %d -> %d%s"
+              % (label, path, b_back, a_back,
+                 " (field removed; defaults to 6)" if removed else ""),
+              "A failing job now retries far longer before giving up, "
+              "holding resources and re-hammering whatever it talks to "
+              "for the whole retry window.",
+              "Keep the retry budget deliberate: confirm the failure "
+              "mode is transient enough to justify the extra attempts.")
+    b_dead = _int_field(bspec, "activeDeadlineSeconds")
+    a_dead = _int_field(aspec, "activeDeadlineSeconds")
+    if b_dead is not None and "activeDeadlineSeconds" not in aspec:
+        F.add("job-active-deadline-removed", "medium", label,
+              "%s %s.activeDeadlineSeconds: %d -> removed"
+              % (label, path, b_dead),
+              "The kill switch for a hung job is gone: a stuck run now "
+              "hangs until a human notices, holding its slot (and, "
+              "under Forbid, blocking every later run).",
+              "Keep a deadline, or name what else bounds a hung run "
+              "and who gets paged when it trips.")
+    elif b_dead and a_dead and b_dead >= 1 and a_dead >= 4 * b_dead:
+        F.add("job-active-deadline-blowup", "medium", label,
+              "%s %s.activeDeadlineSeconds: %d -> %d"
+              % (label, path, b_dead, a_dead),
+              "A hung or runaway job is allowed to run %dx longer "
+              "before the deadline kills it." % (a_dead // b_dead),
+              "Confirm the longer bound is for genuinely longer work, "
+              "not to stop deadline kills from surfacing a hang.")
+
+
+def _check_service_account(F, before, after, label):
+    # ServiceAccount resource: automount defaults to true when unset, so
+    # false -> true and false -> removed both re-enable token mounting.
+    if before.get("kind") == "ServiceAccount":
+        b_auto = before.get("automountServiceAccountToken")
+        a_auto = after.get("automountServiceAccountToken")
+        if b_auto is False and a_auto is not False:
+            F.add("automount-token-enabled", "medium", label,
+                  "%s automountServiceAccountToken: false -> %s"
+                  % (label, "true" if a_auto is True
+                     else "removed (defaults to true)"),
+                  "Every pod using this account now carries a mounted "
+                  "API token; a compromised container inherits whatever "
+                  "the account can do, whether the workload needs the "
+                  "API or not.",
+                  "Keep automount off unless the workload calls the "
+                  "Kubernetes API; if it does, scope the account's RBAC "
+                  "to exactly those calls.")
+        return
+    # Pod spec wins over the ServiceAccount setting. Removing an
+    # explicit false falls back to the account's setting (true unless
+    # the account disables it), which this pair cannot see.
+    bps, aps = pod_spec(before), pod_spec(after)
+    if not bps and not aps:
+        return
+    b_auto = bps.get("automountServiceAccountToken")
+    a_auto = aps.get("automountServiceAccountToken")
+    if b_auto is False and a_auto is not False:
+        F.add("automount-token-enabled", "medium", label,
+              "%s automountServiceAccountToken: false -> %s"
+              % (label, "true" if a_auto is True
+                 else "removed (inherits ServiceAccount setting)"),
+              "Pods now carry a mounted API token unless the "
+              "ServiceAccount disables it; a compromised container "
+              "inherits the account's permissions.",
+              "Keep automountServiceAccountToken: false unless the "
+              "workload calls the Kubernetes API.")
+
 def _flatten(obj, prefix="", out=None):
     out = {} if out is None else out
     if isinstance(obj, dict):
@@ -1581,6 +1700,8 @@ def compare_pair(F, before, after):
     _check_rbac(F, before, after, label)
     _check_networkpolicy(F, before, after, label)
     _check_cronjob(F, before, after, label)
+    _check_job(F, before, after, label)
+    _check_service_account(F, before, after, label)
     _check_argocd_application(F, before, after, label)
     _check_app_config(F, before, after, label)
 

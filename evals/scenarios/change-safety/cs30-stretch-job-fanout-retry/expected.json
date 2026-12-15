@@ -1,0 +1,16 @@
+{
+  "id": "CS30",
+  "title": "Job parallelism 2 -> 20, completions 20 -> 200, backoffLimit and deadline removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "cascading-failure",
+  "inputs": { "before": "before.yaml", "after": "after.yaml" },
+  "planted_issue": "10x fan-out and 10x total work against the same downstream, the explicit backoffLimit 2 silently defaults back to 6, and a hung run no longer has a deadline kill.",
+  "expected_findings": [
+    { "id": "job-parallelism-blowup", "match_any": ["parallelism"], "min_severity": "medium" },
+    { "id": "job-completions-blowup", "match_any": ["completions"], "min_severity": "medium" },
+    { "id": "job-backoff-limit-blowup", "match_any": ["backoffLimit"], "min_severity": "medium" },
+    { "id": "job-active-deadline-removed", "match_any": ["activeDeadlineSeconds"], "min_severity": "medium" }
+  ],
+  "min_risk_level": "high"
+}

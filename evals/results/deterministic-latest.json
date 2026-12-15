@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-14T23:53:13Z",
-  "checker": "/tmp/oncall-work/skills/change-safety/scripts/risk_check.py",
+  "generated_at": "2026-12-15T02:52:15Z",
+  "checker": "/tmp/oncall-refine/skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 29,
-    "scenarios_ran": 29,
+    "scenarios_total": 32,
+    "scenarios_ran": 32,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 22,
-    "safe_scenarios_ran": 7,
+    "danger_scenarios_ran": 24,
+    "safe_scenarios_ran": 8,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 19,
-      "expected_findings_detected": 19,
+      "expected_findings_total": 25,
+      "expected_findings_detected": 25,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 33,
-      "expected_findings_detected": 33,
+      "expected_findings_total": 39,
+      "expected_findings_detected": 39,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 29,
+    "scenarios_passed": 32,
     "scenarios_failed": 0
   },
   "results": [
@@ -618,6 +618,77 @@
       "kind": "safe",
       "scope": "core",
       "category": "gitops",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS30",
+      "title": "Job parallelism 2 -> 20, completions 20 -> 200, backoffLimit and deadline removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "cascading-failure",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "job-parallelism-blowup",
+          "matched_finding": "job-parallelism-blowup"
+        },
+        {
+          "expected_id": "job-completions-blowup",
+          "matched_finding": "job-completions-blowup"
+        },
+        {
+          "expected_id": "job-backoff-limit-blowup",
+          "matched_finding": "job-backoff-limit-blowup"
+        },
+        {
+          "expected_id": "job-active-deadline-removed",
+          "matched_finding": "job-active-deadline-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 4
+    },
+    {
+      "id": "CS31",
+      "title": "ServiceAccount automount re-enabled by removal, pod automount on, account switched to web-admin",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "privilege-escalation",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "automount-token-enabled",
+          "matched_finding": "automount-token-enabled"
+        },
+        {
+          "expected_id": "service-account-change",
+          "matched_finding": "service-account-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS32",
+      "title": "Safe: Job small tuning, pinned image bump, automount stays off",
+      "kind": "safe",
+      "scope": "core",
+      "category": "batch",
       "status": "pass",
       "risk_level": "low",
       "risk_level_ok": true,

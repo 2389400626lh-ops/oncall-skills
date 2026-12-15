@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 9 stretch
-danger, 7 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 11 stretch
+danger, 8 safe controls)
 Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD) | **19/19 expected findings (100%)** |
-| False positives on safe controls | **0/7 (0%)** |
-| Scenarios passed / failed / error / pending | 29 / 0 / 0 / 0 of 29 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount) | **25/25 expected findings (100%)** |
+| False positives on safe controls | **0/8 (0%)** |
+| Scenarios passed / failed / error / pending | 32 / 0 / 0 / 0 of 32 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -53,6 +53,9 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 | CS27 | stretch | CronJob hourly -> every minute, concurrency Forbid -> Allow | 2 | 2 | high | pass |
 | CS28 | stretch | Argo CD prune enabled, targetRevision unpinned to main, destination namespace changed | 3 | 3 | critical | pass |
 | CS29 | core | Safe: CronJob image patch bump and Argo CD pinned tag bump | 0 | 0 | low | pass |
+| CS30 | stretch | Job parallelism 2 -> 20, completions 20 -> 200, backoffLimit and deadline removed | 4 | 4 | high | pass |
+| CS31 | stretch | ServiceAccount automount re-enabled by removal, pod automount on, account switched to web-admin | 2 | 2 | high | pass |
+| CS32 | core | Safe: Job small tuning, pinned image bump, automount stays off | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

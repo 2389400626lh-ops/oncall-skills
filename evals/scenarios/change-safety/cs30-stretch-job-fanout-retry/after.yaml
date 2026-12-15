@@ -1,0 +1,14 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: invoice-backfill
+  namespace: prod
+spec:
+  parallelism: 20
+  completions: 200
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: backfill
+          image: registry.example.com/backfill:1.0.0
