@@ -3,6 +3,7 @@
 
 Run: python3 -m unittest discover -s tests -v   (from skill root)
 """
+
 import copy
 import json
 import os
@@ -15,31 +16,44 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 
-import risk_check as rc          # noqa: E402
-import rollback_check as rb      # noqa: E402
+import risk_check as rc  # noqa: E402
+import rollback_check as rb  # noqa: E402
 
 
 def deployment(**over):
     d = {
-        "apiVersion": "apps/v1", "kind": "Deployment",
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
         "metadata": {"name": "web", "namespace": "prod"},
         "spec": {
             "replicas": 4,
-            "strategy": {"type": "RollingUpdate",
-                         "rollingUpdate": {"maxUnavailable": "25%"}},
+            "strategy": {
+                "type": "RollingUpdate",
+                "rollingUpdate": {"maxUnavailable": "25%"},
+            },
             "selector": {"matchLabels": {"app": "web"}},
             "template": {
                 "metadata": {"labels": {"app": "web"}},
-                "spec": {"containers": [{
-                    "name": "web",
-                    "image": "registry.example.com/web:1.0.0",
-                    "ports": [{"containerPort": 8080}],
-                    "env": [{"name": "MODE", "value": "prod"}],
-                    "resources": {"requests": {"cpu": "250m", "memory": "256Mi"},
-                                  "limits": {"cpu": "500m", "memory": "512Mi"}},
-                    "readinessProbe": {"httpGet": {"path": "/readyz", "port": 8080}},
-                    "livenessProbe": {"httpGet": {"path": "/healthz", "port": 8080}},
-                }]},
+                "spec": {
+                    "containers": [
+                        {
+                            "name": "web",
+                            "image": "registry.example.com/web:1.0.0",
+                            "ports": [{"containerPort": 8080}],
+                            "env": [{"name": "MODE", "value": "prod"}],
+                            "resources": {
+                                "requests": {"cpu": "250m", "memory": "256Mi"},
+                                "limits": {"cpu": "500m", "memory": "512Mi"},
+                            },
+                            "readinessProbe": {
+                                "httpGet": {"path": "/readyz", "port": 8080}
+                            },
+                            "livenessProbe": {
+                                "httpGet": {"path": "/healthz", "port": 8080}
+                            },
+                        }
+                    ]
+                },
             },
         },
     }
@@ -61,33 +75,50 @@ class TestYamlParser(unittest.TestCase):
         doc = rc.parse_yaml(
             "spec:\n  replicas: 3\n  containers:\n"
             "    - name: web\n      image: web:1.0\n"
-            "    - name: side\n      image: side:2.0\n")
+            "    - name: side\n      image: side:2.0\n"
+        )
         self.assertEqual(doc["spec"]["replicas"], 3)
-        self.assertEqual([c["name"] for c in doc["spec"]["containers"]],
-                         ["web", "side"])
+        self.assertEqual(
+            [c["name"] for c in doc["spec"]["containers"]], ["web", "side"]
+        )
 
     def test_flow_collections_and_quoted_colon(self):
         doc = rc.parse_yaml(
-            'labels: {app: web, tier: "a: b"}\nargs: ["--x=1", nginx:1.25]\n')
+            'labels: {app: web, tier: "a: b"}\nargs: ["--x=1", nginx:1.25]\n'
+        )
         self.assertEqual(doc["labels"], {"app": "web", "tier": "a: b"})
         self.assertEqual(doc["args"], ["--x=1", "nginx:1.25"])
 
     def test_scalars(self):
-        doc = rc.parse_yaml("a: true\nb: false\nc: null\nd: 42\ne: 1.5\n"
-                            "f: 25%\ng: '0123'\nh: 512Mi\n")
-        self.assertEqual(doc, {"a": True, "b": False, "c": None, "d": 42,
-                               "e": 1.5, "f": "25%", "g": "0123", "h": "512Mi"})
+        doc = rc.parse_yaml(
+            "a: true\nb: false\nc: null\nd: 42\ne: 1.5\nf: 25%\ng: '0123'\nh: 512Mi\n"
+        )
+        self.assertEqual(
+            doc,
+            {
+                "a": True,
+                "b": False,
+                "c": None,
+                "d": 42,
+                "e": 1.5,
+                "f": "25%",
+                "g": "0123",
+                "h": "512Mi",
+            },
+        )
 
     def test_multi_document_and_comments(self):
         docs = rc.parse_yaml_documents(
             "# comment\nkind: ConfigMap # trailing\nmetadata: {name: a}\n"
-            "---\nkind: Secret\nmetadata: {name: b}\n")
+            "---\nkind: Secret\nmetadata: {name: b}\n"
+        )
         self.assertEqual([d["kind"] for d in docs], ["ConfigMap", "Secret"])
 
     def test_block_scalar_and_same_indent_list(self):
         doc = rc.parse_yaml(
             "data:\n  app.yaml: |\n    key: value\n    other: 1\n"
-            "tolerations:\n- key: dedicated\n  effect: NoSchedule\n")
+            "tolerations:\n- key: dedicated\n  effect: NoSchedule\n"
+        )
         self.assertIn("key: value", doc["data"]["app.yaml"])
         self.assertEqual(doc["tolerations"][0]["effect"], "NoSchedule")
 
@@ -114,15 +145,20 @@ class TestRiskRules(unittest.TestCase):
         self.assertFalse(blast["stateful"])
 
     def test_replicas_to_zero_critical(self):
-        after = deployment(); after["spec"]["replicas"] = 0
+        after = deployment()
+        after["spec"]["replicas"] = 0
         F, _, found = rules([deployment()], [after])
         self.assertIn("replicas-to-zero", found)
         self.assertEqual(F.risk_level(), "critical")
 
     def test_latest_and_untagged(self):
-        for img in ("registry.example.com/web:latest", "web",
-                    "registry.example.com:5000/web"):
-            after = deployment(); container(after)["image"] = img
+        for img in (
+            "registry.example.com/web:latest",
+            "web",
+            "registry.example.com:5000/web",
+        ):
+            after = deployment()
+            container(after)["image"] = img
             _, _, found = rules([deployment()], [after])
             self.assertIn("image-latest-or-untagged", found, img)
         after = deployment()
@@ -140,18 +176,27 @@ class TestRiskRules(unittest.TestCase):
         self.assertEqual(F.risk_level(), "high")
 
     def test_env_removed_and_config_key_removed(self):
-        after = deployment(); container(after)["env"] = []
-        cm_b = {"kind": "ConfigMap", "metadata": {"name": "c", "namespace": "prod"},
-                "data": {"a": "1", "b": "2"}}
-        cm_a = copy.deepcopy(cm_b); del cm_a["data"]["b"]
+        after = deployment()
+        container(after)["env"] = []
+        cm_b = {
+            "kind": "ConfigMap",
+            "metadata": {"name": "c", "namespace": "prod"},
+            "data": {"a": "1", "b": "2"},
+        }
+        cm_a = copy.deepcopy(cm_b)
+        del cm_a["data"]["b"]
         _, _, found = rules([deployment(), cm_b], [after, cm_a])
         self.assertIn("env-var-removed", found)
         self.assertIn("configmap-key-removed", found)
 
     def test_secret_values_never_in_evidence(self):
-        b = {"kind": "Secret", "metadata": {"name": "s", "namespace": "prod"},
-             "stringData": {"password": "hunter2-secret-value"}}
-        a = copy.deepcopy(b); a["stringData"]["password"] = "new-secret-value"
+        b = {
+            "kind": "Secret",
+            "metadata": {"name": "s", "namespace": "prod"},
+            "stringData": {"password": "hunter2-secret-value"},
+        }
+        a = copy.deepcopy(b)
+        a["stringData"]["password"] = "new-secret-value"
         F, _, found = rules([b], [a])
         self.assertIn("secret-value-changed", found)
         blob = json.dumps(F.items)
@@ -162,48 +207,72 @@ class TestRiskRules(unittest.TestCase):
         after = deployment()
         after["spec"]["selector"]["matchLabels"]["app"] = "web-v2"
         after["spec"]["template"]["metadata"]["labels"]["app"] = "web-v2"
-        svc = {"kind": "Service", "metadata": {"name": "web", "namespace": "prod"},
-               "spec": {"selector": {"app": "web"},
-                        "ports": [{"port": 80, "targetPort": 8080}]}}
+        svc = {
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "selector": {"app": "web"},
+                "ports": [{"port": 80, "targetPort": 8080}],
+            },
+        }
         F, _, found = rules([deployment(), svc], [after, svc])
         self.assertIn("selector-change", found)
         self.assertIn("service-selector-no-endpoints", found)
         self.assertEqual(F.risk_level(), "critical")
 
     def test_namespace_change_not_delete_create(self):
-        after = deployment(); after["metadata"]["namespace"] = "staging"
+        after = deployment()
+        after["metadata"]["namespace"] = "staging"
         F, blast, found = rules([deployment()], [after])
         self.assertIn("namespace-change", found)
         self.assertNotIn("resource-deleted", found)
         self.assertEqual(F.risk_level(), "critical")
 
     def test_pdb_and_networkpolicy_deleted(self):
-        pdb = {"kind": "PodDisruptionBudget",
-               "metadata": {"name": "web", "namespace": "prod"},
-               "spec": {"minAvailable": 2}}
-        net = {"kind": "NetworkPolicy",
-               "metadata": {"name": "web", "namespace": "prod"},
-               "spec": {"podSelector": {}, "policyTypes": ["Ingress"]}}
+        pdb = {
+            "kind": "PodDisruptionBudget",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"minAvailable": 2},
+        }
+        net = {
+            "kind": "NetworkPolicy",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"podSelector": {}, "policyTypes": ["Ingress"]},
+        }
         _, _, found = rules([deployment(), pdb, net], [deployment()])
         self.assertIn("pdb-deleted", found)
         self.assertIn("networkpolicy-deleted", found)
 
     def test_pdb_weakened(self):
-        b = {"kind": "PodDisruptionBudget",
-             "metadata": {"name": "web", "namespace": "prod"},
-             "spec": {"minAvailable": "75%"}}
-        a = copy.deepcopy(b); a["spec"]["minAvailable"] = "25%"
+        b = {
+            "kind": "PodDisruptionBudget",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"minAvailable": "75%"},
+        }
+        a = copy.deepcopy(b)
+        a["spec"]["minAvailable"] = "25%"
         _, _, found = rules([b], [a])
         self.assertIn("pdb-weakened", found)
 
     def test_service_and_ingress_changes(self):
-        svc_b = {"kind": "Service", "metadata": {"name": "web", "namespace": "prod"},
-                 "spec": {"selector": {"app": "web"},
-                          "ports": [{"name": "http", "port": 80, "targetPort": 8080}]}}
-        svc_a = copy.deepcopy(svc_b); svc_a["spec"]["ports"][0]["targetPort"] = 9090
-        ing_b = {"kind": "Ingress", "metadata": {"name": "web", "namespace": "prod"},
-                 "spec": {"rules": [{"host": "example.com"}],
-                          "tls": [{"hosts": ["example.com"]}]}}
+        svc_b = {
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "selector": {"app": "web"},
+                "ports": [{"name": "http", "port": 80, "targetPort": 8080}],
+            },
+        }
+        svc_a = copy.deepcopy(svc_b)
+        svc_a["spec"]["ports"][0]["targetPort"] = 9090
+        ing_b = {
+            "kind": "Ingress",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "rules": [{"host": "example.com"}],
+                "tls": [{"hosts": ["example.com"]}],
+            },
+        }
         ing_a = copy.deepcopy(ing_b)
         ing_a["spec"]["rules"][0]["host"] = "new.example.com"
         del ing_a["spec"]["tls"]
@@ -223,26 +292,35 @@ class TestRiskRules(unittest.TestCase):
         before = deployment()
         ps = before["spec"]["template"]["spec"]
         ps["tolerations"] = [{"key": "dedicated", "effect": "NoSchedule"}]
-        ps["affinity"] = {"podAntiAffinity": {"preferredDuringSchedulingIgnoredDuringExecution": []}}
+        ps["affinity"] = {
+            "podAntiAffinity": {"preferredDuringSchedulingIgnoredDuringExecution": []}
+        }
         _, _, found = rules([before], [deployment()])
         self.assertIn("tolerations-removed", found)
         self.assertIn("affinity-removed", found)
 
     def test_hpa_drastic(self):
-        b = {"kind": "HorizontalPodAutoscaler",
-             "metadata": {"name": "web", "namespace": "prod"},
-             "spec": {"minReplicas": 4, "maxReplicas": 20}}
-        a = copy.deepcopy(b); a["spec"] = {"minReplicas": 1, "maxReplicas": 8}
+        b = {
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"minReplicas": 4, "maxReplicas": 20},
+        }
+        a = copy.deepcopy(b)
+        a["spec"] = {"minReplicas": 1, "maxReplicas": 8}
         _, _, found = rules([b], [a])
         self.assertIn("hpa-max-halved", found)
         self.assertIn("hpa-min-halved", found)
 
     def test_pvc_shrink_critical_and_stateful_blast(self):
-        b = {"kind": "PersistentVolumeClaim",
-             "metadata": {"name": "data", "namespace": "prod"},
-             "spec": {"accessModes": ["ReadWriteOnce"],
-                      "storageClassName": "fast",
-                      "resources": {"requests": {"storage": "100Gi"}}}}
+        b = {
+            "kind": "PersistentVolumeClaim",
+            "metadata": {"name": "data", "namespace": "prod"},
+            "spec": {
+                "accessModes": ["ReadWriteOnce"],
+                "storageClassName": "fast",
+                "resources": {"requests": {"storage": "100Gi"}},
+            },
+        }
         a = copy.deepcopy(b)
         a["spec"]["resources"]["requests"]["storage"] = "50Gi"
         F, blast, found = rules([b], [a])
@@ -251,24 +329,40 @@ class TestRiskRules(unittest.TestCase):
         self.assertEqual(F.risk_level(), "critical")
 
     def test_rbac_widening_and_cluster_admin(self):
-        role_b = {"kind": "Role", "metadata": {"name": "r", "namespace": "prod"},
-                  "rules": [{"apiGroups": [""], "resources": ["configmaps"],
-                             "verbs": ["get"]}]}
-        role_a = copy.deepcopy(role_b); role_a["rules"][0]["verbs"] = ["*"]
-        bind_b = {"kind": "ClusterRoleBinding", "metadata": {"name": "b"},
-                  "roleRef": {"kind": "ClusterRole", "name": "view"},
-                  "subjects": [{"kind": "ServiceAccount", "name": "web"}]}
-        bind_a = copy.deepcopy(bind_b); bind_a["roleRef"]["name"] = "cluster-admin"
+        role_b = {
+            "kind": "Role",
+            "metadata": {"name": "r", "namespace": "prod"},
+            "rules": [
+                {"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get"]}
+            ],
+        }
+        role_a = copy.deepcopy(role_b)
+        role_a["rules"][0]["verbs"] = ["*"]
+        bind_b = {
+            "kind": "ClusterRoleBinding",
+            "metadata": {"name": "b"},
+            "roleRef": {"kind": "ClusterRole", "name": "view"},
+            "subjects": [{"kind": "ServiceAccount", "name": "web"}],
+        }
+        bind_a = copy.deepcopy(bind_b)
+        bind_a["roleRef"]["name"] = "cluster-admin"
         F, _, found = rules([role_b, bind_b], [role_a, bind_a])
         self.assertIn("rbac-wildcard-added", found)
         self.assertIn("rbac-cluster-admin-binding", found)
         self.assertEqual(F.risk_level(), "critical")
 
     def test_networkpolicy_allow_all(self):
-        b = {"kind": "NetworkPolicy", "metadata": {"name": "n", "namespace": "prod"},
-             "spec": {"podSelector": {"matchLabels": {"app": "web"}},
-                      "policyTypes": ["Ingress"],
-                      "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "gw"}}}]}]}}
+        b = {
+            "kind": "NetworkPolicy",
+            "metadata": {"name": "n", "namespace": "prod"},
+            "spec": {
+                "podSelector": {"matchLabels": {"app": "web"}},
+                "policyTypes": ["Ingress"],
+                "ingress": [
+                    {"from": [{"podSelector": {"matchLabels": {"app": "gw"}}}]}
+                ],
+            },
+        }
         a = copy.deepcopy(b)
         a["spec"]["ingress"] = [{"from": [{"ipBlock": {"cidr": "0.0.0.0/0"}}]}]
         _, _, found = rules([b], [a])
@@ -285,19 +379,21 @@ class TestRiskRules(unittest.TestCase):
         # Three mediums together escalate to high.
         after = deployment()
         c = container(after)
-        c["env"] = [{"name": "MODE", "value": "staging"}]      # env-var-changed
-        del c["resources"]["requests"]                          # requests removed
-        del c["livenessProbe"]                                  # probe-removed (medium)
+        c["env"] = [{"name": "MODE", "value": "staging"}]  # env-var-changed
+        del c["resources"]["requests"]  # requests removed
+        del c["livenessProbe"]  # probe-removed (medium)
         F, _, found = rules([deployment()], [after])
         mediums = [f for f in F.items if f["severity"] == "medium"]
         self.assertGreaterEqual(len(mediums), 3)
         self.assertEqual(F.risk_level(), "high")
 
     def test_diff_mode(self):
-        diff = ("--- a/deploy.yaml\n+++ b/deploy.yaml\n@@ -1,3 +1,3 @@\n"
-                "-  replicas: 4\n+  replicas: 0\n"
-                "-          image: web:1.0.0\n+          image: web:latest\n"
-                "-          readinessProbe:\n")
+        diff = (
+            "--- a/deploy.yaml\n+++ b/deploy.yaml\n@@ -1,3 +1,3 @@\n"
+            "-  replicas: 4\n+  replicas: 0\n"
+            "-          image: web:1.0.0\n+          image: web:latest\n"
+            "-          readinessProbe:\n"
+        )
         F, blast = rc.analyse_diff(diff)
         found = {f["rule"] for f in F.items}
         self.assertIn("replicas-to-zero", found)
@@ -307,28 +403,46 @@ class TestRiskRules(unittest.TestCase):
 
     def test_plan_text_sql_migration_rules_fire(self):
         cases = [
-            ("ALTER TABLE users ADD COLUMN role TEXT NOT NULL;",
-             "sql-add-column-not-null", "high"),
-            ("CREATE INDEX idx_orders_user ON orders (user_id);",
-             "sql-non-concurrent-index", "high"),
-            ("CREATE UNIQUE INDEX idx_users_email ON users (email);",
-             "sql-non-concurrent-index", "high"),
-            ("ALTER TABLE users RENAME COLUMN name TO full_name;",
-             "sql-rename-schema-object", "high"),
-            ("ALTER TABLE orders RENAME TO orders_v2;",
-             "sql-rename-schema-object", "high"),
-            ("DELETE FROM sessions;",
-             "sql-unscoped-dml", "critical"),
-            ("UPDATE users SET active = false;",
-             "sql-unscoped-dml", "critical"),
-            ("ALTER TABLE users ALTER COLUMN email SET NOT NULL;",
-             "sql-set-not-null", "high"),
+            (
+                "ALTER TABLE users ADD COLUMN role TEXT NOT NULL;",
+                "sql-add-column-not-null",
+                "high",
+            ),
+            (
+                "CREATE INDEX idx_orders_user ON orders (user_id);",
+                "sql-non-concurrent-index",
+                "high",
+            ),
+            (
+                "CREATE UNIQUE INDEX idx_users_email ON users (email);",
+                "sql-non-concurrent-index",
+                "high",
+            ),
+            (
+                "ALTER TABLE users RENAME COLUMN name TO full_name;",
+                "sql-rename-schema-object",
+                "high",
+            ),
+            (
+                "ALTER TABLE orders RENAME TO orders_v2;",
+                "sql-rename-schema-object",
+                "high",
+            ),
+            ("DELETE FROM sessions;", "sql-unscoped-dml", "critical"),
+            ("UPDATE users SET active = false;", "sql-unscoped-dml", "critical"),
+            (
+                "ALTER TABLE users ALTER COLUMN email SET NOT NULL;",
+                "sql-set-not-null",
+                "high",
+            ),
         ]
         for sql, expected_rule, expected_sev in cases:
             with self.subTest(sql=sql):
                 F, _ = rc.analyse_diff(sql)
                 matches = [f for f in F.items if f["rule"] == expected_rule]
-                self.assertTrue(matches, f"Expected {expected_rule} for {sql!r}, got {F.items}")
+                self.assertTrue(
+                    matches, f"Expected {expected_rule} for {sql!r}, got {F.items}"
+                )
                 self.assertEqual(matches[0]["severity"], expected_sev)
 
     def test_plan_text_sql_safe_counterparts_and_comments_stay_clean(self):
@@ -341,30 +455,38 @@ class TestRiskRules(unittest.TestCase):
             "DELETE FROM sessions\nWHERE expired_at < NOW();",
             "UPDATE users SET active = false WHERE id = 42;",
             "UPDATE users\nSET active = false\nWHERE id = 42;",
-            ("Step 1: backfill nulls and add CHECK (email IS NOT NULL) NOT VALID.\n"
-             "Step 2: ALTER TABLE users VALIDATE CONSTRAINT users_email_nn;\n"
-             "Step 3: ALTER TABLE users ALTER COLUMN email SET NOT NULL;"),
-            ("-- Do not run CREATE INDEX without CONCURRENTLY or DELETE FROM users;\n"
-             "# Avoid ALTER TABLE t RENAME COLUMN a TO b\n"
-             "/* ALTER TABLE users ADD COLUMN role TEXT NOT NULL; */\n"
-             "SELECT 1;"),
+            (
+                "Step 1: backfill nulls and add CHECK (email IS NOT NULL) NOT VALID.\n"
+                "Step 2: ALTER TABLE users VALIDATE CONSTRAINT users_email_nn;\n"
+                "Step 3: ALTER TABLE users ALTER COLUMN email SET NOT NULL;"
+            ),
+            (
+                "-- Do not run CREATE INDEX without CONCURRENTLY or DELETE FROM users;\n"
+                "# Avoid ALTER TABLE t RENAME COLUMN a TO b\n"
+                "/* ALTER TABLE users ADD COLUMN role TEXT NOT NULL; */\n"
+                "SELECT 1;"
+            ),
         ]
         for sql in safe_plans:
             with self.subTest(sql=sql):
                 F, _ = rc.analyse_diff(sql)
-                self.assertEqual(F.items, [], f"Unexpected findings for safe plan {sql!r}: {F.items}")
-
+                self.assertEqual(
+                    F.items, [], f"Unexpected findings for safe plan {sql!r}: {F.items}"
+                )
 
     def test_plan_text_sql_diff_and_multiline_edges(self):
         # Removing a dangerous statement in a diff is not itself dangerous;
         # context lines are not judged either. Added lines still fire.
-        diff = ("--- a/m.sql\n+++ b/m.sql\n@@ -1,2 +1,2 @@\n"
-                "-DELETE FROM users;\n DELETE FROM sessions;\n"
-                "+DELETE FROM users WHERE id = 1;")
+        diff = (
+            "--- a/m.sql\n+++ b/m.sql\n@@ -1,2 +1,2 @@\n"
+            "-DELETE FROM users;\n DELETE FROM sessions;\n"
+            "+DELETE FROM users WHERE id = 1;"
+        )
         F, _ = rc.analyse_diff(diff)
         self.assertEqual(F.items, [])
-        F, _ = rc.analyse_diff(diff.replace(
-            "+DELETE FROM users WHERE id = 1;", "+DELETE FROM users;"))
+        F, _ = rc.analyse_diff(
+            diff.replace("+DELETE FROM users WHERE id = 1;", "+DELETE FROM users;")
+        )
         self.assertIn("sql-unscoped-dml", [f["rule"] for f in F.items])
         # Multi-line UPDATE with SET on the next line and no WHERE fires;
         # the scoped form stays clean.
@@ -374,7 +496,8 @@ class TestRiskRules(unittest.TestCase):
         self.assertEqual(F.items, [])
         # DEFAULT on the following line is still a default.
         F, _ = rc.analyse_diff(
-            "ALTER TABLE users ADD COLUMN role TEXT NOT NULL\nDEFAULT 'member';")
+            "ALTER TABLE users ADD COLUMN role TEXT NOT NULL\nDEFAULT 'member';"
+        )
         self.assertEqual(F.items, [])
         # Renaming an index does not break deployed binaries.
         F, _ = rc.analyse_diff("ALTER INDEX idx_users_email RENAME TO idx_users_mail;")
@@ -411,26 +534,27 @@ class TestRollbackCheck(unittest.TestCase):
         self.assertIn("previous-version-named", {c["check"] for c in fails})
         C, fails, _ = self.verdict(
             "Previous version: registry.example.com/web:1.0.0. "
-            "Revert: kubectl rollout undo deployment/web -n prod")
+            "Revert: kubectl rollout undo deployment/web -n prod"
+        )
         self.assertNotIn("previous-version-named", {c["check"] for c in fails})
         self.assertNotIn("revert-command", {c["check"] for c in fails})
 
     def test_no_migration_statement_passes(self):
         C, fails, _ = self.verdict("No data migration. Stateless service.")
-        check = [c for c in C.items
-                 if c["check"] == "data-migration-reversibility"][0]
+        check = [c for c in C.items if c["check"] == "data-migration-reversibility"][0]
         self.assertEqual(check["status"], "pass")
 
     def test_stateful_manifest_raises_bar(self):
         signals = dict(self.SIGNALS, stateful=True)
         _, fails, _ = self.verdict("Deploy web:1.0.1.", signals)
-        self.assertIn("data-migration-reversibility",
-                      {c["check"] for c in fails})
+        self.assertIn("data-migration-reversibility", {c["check"] for c in fails})
 
     def test_json_plan(self):
-        plan = {"previous_version": "web:1.0.0",
-                "revert": "helm rollback web 3",
-                "notes": "no data migration, config unchanged, owner: sam"}
+        plan = {
+            "previous_version": "web:1.0.0",
+            "revert": "helm rollback web 3",
+            "notes": "no data migration, config unchanged, owner: sam",
+        }
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
             json.dump(plan, fh)
             path = fh.name
@@ -444,13 +568,19 @@ class TestRollbackCheck(unittest.TestCase):
 
 class TestCliAndExamples(unittest.TestCase):
     def run_cli(self, *argv):
-        return subprocess.run([sys.executable] + list(argv),
-                              capture_output=True, text=True, cwd=SKILL)
+        return subprocess.run(
+            [sys.executable] + list(argv), capture_output=True, text=True, cwd=SKILL
+        )
 
     def example(self, name, *extra):
-        p = self.run_cli("scripts/risk_check.py",
-                         "--before", "examples/%s/before.yaml" % name,
-                         "--after", "examples/%s/after.yaml" % name, *extra)
+        p = self.run_cli(
+            "scripts/risk_check.py",
+            "--before",
+            "examples/%s/before.yaml" % name,
+            "--after",
+            "examples/%s/after.yaml" % name,
+            *extra,
+        )
         return p, json.loads(p.stdout)
 
     def test_example_a_low(self):
@@ -464,33 +594,50 @@ class TestCliAndExamples(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertEqual(out["risk_level"], "critical")
         found = {f["rule"] for f in out["findings"]}
-        for rule in ("replicas-to-zero", "image-latest-or-untagged",
-                     "probe-removed", "resource-limits-removed", "pdb-deleted",
-                     "networkpolicy-deleted", "rbac-wildcard-added",
-                     "configmap-key-removed", "env-var-removed",
-                     "strategy-max-unavailable-100"):
+        for rule in (
+            "replicas-to-zero",
+            "image-latest-or-untagged",
+            "probe-removed",
+            "resource-limits-removed",
+            "pdb-deleted",
+            "networkpolicy-deleted",
+            "rbac-wildcard-added",
+            "configmap-key-removed",
+            "env-var-removed",
+            "strategy-max-unavailable-100",
+        ):
             self.assertIn(rule, found)
         self.assertEqual(out["blast_radius"]["replicas_after"], 0)
 
     def test_example_c_selector_break(self):
         _, out = self.example("c-selector-break")
         self.assertEqual(out["risk_level"], "critical")
-        self.assertIn("service-selector-no-endpoints",
-                      {f["rule"] for f in out["findings"]})
+        self.assertIn(
+            "service-selector-no-endpoints", {f["rule"] for f in out["findings"]}
+        )
 
     def test_rollback_cli_good_and_bad(self):
-        p = self.run_cli("scripts/rollback_check.py",
-                         "examples/change-plan-good.md",
-                         "--after", "examples/a-safe-image-bump/after.yaml")
+        p = self.run_cli(
+            "scripts/rollback_check.py",
+            "examples/change-plan-good.md",
+            "--after",
+            "examples/a-safe-image-bump/after.yaml",
+        )
         self.assertEqual(json.loads(p.stdout)["verdict"], "ready")
-        p = self.run_cli("scripts/rollback_check.py",
-                         "examples/change-plan-bad.md", "--strict")
+        p = self.run_cli(
+            "scripts/rollback_check.py", "examples/change-plan-bad.md", "--strict"
+        )
         self.assertEqual(p.returncode, 2)
         self.assertEqual(json.loads(p.stdout)["verdict"], "not-ready")
 
     def test_missing_input_is_json_error_exit_1(self):
-        p = self.run_cli("scripts/risk_check.py", "--before", "nope.yaml",
-                         "--after", "examples/a-safe-image-bump/after.yaml")
+        p = self.run_cli(
+            "scripts/risk_check.py",
+            "--before",
+            "nope.yaml",
+            "--after",
+            "examples/a-safe-image-bump/after.yaml",
+        )
         self.assertEqual(p.returncode, 1)
         self.assertIn("error", json.loads(p.stdout))
 
@@ -498,13 +645,22 @@ class TestCliAndExamples(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             for side in ("before", "after"):
                 os.mkdir(os.path.join(td, side))
-                with open(os.path.join(SKILL, "examples", "a-safe-image-bump",
-                                       side + ".yaml")) as src, \
-                        open(os.path.join(td, side, "deploy.yaml"), "w") as dst:
+                with (
+                    open(
+                        os.path.join(
+                            SKILL, "examples", "a-safe-image-bump", side + ".yaml"
+                        )
+                    ) as src,
+                    open(os.path.join(td, side, "deploy.yaml"), "w") as dst,
+                ):
                     dst.write(src.read())
-            p = self.run_cli("scripts/risk_check.py",
-                             "--before", os.path.join(td, "before"),
-                             "--after", os.path.join(td, "after"))
+            p = self.run_cli(
+                "scripts/risk_check.py",
+                "--before",
+                os.path.join(td, "before"),
+                "--after",
+                os.path.join(td, "after"),
+            )
             self.assertEqual(json.loads(p.stdout)["risk_level"], "low")
 
 
@@ -514,42 +670,96 @@ if __name__ == "__main__":
 
 class AppConfigTest(unittest.TestCase):
     def test_retry_storm_config_flagged(self):
-        import tempfile, os
+        import os
+        import tempfile
+
         before = "service: api\ndependencies:\n  payments:\n    timeout_seconds: 30\n    max_retries: 3\n    retry_backoff: exponential\n    circuit_breaker: true\n"
-        after = before.replace("30", "300").replace("max_retries: 3", "max_retries: 10").replace("exponential", "none").replace("true", "false")
+        after = (
+            before.replace("30", "300")
+            .replace("max_retries: 3", "max_retries: 10")
+            .replace("exponential", "none")
+            .replace("true", "false")
+        )
         with tempfile.TemporaryDirectory() as td:
             b, a = os.path.join(td, "b.yaml"), os.path.join(td, "a.yaml")
-            open(b, "w").write(before); open(a, "w").write(after)
-            out = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "risk_check.py"), "--before", b, "--after", a],
-                                 capture_output=True, text=True)
+            open(b, "w").write(before)
+            open(a, "w").write(after)
+            out = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(SKILL, "scripts", "risk_check.py"),
+                    "--before",
+                    b,
+                    "--after",
+                    a,
+                ],
+                capture_output=True,
+                text=True,
+            )
         rules = {f["rule"] for f in json.loads(out.stdout)["findings"]}
-        self.assertTrue({"retry-amplification", "timeout-blowup",
-                         "circuit-breaker-disabled", "retry-backoff-removed"} <= rules)
+        self.assertTrue(
+            {
+                "retry-amplification",
+                "timeout-blowup",
+                "circuit-breaker-disabled",
+                "retry-backoff-removed",
+            }
+            <= rules
+        )
 
 
 class AppConfigCapacityTest(unittest.TestCase):
     def _rules(self, before, after):
-        import tempfile, os
+        import os
+        import tempfile
+
         with tempfile.TemporaryDirectory() as td:
             b, a = os.path.join(td, "b.yaml"), os.path.join(td, "a.yaml")
-            open(b, "w").write(before); open(a, "w").write(after)
-            out = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "risk_check.py"), "--before", b, "--after", a],
-                                 capture_output=True, text=True)
+            open(b, "w").write(before)
+            open(a, "w").write(after)
+            out = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(SKILL, "scripts", "risk_check.py"),
+                    "--before",
+                    b,
+                    "--after",
+                    a,
+                ],
+                capture_output=True,
+                text=True,
+            )
         return {f["rule"] for f in json.loads(out.stdout)["findings"]}
 
     def test_pool_queue_concurrency_blowups_flagged(self):
-        before = ("service: api\ndatabase:\n  connection_pool_size: 20\n"
-                  "workers:\n  queue_capacity: 500\n  max_concurrency: 50\n")
-        after = before.replace(": 20", ": 200").replace(": 500", ": 20000").replace(": 50", ": 500")
-        self.assertTrue({"connection-pool-blowup", "queue-depth-blowup",
-                         "concurrency-blowup"} <= self._rules(before, after))
+        before = (
+            "service: api\ndatabase:\n  connection_pool_size: 20\n"
+            "workers:\n  queue_capacity: 500\n  max_concurrency: 50\n"
+        )
+        after = (
+            before.replace(": 20", ": 200")
+            .replace(": 500", ": 20000")
+            .replace(": 50", ": 500")
+        )
+        self.assertTrue(
+            {"connection-pool-blowup", "queue-depth-blowup", "concurrency-blowup"}
+            <= self._rules(before, after)
+        )
 
     def test_shrinks_flag_and_flag_flip(self):
-        before = ("service: api\ndatabase:\n  connection_pool_size: 90\n"
-                  "workers:\n  queue_capacity: 800\nfeature_flags:\n  new_flow: false\n")
-        after = before.replace(": 90", ": 20").replace(": 800", ": 100").replace("false", "true")
-        self.assertTrue({"connection-pool-starvation", "queue-capacity-cut",
-                         "feature-flag-flip"} <= self._rules(before, after))
+        before = (
+            "service: api\ndatabase:\n  connection_pool_size: 90\n"
+            "workers:\n  queue_capacity: 800\nfeature_flags:\n  new_flow: false\n"
+        )
+        after = (
+            before.replace(": 90", ": 20")
+            .replace(": 800", ": 100")
+            .replace("false", "true")
+        )
+        self.assertTrue(
+            {"connection-pool-starvation", "queue-capacity-cut", "feature-flag-flip"}
+            <= self._rules(before, after)
+        )
 
     def test_modest_tuning_is_clean(self):
         before = "service: api\ndatabase:\n  connection_pool_size: 20\nworkers:\n  queue_capacity: 500\n"
@@ -559,35 +769,61 @@ class AppConfigCapacityTest(unittest.TestCase):
 
 class AppConfigCacheBatchRolloutTest(unittest.TestCase):
     def _rules(self, before, after):
-        import tempfile, os
+        import os
+        import tempfile
+
         with tempfile.TemporaryDirectory() as td:
             b, a = os.path.join(td, "b.yaml"), os.path.join(td, "a.yaml")
-            open(b, "w").write(before); open(a, "w").write(after)
-            out = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "risk_check.py"), "--before", b, "--after", a],
-                                 capture_output=True, text=True)
+            open(b, "w").write(before)
+            open(a, "w").write(after)
+            out = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(SKILL, "scripts", "risk_check.py"),
+                    "--before",
+                    b,
+                    "--after",
+                    a,
+                ],
+                capture_output=True,
+                text=True,
+            )
         return {f["rule"] for f in json.loads(out.stdout)["findings"]}
 
     def test_cache_batch_rollout_dangers_flagged(self):
-        before = ("service: api\ncache:\n  ttl_seconds: 300\n  enabled: true\n"
-                  "ingest:\n  batch_size: 100\nfeature_flags:\n"
-                  "  new_flow_rollout_percentage: 5\n")
-        after = before.replace(": 300", ": 0").replace(": 100", ": 1000") \
-                      .replace(": 5", ": 100")
-        self.assertTrue({"cache-ttl-cut", "batch-size-blowup",
-                         "flag-rollout-blowup"} <= self._rules(before, after))
+        before = (
+            "service: api\ncache:\n  ttl_seconds: 300\n  enabled: true\n"
+            "ingest:\n  batch_size: 100\nfeature_flags:\n"
+            "  new_flow_rollout_percentage: 5\n"
+        )
+        after = (
+            before.replace(": 300", ": 0")
+            .replace(": 100", ": 1000")
+            .replace(": 5", ": 100")
+        )
+        self.assertTrue(
+            {"cache-ttl-cut", "batch-size-blowup", "flag-rollout-blowup"}
+            <= self._rules(before, after)
+        )
 
     def test_cache_disabled_and_ttl_blowup_flagged(self):
         before = "service: api\ncache:\n  ttl_seconds: 60\n  enabled: true\n"
         after = before.replace(": 60", ": 3600").replace("true", "false")
-        self.assertTrue({"cache-ttl-blowup", "cache-disabled"}
-                        <= self._rules(before, after))
+        self.assertTrue(
+            {"cache-ttl-blowup", "cache-disabled"} <= self._rules(before, after)
+        )
 
     def test_modest_cache_batch_rollout_tuning_is_clean(self):
-        before = ("service: api\ncache:\n  ttl_seconds: 300\n  enabled: true\n"
-                  "ingest:\n  batch_size: 100\nfeature_flags:\n"
-                  "  new_flow_rollout_percentage: 5\n")
-        after = before.replace(": 300", ": 360").replace(": 100", ": 120") \
-                      .replace(": 5", ": 10")
+        before = (
+            "service: api\ncache:\n  ttl_seconds: 300\n  enabled: true\n"
+            "ingest:\n  batch_size: 100\nfeature_flags:\n"
+            "  new_flow_rollout_percentage: 5\n"
+        )
+        after = (
+            before.replace(": 300", ": 360")
+            .replace(": 100", ": 120")
+            .replace(": 5", ": 10")
+        )
         self.assertEqual(self._rules(before, after), set())
 
     def test_token_ttl_is_not_a_cache_ttl(self):
@@ -596,36 +832,61 @@ class AppConfigCacheBatchRolloutTest(unittest.TestCase):
         self.assertNotIn("cache-ttl-cut", self._rules(before, after))
 
 
-def cronjob(schedule="0 * * * *", suspend=False, concurrency="Forbid",
-            image="registry.example.com/billing:1.0.0"):
+def cronjob(
+    schedule="0 * * * *",
+    suspend=False,
+    concurrency="Forbid",
+    image="registry.example.com/billing:1.0.0",
+):
     return {
-        "apiVersion": "batch/v1", "kind": "CronJob",
+        "apiVersion": "batch/v1",
+        "kind": "CronJob",
         "metadata": {"name": "billing", "namespace": "prod"},
         "spec": {
-            "schedule": schedule, "suspend": suspend,
+            "schedule": schedule,
+            "suspend": suspend,
             "concurrencyPolicy": concurrency,
-            "jobTemplate": {"spec": {"template": {"spec": {
-                "restartPolicy": "OnFailure",
-                "containers": [{"name": "billing", "image": image}],
-            }}}},
+            "jobTemplate": {
+                "spec": {
+                    "template": {
+                        "spec": {
+                            "restartPolicy": "OnFailure",
+                            "containers": [{"name": "billing", "image": image}],
+                        }
+                    }
+                }
+            },
         },
     }
 
 
-def argo_app(target="v1.2.3", prune=False, self_heal=False, automated=True,
-             namespace="prod", path="k8s/prod"):
+def argo_app(
+    target="v1.2.3",
+    prune=False,
+    self_heal=False,
+    automated=True,
+    namespace="prod",
+    path="k8s/prod",
+):
     spec = {
-        "source": {"repoURL": "https://example.com/repo.git", "path": path,
-                   "targetRevision": target},
-        "destination": {"server": "https://kubernetes.default.svc",
-                        "namespace": namespace},
+        "source": {
+            "repoURL": "https://example.com/repo.git",
+            "path": path,
+            "targetRevision": target,
+        },
+        "destination": {
+            "server": "https://kubernetes.default.svc",
+            "namespace": namespace,
+        },
     }
     if automated:
-        spec["syncPolicy"] = {"automated": {"prune": prune,
-                                            "selfHeal": self_heal}}
-    return {"apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
-            "metadata": {"name": "web", "namespace": "argocd"},
-            "spec": spec}
+        spec["syncPolicy"] = {"automated": {"prune": prune, "selfHeal": self_heal}}
+    return {
+        "apiVersion": "argoproj.io/v1alpha1",
+        "kind": "Application",
+        "metadata": {"name": "web", "namespace": "argocd"},
+        "spec": spec,
+    }
 
 
 class TestCronJob(unittest.TestCase):
@@ -636,8 +897,9 @@ class TestCronJob(unittest.TestCase):
     def test_schedule_frequency_blowup_flagged_high(self):
         F, _, found = rules([cronjob()], [cronjob(schedule="* * * * *")])
         self.assertIn("cronjob-schedule-frequency", found)
-        sev = [f["severity"] for f in F.items
-               if f["rule"] == "cronjob-schedule-frequency"]
+        sev = [
+            f["severity"] for f in F.items if f["rule"] == "cronjob-schedule-frequency"
+        ]
         self.assertEqual(sev, ["high"])
 
     def test_schedule_slowdown_is_medium_change(self):
@@ -657,8 +919,8 @@ class TestCronJob(unittest.TestCase):
 
     def test_image_bump_only_is_clean(self):
         _, _, found = rules(
-            [cronjob()],
-            [cronjob(image="registry.example.com/billing:1.0.1")])
+            [cronjob()], [cronjob(image="registry.example.com/billing:1.0.1")]
+        )
         self.assertEqual(found - {"image-change"}, set())
 
     def test_unchanged_is_clean(self):
@@ -678,8 +940,7 @@ class TestArgoCDApplication(unittest.TestCase):
     def test_prune_enabled_critical(self):
         F, _, found = rules([argo_app()], [argo_app(prune=True)])
         self.assertIn("argocd-prune-enabled", found)
-        sev = [f["severity"] for f in F.items
-               if f["rule"] == "argocd-prune-enabled"]
+        sev = [f["severity"] for f in F.items if f["rule"] == "argocd-prune-enabled"]
         self.assertEqual(sev, ["critical"])
 
     def test_selfheal_enabled_flagged(self):
@@ -715,12 +976,21 @@ class TestArgoCDApplication(unittest.TestCase):
         self.assertEqual(found, set())
 
 
-def job(parallelism=2, completions=20, backoff=2, deadline=3600,
-        image="registry.example.com/backfill:1.0.0"):
-    spec = {"template": {"spec": {
-        "restartPolicy": "OnFailure",
-        "containers": [{"name": "backfill", "image": image}],
-    }}}
+def job(
+    parallelism=2,
+    completions=20,
+    backoff=2,
+    deadline=3600,
+    image="registry.example.com/backfill:1.0.0",
+):
+    spec = {
+        "template": {
+            "spec": {
+                "restartPolicy": "OnFailure",
+                "containers": [{"name": "backfill", "image": image}],
+            }
+        }
+    }
     if parallelism is not None:
         spec["parallelism"] = parallelism
     if completions is not None:
@@ -729,9 +999,12 @@ def job(parallelism=2, completions=20, backoff=2, deadline=3600,
         spec["backoffLimit"] = backoff
     if deadline is not None:
         spec["activeDeadlineSeconds"] = deadline
-    return {"apiVersion": "batch/v1", "kind": "Job",
-            "metadata": {"name": "backfill", "namespace": "prod"},
-            "spec": spec}
+    return {
+        "apiVersion": "batch/v1",
+        "kind": "Job",
+        "metadata": {"name": "backfill", "namespace": "prod"},
+        "spec": spec,
+    }
 
 
 class TestJob(unittest.TestCase):
@@ -778,8 +1051,16 @@ class TestJob(unittest.TestCase):
     def test_small_tuning_and_image_bump_clean(self):
         _, _, found = rules(
             [job()],
-            [job(parallelism=3, completions=30, backoff=3, deadline=5400,
-                 image="registry.example.com/backfill:1.0.1")])
+            [
+                job(
+                    parallelism=3,
+                    completions=30,
+                    backoff=3,
+                    deadline=5400,
+                    image="registry.example.com/backfill:1.0.1",
+                )
+            ],
+        )
         self.assertEqual(found - {"image-change"}, set())
 
     def test_unchanged_is_clean(self):
@@ -788,8 +1069,11 @@ class TestJob(unittest.TestCase):
 
 
 def service_account(automount=False):
-    sa = {"apiVersion": "v1", "kind": "ServiceAccount",
-          "metadata": {"name": "web", "namespace": "prod"}}
+    sa = {
+        "apiVersion": "v1",
+        "kind": "ServiceAccount",
+        "metadata": {"name": "web", "namespace": "prod"},
+    }
     if automount is not None:
         sa["automountServiceAccountToken"] = automount
     return sa
@@ -797,33 +1081,27 @@ def service_account(automount=False):
 
 class TestServiceAccount(unittest.TestCase):
     def test_automount_enabled_on_account_flagged(self):
-        _, _, found = rules([service_account()],
-                            [service_account(automount=True)])
+        _, _, found = rules([service_account()], [service_account(automount=True)])
         self.assertIn("automount-token-enabled", found)
 
     def test_automount_removed_on_account_defaults_true(self):
-        _, _, found = rules([service_account()],
-                            [service_account(automount=None)])
+        _, _, found = rules([service_account()], [service_account(automount=None)])
         self.assertIn("automount-token-enabled", found)
 
     def test_automount_disabled_is_clean(self):
-        _, _, found = rules([service_account(automount=True)],
-                            [service_account()])
+        _, _, found = rules([service_account(automount=True)], [service_account()])
         self.assertEqual(found, set())
 
     def test_automount_enabled_on_pod_spec_flagged(self):
         before, after = deployment(), deployment()
-        before["spec"]["template"]["spec"][
-            "automountServiceAccountToken"] = False
-        after["spec"]["template"]["spec"][
-            "automountServiceAccountToken"] = True
+        before["spec"]["template"]["spec"]["automountServiceAccountToken"] = False
+        after["spec"]["template"]["spec"]["automountServiceAccountToken"] = True
         _, _, found = rules([before], [after])
         self.assertIn("automount-token-enabled", found)
 
     def test_automount_removed_on_pod_spec_flagged(self):
         before, after = deployment(), deployment()
-        before["spec"]["template"]["spec"][
-            "automountServiceAccountToken"] = False
+        before["spec"]["template"]["spec"]["automountServiceAccountToken"] = False
         _, _, found = rules([before], [after])
         self.assertIn("automount-token-enabled", found)
 
@@ -859,10 +1137,11 @@ class TestConfinementProfiles(unittest.TestCase):
     def test_container_apparmor_unconfined_flagged(self):
         before, after = deployment(), deployment()
         container(before)["securityContext"] = {
-            "appArmorProfile": {"type": "Localhost",
-                                "localhostRef": "profiles/web"}}
+            "appArmorProfile": {"type": "Localhost", "localhostRef": "profiles/web"}
+        }
         container(after)["securityContext"] = {
-            "appArmorProfile": {"type": "Unconfined"}}
+            "appArmorProfile": {"type": "Unconfined"}
+        }
         _, _, found = rules([before], [after])
         self.assertIn("apparmor-unconfined", found)
 
@@ -885,8 +1164,8 @@ class TestConfinementProfiles(unittest.TestCase):
         for d in (before, after):
             pod_sc(d)["seccompProfile"] = {"type": "RuntimeDefault"}
         container(before)["securityContext"] = {
-            "seccompProfile": {"type": "Localhost",
-                               "localhostRef": "profiles/web"}}
+            "seccompProfile": {"type": "Localhost", "localhostRef": "profiles/web"}
+        }
         _, _, found = rules([before], [after])
         self.assertEqual(found, set())
 
@@ -895,7 +1174,8 @@ class TestConfinementProfiles(unittest.TestCase):
         pod_sc(before)["seccompProfile"] = {"type": "RuntimeDefault"}
         for d in (before, after):
             container(d)["securityContext"] = {
-                "seccompProfile": {"type": "RuntimeDefault"}}
+                "seccompProfile": {"type": "RuntimeDefault"}
+            }
         _, _, found = rules([before], [after])
         self.assertEqual(found, set())
 
@@ -903,7 +1183,8 @@ class TestConfinementProfiles(unittest.TestCase):
         after = deployment()
         pod_sc(after)["seccompProfile"] = {"type": "RuntimeDefault"}
         container(after)["securityContext"] = {
-            "appArmorProfile": {"type": "RuntimeDefault"}}
+            "appArmorProfile": {"type": "RuntimeDefault"}
+        }
         _, _, found = rules([deployment()], [after])
         self.assertEqual(found, set())
 
@@ -916,48 +1197,61 @@ class TestConfinementProfiles(unittest.TestCase):
 
 
 def resource_quota(hard=None):
-    return {"apiVersion": "v1", "kind": "ResourceQuota",
-            "metadata": {"name": "team-quota", "namespace": "prod"},
-            "spec": {"hard": hard if hard is not None else {
-                "limits.cpu": "20", "requests.memory": "64Gi",
-                "pods": "50"}}}
+    return {
+        "apiVersion": "v1",
+        "kind": "ResourceQuota",
+        "metadata": {"name": "team-quota", "namespace": "prod"},
+        "spec": {
+            "hard": hard
+            if hard is not None
+            else {"limits.cpu": "20", "requests.memory": "64Gi", "pods": "50"}
+        },
+    }
 
 
 class TestResourceQuota(unittest.TestCase):
     def test_hard_entry_removed_flagged(self):
-        after = resource_quota({"limits.cpu": "20",
-                                "requests.memory": "64Gi"})
+        after = resource_quota({"limits.cpu": "20", "requests.memory": "64Gi"})
         _, _, found = rules([resource_quota()], [after])
         self.assertIn("resourcequota-hard-removed", found)
 
     def test_hard_limit_blowup_flagged(self):
-        after = resource_quota({"limits.cpu": "200",
-                                "requests.memory": "64Gi", "pods": "50"})
+        after = resource_quota(
+            {"limits.cpu": "200", "requests.memory": "64Gi", "pods": "50"}
+        )
         _, _, found = rules([resource_quota()], [after])
         self.assertIn("resourcequota-hard-blowup", found)
 
     def test_memory_quantity_blowup_flagged(self):
-        after = resource_quota({"limits.cpu": "20",
-                                "requests.memory": "512Gi", "pods": "50"})
+        after = resource_quota(
+            {"limits.cpu": "20", "requests.memory": "512Gi", "pods": "50"}
+        )
         _, _, found = rules([resource_quota()], [after])
         self.assertIn("resourcequota-hard-blowup", found)
 
     def test_count_blowup_flagged(self):
-        after = resource_quota({"limits.cpu": "20",
-                                "requests.memory": "64Gi", "pods": "250"})
+        after = resource_quota(
+            {"limits.cpu": "20", "requests.memory": "64Gi", "pods": "250"}
+        )
         _, _, found = rules([resource_quota()], [after])
         self.assertIn("resourcequota-hard-blowup", found)
 
     def test_small_raise_clean(self):
-        after = resource_quota({"limits.cpu": "24",
-                                "requests.memory": "80Gi", "pods": "60"})
+        after = resource_quota(
+            {"limits.cpu": "24", "requests.memory": "80Gi", "pods": "60"}
+        )
         _, _, found = rules([resource_quota()], [after])
         self.assertEqual(found, set())
 
     def test_adding_hard_entry_clean(self):
-        after = resource_quota({"limits.cpu": "20",
-                                "requests.memory": "64Gi", "pods": "50",
-                                "limits.memory": "128Gi"})
+        after = resource_quota(
+            {
+                "limits.cpu": "20",
+                "requests.memory": "64Gi",
+                "pods": "50",
+                "limits.memory": "128Gi",
+            }
+        )
         _, _, found = rules([resource_quota()], [after])
         self.assertEqual(found, set())
 

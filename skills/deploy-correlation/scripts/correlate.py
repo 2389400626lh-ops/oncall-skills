@@ -11,6 +11,7 @@ Input:
                   touches_signal_path: bool|null,
                   canary_regressed: bool|null, dependency: bool}
 """
+
 import json
 import sys
 from datetime import datetime, timezone
@@ -18,7 +19,7 @@ from datetime import datetime, timezone
 # A change that started serving after the anomaly cannot have caused it,
 # beyond a small allowance for clock skew / timestamp rounding.
 CLOCK_SKEW_MIN = 2
-LIKELY_WINDOW_MIN = 15    # step within 15m of serving + diff touches the path
+LIKELY_WINDOW_MIN = 15  # step within 15m of serving + diff touches the path
 POSSIBLE_WINDOW_MIN = 60  # wider window: suspect, needs the diff read
 
 
@@ -28,7 +29,7 @@ def _parse_ts(value, field):
     try:
         ts = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
-        raise ValueError(f"{field} is not ISO-8601: {value!r}")
+        raise ValueError(f"{field} is not ISO-8601: {value!r}") from None
     return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
 
 
@@ -41,31 +42,53 @@ def assess_candidate(anomaly, cand):
     reasons = []
     if delta < -CLOCK_SKEW_MIN:
         verdict = "COINCIDENCE"
-        reasons.append(f"started serving {-delta:.0f}m AFTER the anomaly: cannot be the cause")
+        reasons.append(
+            f"started serving {-delta:.0f}m AFTER the anomaly: cannot be the cause"
+        )
     elif touches is False:
         verdict = "COINCIDENCE"
-        reasons.append("diff does not touch the signal path, its dependency, or its config")
+        reasons.append(
+            "diff does not touch the signal path, its dependency, or its config"
+        )
     elif delta <= LIKELY_WINDOW_MIN and touches is True:
         verdict = "LIKELY"
-        reasons.append(f"anomaly {max(delta, 0):.0f}m after serving and the diff touches the signal path")
+        reasons.append(
+            f"anomaly {max(delta, 0):.0f}m after serving and the diff touches the signal path"
+        )
         if canary is True:
-            reasons.append("canary regressed the same way: strongest correlation short of a revert test")
+            reasons.append(
+                "canary regressed the same way: strongest correlation short of a revert test"
+            )
     elif delta <= POSSIBLE_WINDOW_MIN:
         verdict = "POSSIBLE"
-        reasons.append(f"anomaly {max(delta, 0):.0f}m after serving, inside the {POSSIBLE_WINDOW_MIN}m suspect window")
+        reasons.append(
+            f"anomaly {max(delta, 0):.0f}m after serving, inside the {POSSIBLE_WINDOW_MIN}m suspect window"
+        )
         if touches is None:
             reasons.append("diff not read yet: timing alone never convicts")
         if canary is False:
-            reasons.append("canary was clean: argues against this candidate — check traffic/dependencies/platform")
+            reasons.append(
+                "canary was clean: argues against this candidate — check traffic/dependencies/platform"
+            )
     else:
         verdict = "COINCIDENCE"
-        reasons.append(f"anomaly {delta:.0f}m after serving, outside the {POSSIBLE_WINDOW_MIN}m window")
+        reasons.append(
+            f"anomaly {delta:.0f}m after serving, outside the {POSSIBLE_WINDOW_MIN}m window"
+        )
     if cand.get("kind") == "config" and verdict != "COINCIDENCE":
         reasons.append("config push: counts as a deploy; historically under-suspected")
     if cand.get("dependency"):
-        reasons.append("dependency of the regressed service: its regression looks like your service's problem")
-    return {"id": cand["id"], "service": cand.get("service"), "kind": cand.get("kind", "deploy"),
-            "delta_min": round(delta, 1), "verdict": verdict, "reasons": reasons}
+        reasons.append(
+            "dependency of the regressed service: its regression looks like your service's problem"
+        )
+    return {
+        "id": cand["id"],
+        "service": cand.get("service"),
+        "kind": cand.get("kind", "deploy"),
+        "delta_min": round(delta, 1),
+        "verdict": verdict,
+        "reasons": reasons,
+    }
 
 
 _RANK = {"LIKELY": 3, "POSSIBLE": 2, "COINCIDENCE": 1}
@@ -103,7 +126,11 @@ def main(argv):
         print(__doc__)
         return 0 if len(argv) == 2 else 2
     try:
-        raw = sys.stdin.read() if len(argv) == 1 or argv[1] == "-" else open(argv[1]).read()
+        raw = (
+            sys.stdin.read()
+            if len(argv) == 1 or argv[1] == "-"
+            else open(argv[1]).read()
+        )
         result = correlate(json.loads(raw))
     except (OSError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}))

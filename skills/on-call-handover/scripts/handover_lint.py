@@ -10,6 +10,7 @@ pending actions, context. Pending actions need owner + time; watch
 items need a threshold or a check time; an in-flight sev-1 needs a
 live-call note.
 """
+
 import json
 import re
 import sys
@@ -23,7 +24,9 @@ REQUIRED = {
     "context": r"context",
 }
 OWNER_RE = re.compile(r"(@[\w.-]+|owner\s*[:=]\s*\S+)", re.I)
-TIME_RE = re.compile(r"(\b\d{1,2}:\d{2}\b|\b\d{4}-\d{2}-\d{2}\b|\bdue\s+\S+|\bby\s+\S+)", re.I)
+TIME_RE = re.compile(
+    r"(\b\d{1,2}:\d{2}\b|\b\d{4}-\d{2}-\d{2}\b|\bdue\s+\S+|\bby\s+\S+)", re.I
+)
 THRESHOLD_RE = re.compile(r"(>|<|above|below|exceeds?|threshold|page|escalate)", re.I)
 PLACEHOLDER_RE = re.compile(r"\b(TODO|TBD|XXX|<[^>\n]+>)\b")
 
@@ -41,7 +44,9 @@ def _find(sections, pattern):
 
 
 def _bullets(body):
-    return [ln.strip() for ln in (body or "").splitlines() if re.match(r"\s*[-*]\s+\S", ln)]
+    return [
+        ln.strip() for ln in (body or "").splitlines() if re.match(r"\s*[-*]\s+\S", ln)
+    ]
 
 
 def _is_none(body):
@@ -61,21 +66,34 @@ def lint(text):
     for name, pattern in REQUIRED.items():
         bodies[name] = _find(sections, pattern)
         if bodies[name] is None:
-            add(f"missing_{name}", "error",
-                f"no '{name.replace('_', ' ')}' section: write it, even if the answer is 'none'")
+            add(
+                f"missing_{name}",
+                "error",
+                f"no '{name.replace('_', ' ')}' section: write it, even if the answer is 'none'",
+            )
         elif not bodies[name].strip():
-            add(f"empty_{name}", "error",
-                f"'{name.replace('_', ' ')}' section is empty: write 'none' explicitly if there is nothing")
+            add(
+                f"empty_{name}",
+                "error",
+                f"'{name.replace('_', ' ')}' section is empty: write 'none' explicitly if there is nothing",
+            )
 
     watch = _bullets(bodies.get("watch_items"))
     for item in watch:
         if _is_none(item):
             continue
         if not TIME_RE.search(item):
-            add("watch_no_check_time", "warn", f"watch item has no check time: {item[:80]}")
+            add(
+                "watch_no_check_time",
+                "warn",
+                f"watch item has no check time: {item[:80]}",
+            )
         if not THRESHOLD_RE.search(item):
-            add("watch_no_threshold", "warn",
-                f"watch item has no escalation threshold ('page if above X'): {item[:80]}")
+            add(
+                "watch_no_threshold",
+                "warn",
+                f"watch item has no escalation threshold ('page if above X'): {item[:80]}",
+            )
 
     for item in _bullets(bodies.get("pending_actions")):
         if _is_none(item):
@@ -83,27 +101,51 @@ def lint(text):
         if not OWNER_RE.search(item):
             add("action_no_owner", "error", f"pending action has no owner: {item[:80]}")
         if not TIME_RE.search(item):
-            add("action_no_time", "error", f"pending action has no due time: {item[:80]}")
+            add(
+                "action_no_time",
+                "error",
+                f"pending action has no due time: {item[:80]}",
+            )
 
     incidents = bodies.get("open_incidents") or ""
-    if re.search(r"sev[- ]?1", incidents, re.I) and not re.search(r"(live call|phone call|video call|call with|huddle|walkthrough|walked through)", text, re.I):
-        add("sev1_no_live_handover", "error",
-            "sev-1 in flight but no live-call handover mentioned: a note alone is not a sev-1 handover")
+    if re.search(r"sev[- ]?1", incidents, re.I) and not re.search(
+        r"(live call|phone call|video call|call with|huddle|walkthrough|walked through)",
+        text,
+        re.I,
+    ):
+        add(
+            "sev1_no_live_handover",
+            "error",
+            "sev-1 in flight but no live-call handover mentioned: a note alone is not a sev-1 handover",
+        )
 
-    if re.search(r"everything is fine|all (is )?quiet|nothing to report", text, re.I) and watch and not _is_none(bodies.get("watch_items")):
-        add("fine_but_watch_items", "warn",
-            "'everything is fine' while watch items exist: list them as the headline, not a footnote")
+    if (
+        re.search(r"everything is fine|all (is )?quiet|nothing to report", text, re.I)
+        and watch
+        and not _is_none(bodies.get("watch_items"))
+    ):
+        add(
+            "fine_but_watch_items",
+            "warn",
+            "'everything is fine' while watch items exist: list them as the headline, not a footnote",
+        )
 
     for m in PLACEHOLDER_RE.finditer(text):
         add("placeholder", "warn", f"leftover placeholder: {m.group(0)}")
 
     errors = sum(1 for f in findings if f["severity"] == "error")
     warnings = sum(1 for f in findings if f["severity"] == "warn")
-    return {"pass": errors == 0, "errors": errors, "warnings": warnings,
-            "sections_found": sorted(k for k, v in bodies.items() if v is not None),
-            "watch_items": len([w for w in watch if not _is_none(w)]),
-            "pending_actions": len([a for a in _bullets(bodies.get("pending_actions")) if not _is_none(a)]),
-            "findings": findings}
+    return {
+        "pass": errors == 0,
+        "errors": errors,
+        "warnings": warnings,
+        "sections_found": sorted(k for k, v in bodies.items() if v is not None),
+        "watch_items": len([w for w in watch if not _is_none(w)]),
+        "pending_actions": len(
+            [a for a in _bullets(bodies.get("pending_actions")) if not _is_none(a)]
+        ),
+        "findings": findings,
+    }
 
 
 def main(argv):
@@ -111,7 +153,11 @@ def main(argv):
         print(__doc__)
         return 0 if len(argv) == 2 else 2
     try:
-        text = sys.stdin.read() if len(argv) == 1 or argv[1] == "-" else open(argv[1]).read()
+        text = (
+            sys.stdin.read()
+            if len(argv) == 1 or argv[1] == "-"
+            else open(argv[1]).read()
+        )
         result = lint(text)
     except (OSError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}))

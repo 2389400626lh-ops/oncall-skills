@@ -46,9 +46,9 @@ print(json.dumps({"risk_level": "high" if findings else "low",
                   "findings": findings}))
 '''
 
-BROKEN_CHECKER = '''#!/usr/bin/env python3
+BROKEN_CHECKER = """#!/usr/bin/env python3
 print("not json at all")
-'''
+"""
 
 
 class HarnessTest(unittest.TestCase):
@@ -61,9 +61,18 @@ class HarnessTest(unittest.TestCase):
     def run_harness(self, checker):
         out = Path(self.tmp.name) / "results.json"
         proc = subprocess.run(
-            [sys.executable, str(EVALS_DIR / "run_evals.py"), "deterministic",
-             "--checker", str(checker), "--out", str(out)],
-            capture_output=True, text=True)
+            [
+                sys.executable,
+                str(EVALS_DIR / "run_evals.py"),
+                "deterministic",
+                "--checker",
+                str(checker),
+                "--out",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+        )
         return proc, json.loads(out.read_text())
 
     def test_scenarios_load(self):
@@ -73,9 +82,10 @@ class HarnessTest(unittest.TestCase):
         self.assertGreaterEqual(len(danger), 12)
         self.assertGreaterEqual(len(safe), 3)
         for s in scenarios:
-            for key, fname in s["inputs"].items():
-                self.assertTrue((s["_dir"] / fname).is_file(),
-                                f"{s['id']} missing input {fname}")
+            for _key, fname in s["inputs"].items():
+                self.assertTrue(
+                    (s["_dir"] / fname).is_file(), f"{s['id']} missing input {fname}"
+                )
         agent = run_evals.load_agent_scenarios()
         self.assertGreaterEqual(len(agent), 6)
         for s in agent.values():
@@ -111,8 +121,10 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(summary["scenarios_ran"], summary["scenarios_total"])
         self.assertIsNotNone(summary["core"]["detection_rate"])
         self.assertGreater(summary["core"]["expected_findings_detected"], 0)
-        self.assertLess(summary["core"]["expected_findings_detected"],
-                        summary["core"]["expected_findings_total"])
+        self.assertLess(
+            summary["core"]["expected_findings_detected"],
+            summary["core"]["expected_findings_total"],
+        )
         # Harness exits non-zero when scenarios fail, so CI can gate on it.
         self.assertEqual(proc.returncode, 1)
 
@@ -121,20 +133,22 @@ class HarnessTest(unittest.TestCase):
         broken.write_text(BROKEN_CHECKER)
         proc, report = self.run_harness(broken)
         self.assertEqual(proc.returncode, 1)
-        self.assertEqual(report["summary"]["scenarios_error"],
-                         report["summary"]["scenarios_total"])
+        self.assertEqual(
+            report["summary"]["scenarios_error"], report["summary"]["scenarios_total"]
+        )
         self.assertEqual(report["summary"]["scenarios_passed"], 0)
 
     def test_score_parsing_validates_rubric(self):
         rubric = [{"id": "a", "points": 2}, {"id": "b", "points": 1}]
-        self.assertEqual(run_evals.parse_scores("a=2,b=0.5", rubric),
-                         {"a": 2.0, "b": 0.5})
+        self.assertEqual(
+            run_evals.parse_scores("a=2,b=0.5", rubric), {"a": 2.0, "b": 0.5}
+        )
         with self.assertRaises(ValueError):
-            run_evals.parse_scores("a=2", rubric)          # missing criterion
+            run_evals.parse_scores("a=2", rubric)  # missing criterion
         with self.assertRaises(ValueError):
-            run_evals.parse_scores("a=3,b=1", rubric)      # over max
+            run_evals.parse_scores("a=3,b=1", rubric)  # over max
         with self.assertRaises(ValueError):
-            run_evals.parse_scores("a=2,c=1", rubric)      # unknown criterion
+            run_evals.parse_scores("a=2,c=1", rubric)  # unknown criterion
 
     def test_severity_floor_on_match(self):
         expected = {"id": "x", "match_any": ["replica"], "min_severity": "high"}

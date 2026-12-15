@@ -15,6 +15,7 @@ Input:
   projected_load_multiplier    expected load / current load (default 1.0)
   lead_time_days           time to add capacity (procure/raise a limit/ship)
 """
+
 import json
 import math
 import sys
@@ -25,7 +26,9 @@ def headroom(inp):
         raise ValueError("input must be a JSON object")
     peak = inp.get("peak_util_pct")
     if not isinstance(peak, (int, float)) or not 0 <= peak <= 100:
-        raise ValueError("peak_util_pct must be a number in [0, 100] (peak, not average)")
+        raise ValueError(
+            "peak_util_pct must be a number in [0, 100] (peak, not average)"
+        )
     saturation = inp.get("saturation_pct", 85)
     if not isinstance(saturation, (int, float)) or not 0 < saturation <= 100:
         raise ValueError("saturation_pct must be in (0, 100]")
@@ -44,11 +47,17 @@ def headroom(inp):
     elif isinstance(linear, (int, float)) and linear > 0:
         days_to_saturation = (saturation - peak) / (linear / 7)
     elif isinstance(relative, (int, float)) and relative > 0 and peak > 0:
-        days_to_saturation = 7 * math.log(saturation / peak) / math.log(1 + relative / 100)
+        days_to_saturation = (
+            7 * math.log(saturation / peak) / math.log(1 + relative / 100)
+        )
     if days_to_saturation is None:
-        findings.append("no positive growth rate supplied: days-to-saturation unknown, verdict rests on projected load only")
+        findings.append(
+            "no positive growth rate supplied: days-to-saturation unknown, verdict rests on projected load only"
+        )
     if lead is None:
-        findings.append("lead_time_days not supplied: cannot tell whether you can react in time")
+        findings.append(
+            "lead_time_days not supplied: cannot tell whether you can react in time"
+        )
 
     # M/M/1 queueing intuition: mean delay scales ~ rho/(1-rho).
     def delay_factor(util_pct):
@@ -58,23 +67,45 @@ def headroom(inp):
     reasons = []
     if projected_util >= saturation:
         verdict = "AT_RISK"
-        reasons.append(f"projected peak util {projected_util:.0f}% >= saturation {saturation:.0f}%")
-    elif days_to_saturation is not None and isinstance(lead, (int, float)) and days_to_saturation < lead:
+        reasons.append(
+            f"projected peak util {projected_util:.0f}% >= saturation {saturation:.0f}%"
+        )
+    elif (
+        days_to_saturation is not None
+        and isinstance(lead, (int, float))
+        and days_to_saturation < lead
+    ):
         verdict = "AT_RISK"
-        reasons.append(f"saturates in {days_to_saturation:.0f}d but capacity lead time is {lead:.0f}d: already too late to react")
+        reasons.append(
+            f"saturates in {days_to_saturation:.0f}d but capacity lead time is {lead:.0f}d: already too late to react"
+        )
     elif projected_util >= saturation - 10:
         verdict = "TIGHT"
-        reasons.append(f"projected peak util {projected_util:.0f}% within 10 points of saturation {saturation:.0f}%")
-    elif days_to_saturation is not None and isinstance(lead, (int, float)) and days_to_saturation < 2 * lead:
+        reasons.append(
+            f"projected peak util {projected_util:.0f}% within 10 points of saturation {saturation:.0f}%"
+        )
+    elif (
+        days_to_saturation is not None
+        and isinstance(lead, (int, float))
+        and days_to_saturation < 2 * lead
+    ):
         verdict = "TIGHT"
-        reasons.append(f"saturates in {days_to_saturation:.0f}d, under 2x the {lead:.0f}d lead time: start the capacity work now")
+        reasons.append(
+            f"saturates in {days_to_saturation:.0f}d, under 2x the {lead:.0f}d lead time: start the capacity work now"
+        )
     elif days_to_saturation is not None and days_to_saturation < 90:
         verdict = "TIGHT"
         reasons.append(f"saturates in {days_to_saturation:.0f}d at current growth")
     else:
         verdict = "SAFE"
-        reasons.append(f"projected peak util {projected_util:.0f}% vs saturation {saturation:.0f}%"
-                       + (f", {days_to_saturation:.0f}d to saturation" if days_to_saturation is not None else ""))
+        reasons.append(
+            f"projected peak util {projected_util:.0f}% vs saturation {saturation:.0f}%"
+            + (
+                f", {days_to_saturation:.0f}d to saturation"
+                if days_to_saturation is not None
+                else ""
+            )
+        )
 
     return {
         "resource": inp.get("resource", "unnamed"),
@@ -83,12 +114,18 @@ def headroom(inp):
         "headroom_pct_points": round(saturation - peak, 1),
         "projected_load_multiplier": multiplier,
         "projected_peak_util_pct": round(projected_util, 1),
-        "max_load_multiplier_before_saturation": round(max_multiplier, 2) if max_multiplier else None,
-        "days_to_saturation": round(days_to_saturation, 1) if days_to_saturation is not None else None,
+        "max_load_multiplier_before_saturation": round(max_multiplier, 2)
+        if max_multiplier
+        else None,
+        "days_to_saturation": round(days_to_saturation, 1)
+        if days_to_saturation is not None
+        else None,
         "lead_time_days": lead,
         "queueing_delay_factor_now": delay_factor(peak),
         "queueing_delay_factor_projected": delay_factor(projected_util),
-        "verdict": verdict, "reasons": reasons, "findings": findings,
+        "verdict": verdict,
+        "reasons": reasons,
+        "findings": findings,
         "caveats": [
             "linear util-vs-load assumption: caches, retries, and downstream limits break it, usually for the worse",
             "this is one resource; the limiting resource is often a dependency's limit, not your CPU",
@@ -102,7 +139,11 @@ def main(argv):
         print(__doc__)
         return 0 if len(argv) == 2 else 2
     try:
-        raw = sys.stdin.read() if len(argv) == 1 or argv[1] == "-" else open(argv[1]).read()
+        raw = (
+            sys.stdin.read()
+            if len(argv) == 1 or argv[1] == "-"
+            else open(argv[1]).read()
+        )
         result = headroom(json.loads(raw))
     except (OSError, ValueError) as exc:
         print(json.dumps({"error": str(exc)}))

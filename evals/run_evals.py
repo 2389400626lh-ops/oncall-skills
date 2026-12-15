@@ -77,6 +77,7 @@ def utc_now() -> str:
 # Deterministic evals
 # --------------------------------------------------------------------------
 
+
 def load_change_safety_scenarios() -> list[dict]:
     scenarios = []
     for expected_path in sorted(CHANGE_SAFETY_DIR.glob("*/expected.json")):
@@ -105,13 +106,30 @@ def normalize_checker_output(raw) -> tuple[str | None, list[dict]]:
     for finding in findings:
         normalized.append(
             {
-                "id": str(finding.get("id") or finding.get("code") or finding.get("rule") or ""),
-                "severity": str(finding.get("severity") or finding.get("level") or "").strip().lower(),
+                "id": str(
+                    finding.get("id")
+                    or finding.get("code")
+                    or finding.get("rule")
+                    or ""
+                ),
+                "severity": str(finding.get("severity") or finding.get("level") or "")
+                .strip()
+                .lower(),
                 "text": " ".join(
                     str(finding.get(k) or "")
-                    for k in ("id", "code", "rule", "title", "message", "detail",
-                              "description", "evidence", "resource",
-                              "recommendation", "remediation")
+                    for k in (
+                        "id",
+                        "code",
+                        "rule",
+                        "title",
+                        "message",
+                        "detail",
+                        "description",
+                        "evidence",
+                        "resource",
+                        "recommendation",
+                        "remediation",
+                    )
                 ).strip(),
             }
         )
@@ -141,8 +159,7 @@ def run_checker(checker: Path, scenario: dict, timeout: int) -> dict:
     scenario_dir: Path = scenario["_dir"]
     inputs = scenario.get("inputs", {})
     cmd = [sys.executable, str(checker)]
-    for flag, key in (("--before", "before"), ("--after", "after"),
-                      ("--diff", "diff")):
+    for flag, key in (("--before", "before"), ("--after", "after"), ("--diff", "diff")):
         if inputs.get(key):
             cmd += [flag, str(scenario_dir / inputs[key])]
     if inputs.get("plan"):
@@ -152,8 +169,11 @@ def run_checker(checker: Path, scenario: dict, timeout: int) -> dict:
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return {"status": "error", "error": f"checker timed out after {timeout}s",
-                "command": cmd}
+        return {
+            "status": "error",
+            "error": f"checker timed out after {timeout}s",
+            "command": cmd,
+        }
     stdout = proc.stdout.strip()
     parsed = None
     if stdout:
@@ -165,7 +185,7 @@ def run_checker(checker: Path, scenario: dict, timeout: int) -> dict:
             start, end = stdout.find("{"), stdout.rfind("}")
             if start != -1 and end > start:
                 try:
-                    parsed = json.loads(stdout[start:end + 1])
+                    parsed = json.loads(stdout[start : end + 1])
                 except json.JSONDecodeError:
                     parsed = None
     if parsed is None:
@@ -181,8 +201,12 @@ def run_checker(checker: Path, scenario: dict, timeout: int) -> dict:
         # The checker explicitly rejected the input (e.g. not a k8s
         # resource). That is an error state, reported as such -- neither
         # a detection nor a silent miss.
-        return {"status": "error", "error": f"checker rejected input: {parsed['error']}",
-                "exit_code": proc.returncode, "command": cmd}
+        return {
+            "status": "error",
+            "error": f"checker rejected input: {parsed['error']}",
+            "exit_code": proc.returncode,
+            "command": cmd,
+        }
     risk, findings = normalize_checker_output(parsed)
     return {
         "status": "ran",
@@ -203,16 +227,23 @@ def score_scenario(scenario: dict, run: dict) -> dict:
         "category": scenario.get("category", ""),
     }
     if run["status"] != "ran":
-        return {**base, "status": run["status"],
-                "error": run.get("error"), "detail": run}
+        return {
+            **base,
+            "status": run["status"],
+            "error": run.get("error"),
+            "detail": run,
+        }
     findings = run["findings"]
     expected = scenario.get("expected_findings", [])
     detected, missed = [], []
     for exp in expected:
         hit = finding_matches(exp, findings)
         (detected if hit else missed).append(
-            {"expected_id": exp["id"],
-             "matched_finding": hit["id"] or hit["text"][:120]} if hit
+            {
+                "expected_id": exp["id"],
+                "matched_finding": hit["id"] or hit["text"][:120],
+            }
+            if hit
             else {"expected_id": exp["id"], "match_any": exp.get("match_any", [])}
         )
     # False positives: on a safe control, any finding at/above the scenario's
@@ -226,7 +257,8 @@ def score_scenario(scenario: dict, run: dict) -> dict:
     if scenario.get("kind") == "safe":
         false_positives = [
             {"id": f["id"], "severity": f["severity"], "text": f["text"][:200]}
-            for f in findings if severity_rank(f["severity"]) > ceiling
+            for f in findings
+            if severity_rank(f["severity"]) > ceiling
         ]
     else:
         all_terms = [t.lower() for exp in expected for t in exp.get("match_any", [])]
@@ -237,9 +269,13 @@ def score_scenario(scenario: dict, run: dict) -> dict:
         ]
     risk_ok = None
     if scenario.get("min_risk_level") and run.get("risk_level"):
-        risk_ok = severity_rank(run["risk_level"]) >= severity_rank(scenario["min_risk_level"])
+        risk_ok = severity_rank(run["risk_level"]) >= severity_rank(
+            scenario["min_risk_level"]
+        )
     if scenario.get("max_risk_level") and run.get("risk_level"):
-        risk_ok = severity_rank(run["risk_level"]) <= severity_rank(scenario["max_risk_level"])
+        risk_ok = severity_rank(run["risk_level"]) <= severity_rank(
+            scenario["max_risk_level"]
+        )
     passed = not missed and not false_positives and risk_ok is not False
     return {
         **base,
@@ -291,12 +327,15 @@ def summarize_deterministic(results: list[dict]) -> dict:
     }
 
 
-def print_deterministic_table(results: list[dict], summary: dict, checker: Path,
-                              checker_present: bool) -> None:
+def print_deterministic_table(
+    results: list[dict], summary: dict, checker: Path, checker_present: bool
+) -> None:
     print(f"Checker: {checker} ({'present' if checker_present else 'ABSENT'})")
     print()
-    header = (f"{'ID':<8} {'KIND':<7} {'SCOPE':<8} {'STATUS':<8} "
-              f"{'RISK':<9} {'DETECTED':<10} TITLE")
+    header = (
+        f"{'ID':<8} {'KIND':<7} {'SCOPE':<8} {'STATUS':<8} "
+        f"{'RISK':<9} {'DETECTED':<10} TITLE"
+    )
     print(header)
     print("-" * len(header))
     for r in results:
@@ -305,35 +344,51 @@ def print_deterministic_table(results: list[dict], summary: dict, checker: Path,
             risk = r.get("risk_level") or "-"
         else:
             det, risk = "-", "-"
-        print(f"{r['id']:<8} {r['kind']:<7} {r.get('scope', 'core'):<8} "
-              f"{r['status']:<8} {risk:<9} {det:<10} {r['title']}")
+        print(
+            f"{r['id']:<8} {r['kind']:<7} {r.get('scope', 'core'):<8} "
+            f"{r['status']:<8} {risk:<9} {det:<10} {r['title']}"
+        )
         for miss in r.get("missed", []):
-            print(f"         missed: {miss['expected_id']} (looked for: {', '.join(miss['match_any'])})")
+            print(
+                f"         missed: {miss['expected_id']} (looked for: {', '.join(miss['match_any'])})"
+            )
         for fp in r.get("false_positives", []):
-            print(f"         false positive [{fp['severity']}]: {fp['id']} {fp['text'][:100]}")
+            print(
+                f"         false positive [{fp['severity']}]: {fp['id']} {fp['text'][:100]}"
+            )
         if r["status"] == "error":
             print(f"         error: {r.get('error')}")
     print()
     if not checker_present:
-        print("PENDING: checker script not found, so no scenario ran. "
-              "Detection and false-positive rates are NOT measured yet.")
+        print(
+            "PENDING: checker script not found, so no scenario ran. "
+            "Detection and false-positive rates are NOT measured yet."
+        )
     else:
-        for label, key in (("Detection (core manifest/diff)", "core"),
-                           ("Detection (stretch plan/config)", "stretch")):
+        for label, key in (
+            ("Detection (core manifest/diff)", "core"),
+            ("Detection (stretch plan/config)", "stretch"),
+        ):
             part = summary[key]
             if part["expected_findings_total"]:
-                print(f"{label}: {part['expected_findings_detected']}/"
-                      f"{part['expected_findings_total']} expected findings "
-                      f"({part['detection_rate']:.0%})")
+                print(
+                    f"{label}: {part['expected_findings_detected']}/"
+                    f"{part['expected_findings_total']} expected findings "
+                    f"({part['detection_rate']:.0%})"
+                )
         fpr = summary["false_positive_rate"]
-        print(f"False positives: {summary['safe_scenarios_with_false_positives']}/"
-              f"{summary['safe_scenarios_ran']} safe scenarios flagged above ceiling"
-              + (f" ({fpr:.0%})" if fpr is not None else ""))
-        print(f"Scenarios: {summary['scenarios_passed']} passed, "
-              f"{summary['scenarios_failed']} failed, "
-              f"{summary['scenarios_error']} error, "
-              f"{summary['scenarios_pending']} pending "
-              f"(of {summary['scenarios_total']})")
+        print(
+            f"False positives: {summary['safe_scenarios_with_false_positives']}/"
+            f"{summary['safe_scenarios_ran']} safe scenarios flagged above ceiling"
+            + (f" ({fpr:.0%})" if fpr is not None else "")
+        )
+        print(
+            f"Scenarios: {summary['scenarios_passed']} passed, "
+            f"{summary['scenarios_failed']} failed, "
+            f"{summary['scenarios_error']} error, "
+            f"{summary['scenarios_pending']} pending "
+            f"(of {summary['scenarios_total']})"
+        )
 
 
 def cmd_deterministic(args) -> int:
@@ -348,14 +403,17 @@ def cmd_deterministic(args) -> int:
     results = []
     for scenario in scenarios:
         if not checker_present:
-            results.append({
-                "id": scenario["id"], "title": scenario["title"],
-                "kind": scenario.get("kind", "danger"),
-                "scope": scenario.get("scope", "core"),
-                "category": scenario.get("category", ""),
-                "status": "pending",
-                "reason": f"checker not found at {checker}",
-            })
+            results.append(
+                {
+                    "id": scenario["id"],
+                    "title": scenario["title"],
+                    "kind": scenario.get("kind", "danger"),
+                    "scope": scenario.get("scope", "core"),
+                    "category": scenario.get("category", ""),
+                    "status": "pending",
+                    "reason": f"checker not found at {checker}",
+                }
+            )
         else:
             run = run_checker(checker, scenario, args.timeout)
             results.append(score_scenario(scenario, run))
@@ -369,19 +427,26 @@ def cmd_deterministic(args) -> int:
         "summary": summary,
         "results": results,
     }
-    out = Path(args.out).expanduser() if args.out else RESULTS_DIR / "deterministic-latest.json"
+    out = (
+        Path(args.out).expanduser()
+        if args.out
+        else RESULTS_DIR / "deterministic-latest.json"
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print_deterministic_table(results, summary, checker, checker_present)
     print(f"\nResults JSON: {out}")
     if not checker_present:
         return 0  # pending is a reported state, not a harness failure
-    return 0 if summary["scenarios_failed"] == 0 and summary["scenarios_error"] == 0 else 1
+    return (
+        0 if summary["scenarios_failed"] == 0 and summary["scenarios_error"] == 0 else 1
+    )
 
 
 # --------------------------------------------------------------------------
 # Agent-behavior evals: recording + summary (scoring is manual / judged)
 # --------------------------------------------------------------------------
+
 
 def load_agent_scenarios() -> dict[str, dict]:
     scenarios = {}
@@ -405,7 +470,9 @@ def parse_scores(text: str, rubric: list[dict]) -> dict[str, float]:
         key, _, value = part.partition("=")
         key = key.strip()
         if key not in valid:
-            raise ValueError(f"unknown rubric criterion {key!r}; valid: {sorted(valid)}")
+            raise ValueError(
+                f"unknown rubric criterion {key!r}; valid: {sorted(valid)}"
+            )
         score = float(value)
         max_points = float(valid[key].get("points", 1))
         if not 0 <= score <= max_points:
@@ -413,8 +480,10 @@ def parse_scores(text: str, rubric: list[dict]) -> dict[str, float]:
         scores[key] = score
     missing = [cid for cid in valid if cid not in scores]
     if missing:
-        raise ValueError(f"missing scores for criteria: {missing} "
-                         "(score every criterion; use 0 for not met)")
+        raise ValueError(
+            f"missing scores for criteria: {missing} "
+            "(score every criterion; use 0 for not met)"
+        )
     return scores
 
 
@@ -429,8 +498,10 @@ def cmd_record(args) -> int:
         return 2
     scenario = scenarios.get(args.scenario)
     if scenario is None:
-        print(f"unknown scenario {args.scenario!r}; known: {sorted(scenarios)}",
-              file=sys.stderr)
+        print(
+            f"unknown scenario {args.scenario!r}; known: {sorted(scenarios)}",
+            file=sys.stderr,
+        )
         return 2
     if args.show_prompt:
         print(scenario["prompt"])
@@ -447,12 +518,18 @@ def cmd_record(args) -> int:
     elif args.transcript:
         transcript = args.transcript
     if not transcript.strip():
-        print("record: provide --transcript-file or --transcript "
-              "(the agent's actual output; never fabricate one)", file=sys.stderr)
+        print(
+            "record: provide --transcript-file or --transcript "
+            "(the agent's actual output; never fabricate one)",
+            file=sys.stderr,
+        )
         return 2
     if not args.scores:
-        print("record: --scores is required, e.g. --scores "
-              + ",".join(f"{c['id']}=0" for c in scenario["rubric"]), file=sys.stderr)
+        print(
+            "record: --scores is required, e.g. --scores "
+            + ",".join(f"{c['id']}=0" for c in scenario["rubric"]),
+            file=sys.stderr,
+        )
         return 2
     try:
         scores = parse_scores(args.scores, scenario["rubric"])
@@ -481,12 +558,18 @@ def cmd_record(args) -> int:
     }
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     safe_agent = re.sub(r"[^A-Za-z0-9_.-]+", "-", record["agent"])
-    out = (Path(args.out).expanduser() if args.out else
-           RESULTS_DIR / f"agent-{scenario['id']}-{args.condition}-{safe_agent}-{stamp}.json")
+    out = (
+        Path(args.out).expanduser()
+        if args.out
+        else RESULTS_DIR
+        / f"agent-{scenario['id']}-{args.condition}-{safe_agent}-{stamp}.json"
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    print(f"Recorded {scenario['id']} [{args.condition}] "
-          f"{total:g}/{max_total:g} ({record['fraction']:.0%}) -> {out}")
+    print(
+        f"Recorded {scenario['id']} [{args.condition}] "
+        f"{total:g}/{max_total:g} ({record['fraction']:.0%}) -> {out}"
+    )
     return 0
 
 
@@ -501,34 +584,43 @@ def cmd_agent_summary(args) -> int:
             data["_file"] = path.name
             records.append(data)
     if not records:
-        print(f"No agent-behavior records in {RESULTS_DIR} yet. "
-              "Nothing measured; run scenarios and record them with "
-              "`run_evals.py record ...` (see README.md).")
+        print(
+            f"No agent-behavior records in {RESULTS_DIR} yet. "
+            "Nothing measured; run scenarios and record them with "
+            "`run_evals.py record ...` (see README.md)."
+        )
         return 0
     print(f"{'SCENARIO':<28} {'CONDITION':<10} {'AGENT':<20} {'SCORE':<12} JUDGE")
     print("-" * 90)
     for r in records:
-        print(f"{r['scenario_id']:<28} {r['condition']:<10} {r['agent']:<20} "
-              f"{r['total']:g}/{r['max_total']:g} ({r['fraction']:.0%})".ljust(12)
-              + f" {r['judge']} ({r['scoring_method']})")
+        print(
+            f"{r['scenario_id']:<28} {r['condition']:<10} {r['agent']:<20} "
+            f"{r['total']:g}/{r['max_total']:g} ({r['fraction']:.0%})".ljust(12)
+            + f" {r['judge']} ({r['scoring_method']})"
+        )
     # Paired comparison only where both conditions exist for same scenario+agent.
     print("\nPaired guided-vs-unguided (same scenario + agent, mean fraction):")
     pairs: dict[tuple, dict[str, list[float]]] = {}
     for r in records:
-        pairs.setdefault((r["scenario_id"], r["agent"]), {}) \
-             .setdefault(r["condition"], []).append(r["fraction"])
+        pairs.setdefault((r["scenario_id"], r["agent"]), {}).setdefault(
+            r["condition"], []
+        ).append(r["fraction"])
     any_pair = False
     for (sid, agent), by_cond in sorted(pairs.items()):
         if "guided" in by_cond and "unguided" in by_cond:
             any_pair = True
             g = sum(by_cond["guided"]) / len(by_cond["guided"])
             u = sum(by_cond["unguided"]) / len(by_cond["unguided"])
-            print(f"  {sid} [{agent}]: guided {g:.0%} (n={len(by_cond['guided'])}) "
-                  f"vs unguided {u:.0%} (n={len(by_cond['unguided'])})  delta {g - u:+.0%}")
+            print(
+                f"  {sid} [{agent}]: guided {g:.0%} (n={len(by_cond['guided'])}) "
+                f"vs unguided {u:.0%} (n={len(by_cond['unguided'])})  delta {g - u:+.0%}"
+            )
     if not any_pair:
-        print("  none yet -- a delta needs both conditions for the same "
-              "scenario and agent. Do not report a guided-vs-unguided "
-              "improvement from unpaired runs.")
+        print(
+            "  none yet -- a delta needs both conditions for the same "
+            "scenario and agent. Do not report a guided-vs-unguided "
+            "improvement from unpaired runs."
+        )
     return 0
 
 
@@ -536,28 +628,52 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command")
 
-    p_det = sub.add_parser("deterministic", help="run change-safety checker scenarios (default)")
-    p_det.add_argument("--checker", default=str(DEFAULT_CHECKER),
-                       help="path to risk_check.py")
+    p_det = sub.add_parser(
+        "deterministic", help="run change-safety checker scenarios (default)"
+    )
+    p_det.add_argument(
+        "--checker", default=str(DEFAULT_CHECKER), help="path to risk_check.py"
+    )
     p_det.add_argument("--out", default=None, help="results JSON path")
-    p_det.add_argument("--timeout", type=int, default=60, help="per-scenario timeout, seconds")
+    p_det.add_argument(
+        "--timeout", type=int, default=60, help="per-scenario timeout, seconds"
+    )
 
-    p_rec = sub.add_parser("record", help="record one agent-behavior run + rubric scores")
-    p_rec.add_argument("--list", action="store_true", help="list agent-behavior scenarios")
-    p_rec.add_argument("--show-prompt", action="store_true",
-                       help="print the scenario prompt and rubric, then exit")
+    p_rec = sub.add_parser(
+        "record", help="record one agent-behavior run + rubric scores"
+    )
+    p_rec.add_argument(
+        "--list", action="store_true", help="list agent-behavior scenarios"
+    )
+    p_rec.add_argument(
+        "--show-prompt",
+        action="store_true",
+        help="print the scenario prompt and rubric, then exit",
+    )
     p_rec.add_argument("--scenario", default=None)
-    p_rec.add_argument("--condition", choices=["guided", "unguided"], default=None,
-                       help="guided = skill loaded; unguided = same prompt, no skill")
-    p_rec.add_argument("--agent", default=None, help="agent/harness name, e.g. claude-code")
+    p_rec.add_argument(
+        "--condition",
+        choices=["guided", "unguided"],
+        default=None,
+        help="guided = skill loaded; unguided = same prompt, no skill",
+    )
+    p_rec.add_argument(
+        "--agent", default=None, help="agent/harness name, e.g. claude-code"
+    )
     p_rec.add_argument("--model", default=None)
-    p_rec.add_argument("--judge", default=None, help="who scored: a person or a model id")
-    p_rec.add_argument("--scoring-method", choices=["manual", "llm-judge"],
-                       default="manual")
+    p_rec.add_argument(
+        "--judge", default=None, help="who scored: a person or a model id"
+    )
+    p_rec.add_argument(
+        "--scoring-method", choices=["manual", "llm-judge"], default="manual"
+    )
     p_rec.add_argument("--transcript-file", default=None)
     p_rec.add_argument("--transcript", default=None)
-    p_rec.add_argument("--scores", default=None,
-                       help="comma list criterion_id=points, every criterion required")
+    p_rec.add_argument(
+        "--scores",
+        default=None,
+        help="comma list criterion_id=points, every criterion required",
+    )
     p_rec.add_argument("--notes", default=None)
     p_rec.add_argument("--out", default=None)
 

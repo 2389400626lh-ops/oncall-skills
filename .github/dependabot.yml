@@ -1,0 +1,8 @@
+# The checks have no runtime dependencies. Dependabot only keeps the
+# GitHub Actions pins (SHA-pinned in ci.yml) current.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

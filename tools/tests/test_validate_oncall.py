@@ -96,22 +96,30 @@ class TestValidBaseline(unittest.TestCase):
         result = validate(VALID, today=TODAY)
         self.assertTrue(result["valid"], result["errors"])
         self.assertEqual(result["warnings"], [])
-        for section in ("Service", "SLOs", "Dashboards", "Alerts", "Runbooks",
-                        "Dependencies", "Rollback", "Escalation",
-                        "Known failure modes"):
+        for section in (
+            "Service",
+            "SLOs",
+            "Dashboards",
+            "Alerts",
+            "Runbooks",
+            "Dependencies",
+            "Rollback",
+            "Escalation",
+            "Known failure modes",
+        ):
             self.assertIn(section, result["sections_present"])
 
     def test_alias_headings_accepted(self):
-        text = (VALID
-                .replace("## SLOs", "## Service level objectives")
-                .replace("## Escalation", "## Owners and escalation"))
+        text = VALID.replace("## SLOs", "## Service level objectives").replace(
+            "## Escalation", "## Owners and escalation"
+        )
         result = validate(text, today=TODAY)
         self.assertTrue(result["valid"], result["errors"])
 
     def test_relative_and_anchor_links_ok(self):
         text = VALID.replace(
-            "https://runbooks.acme.internal/widgets/errors",
-            "docs/runbooks/errors.md")
+            "https://runbooks.acme.internal/widgets/errors", "docs/runbooks/errors.md"
+        )
         text += "\nSee [rollback](#rollback) and [spec](ONCALL.md).\n"
         result = validate(text, today=TODAY)
         self.assertTrue(result["valid"], result["errors"])
@@ -125,8 +133,11 @@ class TestValidBaseline(unittest.TestCase):
 
 class TestBrokenVariants(unittest.TestCase):
     def test_missing_rollback_is_error(self):
-        text = VALID.replace("## Rollback\n\nRedeploy the previous release "
-                             "from the pipeline; takes 5 minutes.\n", "")
+        text = VALID.replace(
+            "## Rollback\n\nRedeploy the previous release "
+            "from the pipeline; takes 5 minutes.\n",
+            "",
+        )
         result = validate(text, today=TODAY)
         self.assertFalse(result["valid"])
         self.assertIn("missing_section", codes(result["errors"]))
@@ -141,7 +152,8 @@ class TestBrokenVariants(unittest.TestCase):
 
     def test_empty_required_section_is_error(self):
         text = VALID.replace(
-            "Redeploy the previous release from the pipeline; takes 5 minutes.\n", "")
+            "Redeploy the previous release from the pipeline; takes 5 minutes.\n", ""
+        )
         result = validate(text, today=TODAY)
         self.assertFalse(result["valid"])
         self.assertIn("empty_section", codes(result["errors"]))
@@ -166,13 +178,16 @@ class TestBrokenVariants(unittest.TestCase):
         self.assertIn("placeholder", codes(result["errors"]))
 
     def test_malformed_links_are_errors(self):
-        for bad in ("[Overview]()",
-                    "[Overview](https://grafana.acme.internal/d/my dashboard)",
-                    "[Overview](grafana.acme.internal/d/widgets)",
-                    "[Overview](https:/grafana.acme.internal/d/widgets)",
-                    "[Overview](https://grafana.acme.internal/d/widgets"):
+        for bad in (
+            "[Overview]()",
+            "[Overview](https://grafana.acme.internal/d/my dashboard)",
+            "[Overview](grafana.acme.internal/d/widgets)",
+            "[Overview](https:/grafana.acme.internal/d/widgets)",
+            "[Overview](https://grafana.acme.internal/d/widgets",
+        ):
             text = VALID.replace(
-                "[Overview](https://grafana.acme.internal/d/widgets)", bad)
+                "[Overview](https://grafana.acme.internal/d/widgets)", bad
+            )
             result = validate(text, today=TODAY)
             self.assertFalse(result["valid"], bad)
             self.assertIn("malformed_link", codes(result["errors"]), bad)
@@ -214,14 +229,17 @@ class TestBrokenVariants(unittest.TestCase):
     def test_dashboards_without_links_warns(self):
         text = VALID.replace(
             "- [Overview](https://grafana.acme.internal/d/widgets)",
-            "- The usual dashboard.")
+            "- The usual dashboard.",
+        )
         result = validate(text, today=TODAY)
         self.assertTrue(result["valid"], result["errors"])
         self.assertIn("no_dashboard_links", codes(result["warnings"]))
 
     def test_slo_without_numeric_target_warns(self):
-        text = VALID.replace("| Availability | 99.9% | 30 days |",
-                             "| Availability | very high | always |")
+        text = VALID.replace(
+            "| Availability | 99.9% | 30 days |",
+            "| Availability | very high | always |",
+        )
         result = validate(text, today=TODAY)
         self.assertIn("slo_without_target", codes(result["warnings"]))
 
@@ -229,7 +247,8 @@ class TestBrokenVariants(unittest.TestCase):
         text = VALID.replace(
             "| Indicator | Target | Window |\n|---|---|---|\n"
             "| Availability | 99.9% | 30 days |",
-            "No formal SLO yet; page on sustained errors.")
+            "No formal SLO yet; page on sustained errors.",
+        )
         result = validate(text, today=TODAY)
         self.assertNotIn("slo_without_target", codes(result["warnings"]))
 
@@ -250,7 +269,10 @@ class TestCli(unittest.TestCase):
     def run_cli(self, *args, stdin=None):
         return subprocess.run(
             [sys.executable, str(TOOLS_DIR / "validate_oncall.py"), *args],
-            capture_output=True, text=True, input=stdin)
+            capture_output=True,
+            text=True,
+            input=stdin,
+        )
 
     def test_cli_valid_file_exit_0_json(self):
         with tempfile.TemporaryDirectory() as tmp:

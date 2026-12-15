@@ -1,0 +1,25 @@
+# Tooling configuration only. The checks themselves are Python 3 standard
+# library only and have no runtime dependencies; nothing here is needed to
+# install or run a skill.
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+# pyflakes (dead code, unused imports) + pycodestyle errors + import order
+# + bugbear (likely-bug patterns). Style beyond this is ruff format's job.
+select = ["E", "F", "I", "B"]
+ignore = [
+    "E501", # line length: formatter handles code; long strings stay readable
+]
+
+[tool.coverage.run]
+source = ["skills", "tools"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+# Measured 76% on scripts+validator at adoption (2026-12-15); the floor
+# ratchets up as coverage improves, never down without a changelog note.
+fail_under = 70
+show_missing = true

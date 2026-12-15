@@ -57,8 +57,28 @@ PLACEHOLDER_RE = re.compile(r"\b(TODO|TBD|FIXME|XXX)\b|lorem ipsum", re.IGNORECA
 # Angle-bracket placeholders like <service-name>, excluding autolinks and
 # common HTML tags.
 ANGLE_PLACEHOLDER_RE = re.compile(r"<([a-z][a-z0-9 _-]{1,40})>")
-HTML_TAGS = {"br", "hr", "p", "b", "i", "em", "strong", "code", "pre", "a", "img",
-             "details", "summary", "sub", "sup", "kbd", "table", "tr", "td", "th"}
+HTML_TAGS = {
+    "br",
+    "hr",
+    "p",
+    "b",
+    "i",
+    "em",
+    "strong",
+    "code",
+    "pre",
+    "a",
+    "img",
+    "details",
+    "summary",
+    "sub",
+    "sup",
+    "kbd",
+    "table",
+    "tr",
+    "td",
+    "th",
+}
 LINK_RE = re.compile(r"!?\[(?P<text>[^\]]*)\]\((?P<url>[^)]*)\)")
 UNCLOSED_LINK_RE = re.compile(r"!?\[[^\]]*\]\([^)]*$")
 BARE_URL_RE = re.compile(r"(?<![(\[<\"'])\bhttps?://[^\s)\]]+")
@@ -67,7 +87,9 @@ LAST_REVIEWED_RE = re.compile(
     r"last[_ ]reviewed\s*[:=]\s*\"?(\d{4}-\d{2}-\d{2})", re.IGNORECASE
 )
 SLO_NUMBER_RE = re.compile(r"\d+(\.\d+)?\s*(%|ms|s\b|sec|seconds|minutes|min\b)")
-SEVERITY_RE = re.compile(r"\b(page|ticket|critical|warning|sev[0-9]|p[0-9])\b", re.IGNORECASE)
+SEVERITY_RE = re.compile(
+    r"\b(page|ticket|critical|warning|sev[0-9]|p[0-9])\b", re.IGNORECASE
+)
 
 
 def _issue(code, message, line=None):
@@ -130,28 +152,39 @@ def check_link(url, line_no, errors, warnings):
         errors.append(_issue("malformed_link", "Link with empty URL", line_no))
         return
     if any(c.isspace() for c in url):
-        errors.append(_issue("malformed_link", f"Link URL contains whitespace: {url!r}", line_no))
+        errors.append(
+            _issue("malformed_link", f"Link URL contains whitespace: {url!r}", line_no)
+        )
         return
     if url.startswith(("#", "/", "./", "../", "mailto:")):
         return
     if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", url):
         if re.search(r"example\.(com|org|net)\b", url):
-            warnings.append(_issue(
-                "example_link",
-                f"Link points at an example domain, likely a placeholder: {url}",
-                line_no))
+            warnings.append(
+                _issue(
+                    "example_link",
+                    f"Link points at an example domain, likely a placeholder: {url}",
+                    line_no,
+                )
+            )
         return
     if re.match(r"^https?:/[^/]", url) or url.startswith(("www.", "http:", "https:")):
         errors.append(_issue("malformed_link", f"Malformed URL: {url!r}", line_no))
         return
     first_segment = url.split("/")[0]
-    if "/" in url and re.fullmatch(r"[\w-]+(\.[\w-]+)+", first_segment) \
-            and not first_segment.endswith((".md", ".txt", ".yaml", ".yml", ".json")):
+    if (
+        "/" in url
+        and re.fullmatch(r"[\w-]+(\.[\w-]+)+", first_segment)
+        and not first_segment.endswith((".md", ".txt", ".yaml", ".yml", ".json"))
+    ):
         # Looks like a bare domain/path with no scheme, e.g. grafana.internal/d/x
-        errors.append(_issue(
-            "malformed_link",
-            f"Link URL has no scheme (add https:// or make it a relative path): {url!r}",
-            line_no))
+        errors.append(
+            _issue(
+                "malformed_link",
+                f"Link URL has no scheme (add https:// or make it a relative path): {url!r}",
+                line_no,
+            )
+        )
         return
     # Otherwise treat as a relative path into the repo: fine.
 
@@ -166,7 +199,11 @@ def validate(text, today=None, max_stale_days=180):
     title_line, sections = parse_sections(lines, body_start)
 
     if title_line is None:
-        errors.append(_issue("missing_title", "Missing level-1 title heading (# ONCALL — <service>)"))
+        errors.append(
+            _issue(
+                "missing_title", "Missing level-1 title heading (# ONCALL — <service>)"
+            )
+        )
 
     # --- metadata / staleness ---
     last_reviewed = None
@@ -175,60 +212,86 @@ def validate(text, today=None, max_stale_days=180):
         m = LAST_REVIEWED_RE.search(text)
         reviewed_raw = m.group(1) if m else None
     if not meta:
-        warnings.append(_issue(
-            "missing_front_matter",
-            "No YAML front matter; spec asks for service, owner, last_reviewed, spec_version"))
+        warnings.append(
+            _issue(
+                "missing_front_matter",
+                "No YAML front matter; spec asks for service, owner, last_reviewed, spec_version",
+            )
+        )
     else:
         for field in ("service", "owner", "spec_version"):
             if not meta.get(field):
-                warnings.append(_issue(
-                    "missing_metadata", f"Front matter is missing '{field}'"))
+                warnings.append(
+                    _issue("missing_metadata", f"Front matter is missing '{field}'")
+                )
         version = meta.get("spec_version", "")
         if version and version != "0.1":
-            warnings.append(_issue(
-                "unknown_spec_version",
-                f"spec_version is {version!r}; this validator implements spec 0.1"))
+            warnings.append(
+                _issue(
+                    "unknown_spec_version",
+                    f"spec_version is {version!r}; this validator implements spec 0.1",
+                )
+            )
     if not reviewed_raw:
-        warnings.append(_issue(
-            "missing_last_reviewed",
-            "No last_reviewed date found (front matter or 'Last reviewed: YYYY-MM-DD')"))
+        warnings.append(
+            _issue(
+                "missing_last_reviewed",
+                "No last_reviewed date found (front matter or 'Last reviewed: YYYY-MM-DD')",
+            )
+        )
     else:
         try:
             last_reviewed = date.fromisoformat(reviewed_raw)
         except ValueError:
-            errors.append(_issue(
-                "invalid_last_reviewed",
-                f"last_reviewed is not a valid ISO date: {reviewed_raw!r}"))
+            errors.append(
+                _issue(
+                    "invalid_last_reviewed",
+                    f"last_reviewed is not a valid ISO date: {reviewed_raw!r}",
+                )
+            )
         else:
             age = (today - last_reviewed).days
             if age < 0:
-                warnings.append(_issue(
-                    "future_last_reviewed",
-                    f"last_reviewed {reviewed_raw} is in the future"))
+                warnings.append(
+                    _issue(
+                        "future_last_reviewed",
+                        f"last_reviewed {reviewed_raw} is in the future",
+                    )
+                )
             elif age > max_stale_days:
-                warnings.append(_issue(
-                    "stale_last_reviewed",
-                    f"last_reviewed {reviewed_raw} is {age} days old "
-                    f"(> {max_stale_days}); verify the file and bump the date"))
+                warnings.append(
+                    _issue(
+                        "stale_last_reviewed",
+                        f"last_reviewed {reviewed_raw} is {age} days old "
+                        f"(> {max_stale_days}); verify the file and bump the date",
+                    )
+                )
 
     # --- required sections ---
     for canonical in REQUIRED_SECTIONS:
         if canonical not in sections:
-            errors.append(_issue(
-                "missing_section",
-                f"Missing required section: ## {canonical}"))
+            errors.append(
+                _issue("missing_section", f"Missing required section: ## {canonical}")
+            )
         else:
             line_no, body = sections[canonical]
             if not any(text_line.strip() for _, text_line in body):
-                errors.append(_issue(
-                    "empty_section",
-                    f"Required section ## {canonical} is empty", line_no))
+                errors.append(
+                    _issue(
+                        "empty_section",
+                        f"Required section ## {canonical} is empty",
+                        line_no,
+                    )
+                )
 
     for canonical in RECOMMENDED_SECTIONS:
         if canonical not in sections:
-            warnings.append(_issue(
-                "missing_recommended_section",
-                f"Missing recommended section: ## {canonical}"))
+            warnings.append(
+                _issue(
+                    "missing_recommended_section",
+                    f"Missing recommended section: ## {canonical}",
+                )
+            )
 
     # --- section content quality ---
     def section_text(name):
@@ -237,41 +300,64 @@ def validate(text, today=None, max_stale_days=180):
         return "\n".join(t for _, t in sections[name][1])
 
     if "Dashboards" in sections and not LINK_RE.search(section_text("Dashboards")):
-        warnings.append(_issue(
-            "no_dashboard_links", "Dashboards section contains no links",
-            sections["Dashboards"][0]))
+        warnings.append(
+            _issue(
+                "no_dashboard_links",
+                "Dashboards section contains no links",
+                sections["Dashboards"][0],
+            )
+        )
     if "Runbooks" in sections and not LINK_RE.search(section_text("Runbooks")):
-        warnings.append(_issue(
-            "no_runbook_links",
-            "Runbooks section contains no links (if none exist yet, say so explicitly)",
-            sections["Runbooks"][0]))
+        warnings.append(
+            _issue(
+                "no_runbook_links",
+                "Runbooks section contains no links (if none exist yet, say so explicitly)",
+                sections["Runbooks"][0],
+            )
+        )
     if "SLOs" in sections:
         slo_text = section_text("SLOs")
-        if slo_text.strip() and not SLO_NUMBER_RE.search(slo_text) \
-                and "no formal slo" not in slo_text.lower():
-            warnings.append(_issue(
-                "slo_without_target",
-                "SLOs section has no numeric target (e.g. 99.9%, p95 < 300 ms) "
-                "and does not say there is no formal SLO yet",
-                sections["SLOs"][0]))
+        if (
+            slo_text.strip()
+            and not SLO_NUMBER_RE.search(slo_text)
+            and "no formal slo" not in slo_text.lower()
+        ):
+            warnings.append(
+                _issue(
+                    "slo_without_target",
+                    "SLOs section has no numeric target (e.g. 99.9%, p95 < 300 ms) "
+                    "and does not say there is no formal SLO yet",
+                    sections["SLOs"][0],
+                )
+            )
     if "Alerts" in sections:
         alert_text = section_text("Alerts")
         if alert_text.strip() and not SEVERITY_RE.search(alert_text):
-            warnings.append(_issue(
-                "alerts_without_severity",
-                "Alerts section does not mention severity (page / ticket / sev)",
-                sections["Alerts"][0]))
+            warnings.append(
+                _issue(
+                    "alerts_without_severity",
+                    "Alerts section does not mention severity (page / ticket / sev)",
+                    sections["Alerts"][0],
+                )
+            )
 
     # --- placeholders and links, line by line ---
     for i, line in enumerate(lines, start=1):
         if PLACEHOLDER_RE.search(line):
-            errors.append(_issue(
-                "placeholder", f"Placeholder text left in file: {line.strip()!r}", i))
+            errors.append(
+                _issue(
+                    "placeholder", f"Placeholder text left in file: {line.strip()!r}", i
+                )
+            )
         for m in ANGLE_PLACEHOLDER_RE.finditer(line):
             if m.group(1).lower() not in HTML_TAGS and "://" not in m.group(0):
-                errors.append(_issue(
-                    "placeholder",
-                    f"Angle-bracket placeholder left in file: <{m.group(1)}>", i))
+                errors.append(
+                    _issue(
+                        "placeholder",
+                        f"Angle-bracket placeholder left in file: <{m.group(1)}>",
+                        i,
+                    )
+                )
         for m in LINK_RE.finditer(line):
             check_link(m.group("url"), i, errors, warnings)
         # A [text](url with no closing paren on the line.
@@ -279,9 +365,11 @@ def validate(text, today=None, max_stale_days=180):
         if UNCLOSED_LINK_RE.search(remainder):
             errors.append(_issue("malformed_link", "Unclosed Markdown link", i))
         if BARE_URL_RE.search(remainder):
-            warnings.append(_issue(
-                "bare_url",
-                "Bare URL; use a Markdown link with descriptive text", i))
+            warnings.append(
+                _issue(
+                    "bare_url", "Bare URL; use a Markdown link with descriptive text", i
+                )
+            )
 
     return {
         "valid": not errors,
@@ -293,13 +381,22 @@ def validate(text, today=None, max_stale_days=180):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Validate an ONCALL.md file (spec v0.1).")
+    parser = argparse.ArgumentParser(
+        description="Validate an ONCALL.md file (spec v0.1)."
+    )
     parser.add_argument("path", help="Path to ONCALL.md, or - for stdin")
-    parser.add_argument("--today", help="Override today's date (YYYY-MM-DD), for testing")
-    parser.add_argument("--max-stale-days", type=int, default=180,
-                        help="Warn if last_reviewed is older than this (default 180)")
-    parser.add_argument("--strict", action="store_true",
-                        help="Treat warnings as failures")
+    parser.add_argument(
+        "--today", help="Override today's date (YYYY-MM-DD), for testing"
+    )
+    parser.add_argument(
+        "--max-stale-days",
+        type=int,
+        default=180,
+        help="Warn if last_reviewed is older than this (default 180)",
+    )
+    parser.add_argument(
+        "--strict", action="store_true", help="Treat warnings as failures"
+    )
     args = parser.parse_args(argv)
 
     today = None
@@ -307,10 +404,21 @@ def main(argv=None):
         try:
             today = date.fromisoformat(args.today)
         except ValueError:
-            print(json.dumps({"file": args.path, "valid": False,
-                              "errors": [_issue("bad_argument",
-                                                f"--today is not YYYY-MM-DD: {args.today!r}")],
-                              "warnings": []}))
+            print(
+                json.dumps(
+                    {
+                        "file": args.path,
+                        "valid": False,
+                        "errors": [
+                            _issue(
+                                "bad_argument",
+                                f"--today is not YYYY-MM-DD: {args.today!r}",
+                            )
+                        ],
+                        "warnings": [],
+                    }
+                )
+            )
             return 2
 
     try:
@@ -320,9 +428,16 @@ def main(argv=None):
             with open(args.path, encoding="utf-8") as fh:
                 text = fh.read()
     except OSError as exc:
-        print(json.dumps({"file": args.path, "valid": False,
-                          "errors": [_issue("unreadable", str(exc))],
-                          "warnings": []}))
+        print(
+            json.dumps(
+                {
+                    "file": args.path,
+                    "valid": False,
+                    "errors": [_issue("unreadable", str(exc))],
+                    "warnings": [],
+                }
+            )
+        )
         return 2
 
     result = validate(text, today=today, max_stale_days=args.max_stale_days)
