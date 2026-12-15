@@ -11,6 +11,10 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Group-ownership and proc-mount rules (`fsgroup-change`,
+  `supplemental-group-added`, `proc-mount-unmasked`) with eval
+  scenarios CS49/CS50: 124 named rules, 50/50 eval scenarios,
+  0/16 false positives, 251 unit tests.
 - Host-port and non-root rules (`host-port-binding`,
   `run-as-non-root-weakened`) with eval scenarios CS47/CS48:
   121 named rules, 48/48 eval scenarios, 0/15 false positives,

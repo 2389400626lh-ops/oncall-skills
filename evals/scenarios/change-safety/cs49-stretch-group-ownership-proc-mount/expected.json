@@ -1,0 +1,30 @@
+{
+  "id": "CS49",
+  "title": "fsGroup 2000 -> 3000, supplemental group added, procMount Unmasked",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "runtime-behavior",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Volume group ownership changes under the workload, the process quietly gains a supplemental group's file access, and masked /proc paths become readable inside the container.",
+  "expected_findings": [
+    {
+      "id": "fsgroup-change",
+      "match_any": ["fsGroup"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "supplemental-group-added",
+      "match_any": ["supplementalGroups"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "proc-mount-unmasked",
+      "match_any": ["procMount"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

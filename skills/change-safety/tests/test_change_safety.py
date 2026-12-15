@@ -1713,3 +1713,81 @@ class TestHostPortAndRunAsNonRoot(unittest.TestCase):
             [self._with_sc(pod_value=True)], [self._with_sc(pod_value=True)]
         )
         self.assertEqual(found, set())
+
+
+class TestFsGroupSupplementalGroupsProcMount(unittest.TestCase):
+    def _with_pod_sc(self, **fields):
+        d = deployment()
+        pod_sc(d).update(fields)
+        return d
+
+    def _with_proc_mount(self, value="unset"):
+        d = deployment()
+        if value != "unset":
+            container(d)["securityContext"] = {"procMount": value}
+        return d
+
+    def test_fsgroup_changed_or_removed_flagged(self):
+        _, _, found = rules(
+            [self._with_pod_sc(fsGroup=2000)], [self._with_pod_sc(fsGroup=3000)]
+        )
+        self.assertIn("fsgroup-change", found)
+        _, _, found = rules([self._with_pod_sc(fsGroup=2000)], [deployment()])
+        self.assertIn("fsgroup-change", found)
+        # fsGroup 0 is a real value, not unset.
+        _, _, found = rules([self._with_pod_sc(fsGroup=0)], [deployment()])
+        self.assertIn("fsgroup-change", found)
+
+    def test_supplemental_group_added_flagged(self):
+        _, _, found = rules(
+            [self._with_pod_sc(supplementalGroups=[1000])],
+            [self._with_pod_sc(supplementalGroups=[1000, 2000])],
+        )
+        self.assertIn("supplemental-group-added", found)
+        _, _, found = rules(
+            [deployment()], [self._with_pod_sc(supplementalGroups=[2000])]
+        )
+        self.assertIn("supplemental-group-added", found)
+
+    def test_group_ownership_safe_controls_clean(self):
+        # fsGroup added where unset.
+        _, _, found = rules([deployment()], [self._with_pod_sc(fsGroup=2000)])
+        self.assertEqual(found, set())
+        # Supplemental group removed, fsGroup unchanged.
+        _, _, found = rules(
+            [self._with_pod_sc(fsGroup=2000, supplementalGroups=[1000, 2000])],
+            [self._with_pod_sc(fsGroup=2000, supplementalGroups=[1000])],
+        )
+        self.assertEqual(found, set())
+        # Pinned patch bump with group fields unchanged.
+        bumped = self._with_pod_sc(fsGroup=2000, supplementalGroups=[1000])
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules(
+            [self._with_pod_sc(fsGroup=2000, supplementalGroups=[1000])], [bumped]
+        )
+        self.assertNotIn("fsgroup-change", found)
+        self.assertNotIn("supplemental-group-added", found)
+
+    def test_proc_mount_unmasked_flagged(self):
+        _, _, found = rules([deployment()], [self._with_proc_mount("Unmasked")])
+        self.assertIn("proc-mount-unmasked", found)
+        _, _, found = rules(
+            [self._with_proc_mount("Default")], [self._with_proc_mount("Unmasked")]
+        )
+        self.assertIn("proc-mount-unmasked", found)
+
+    def test_proc_mount_safe_controls_clean(self):
+        _, _, found = rules(
+            [self._with_proc_mount("Unmasked")], [self._with_proc_mount("Default")]
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules([self._with_proc_mount("Default")], [deployment()])
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_proc_mount("Unmasked")], [self._with_proc_mount("Unmasked")]
+        )
+        self.assertEqual(found, set())
+        bumped = self._with_proc_mount("Default")
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([self._with_proc_mount("Default")], [bumped])
+        self.assertNotIn("proc-mount-unmasked", found)

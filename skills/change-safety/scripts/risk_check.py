@@ -1162,6 +1162,23 @@ def _check_security_context(F, b, a, label, name, pod_sc=None):
             "Keep readOnlyRootFilesystem: true and mount a writable "
             "emptyDir/tmpfs only on the paths that need writes.",
         )
+    # procMount defaults to Default (masked /proc paths). Only
+    # switching to Unmasked fires; returning to Default is the fix.
+    if asc.get("procMount") == "Unmasked" and bsc.get("procMount") != "Unmasked":
+        F.add(
+            "proc-mount-unmasked",
+            "medium",
+            label,
+            "%s container %r securityContext.procMount: %s -> Unmasked"
+            % (label, name, bsc.get("procMount") or "(unset)"),
+            "The /proc paths Kubernetes normally masks (for example "
+            "/proc/kcore and other sensitive kernel interfaces) "
+            "become readable inside the container, widening what a "
+            "compromised process can learn about the node.",
+            "Keep procMount: Default unless the workload genuinely "
+            "needs the unmasked paths, and scope that exception to "
+            "the one container that needs it.",
+        )
     _check_confinement(
         F, bsc, asc, label, "container %r securityContext" % name, fallback_sc=pod_sc
     )
@@ -1231,6 +1248,45 @@ def _check_pod_spec(F, before, after, label):
             "Keep runAsNonRoot: true at the pod or container "
             "level, and fix the image to run as a non-root UID "
             "instead of dropping the guard.",
+        )
+    # Pod group ownership: changing or dropping a set fsGroup
+    # re-owns mounted volumes under the workload; adding a
+    # supplemental group quietly grants group file access.
+    # Adding fsGroup where unset and removing a supplemental
+    # group stay clean.
+    b_pod_sc = bps.get("securityContext") or {}
+    a_pod_sc = aps.get("securityContext") or {}
+    b_fsgroup = b_pod_sc.get("fsGroup")
+    a_fsgroup = a_pod_sc.get("fsGroup")
+    if b_fsgroup is not None and a_fsgroup != b_fsgroup:
+        F.add(
+            "fsgroup-change",
+            "medium",
+            label,
+            "%s pod securityContext.fsGroup: %s -> %s"
+            % (label, b_fsgroup, a_fsgroup if a_fsgroup is not None else "removed"),
+            "Mounted volumes are re-owned to the new group (a "
+            "recursive chown on first mount can stall pod start), "
+            "and file permissions the app relied on can break in "
+            "the same change that may ship new code.",
+            "Confirm the volume contents and permissions work "
+            "under the new group, and expect a slow first mount "
+            "while ownership is rewritten.",
+        )
+    b_groups = set(b_pod_sc.get("supplementalGroups") or [])
+    a_groups = set(a_pod_sc.get("supplementalGroups") or [])
+    if a_groups - b_groups:
+        F.add(
+            "supplemental-group-added",
+            "medium",
+            label,
+            "%s pod securityContext.supplementalGroups += %s"
+            % (label, sorted(a_groups - b_groups)),
+            "The process gains group access to any file owned by "
+            "the added group, on volumes and host paths alike, "
+            "without any other manifest change showing it.",
+            "Confirm the workload needs that group's files, and "
+            "prefer a dedicated group over a shared one.",
         )
     if bps.get("tolerations") and not aps.get("tolerations"):
         F.add(

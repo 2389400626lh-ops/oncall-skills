@@ -1,0 +1,14 @@
+{
+  "id": "CS50",
+  "title": "Safe: pinned patch bump, supplemental group removed, procMount Unmasked -> Default",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "None. Pinned patch bump; group access is narrowed and /proc masking is restored, fsGroup unchanged.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}
