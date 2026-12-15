@@ -20,6 +20,8 @@ Start with `change-safety`, the flagship. Then ask your agent:
 
 Proof, not promises: the change-safety checker passes **35/35 published eval scenarios** (14/14 core findings, 29/29 stretch findings, **0/9 false positives** on safe controls), and **213 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
+Listed in [Build with Claude](https://github.com/davepoon/buildwithclaude) and on [skills.sh](https://skills.sh/aniketatgithub/oncall-skills).
+
 Same dangerous manifest change, two reviews — replicas 6 → 0, wildcard RBAC verbs, `retry_budget` key removed, PDB deleted ([full example](skills/change-safety/examples/b-dangerous-change/)):
 
 | Without an executable check | With `change-safety` (real output) |
