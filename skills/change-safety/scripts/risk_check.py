@@ -1958,6 +1958,36 @@ def _check_ingress(F, before, after, label):
             "TLS termination disappears: plaintext or broken HTTPS.",
             "Keep TLS configured for every host.",
         )
+    # ingressClassName picks the controller. Pinning a class where none
+    # was set is left alone; changing or removing a set class is flagged.
+    b_cls = get(before, "spec", "ingressClassName")
+    a_cls = get(after, "spec", "ingressClassName")
+    if b_cls and a_cls != b_cls:
+        F.add(
+            "ingress-class-change",
+            "medium",
+            label,
+            "%s spec.ingressClassName: %s -> %s"
+            % (label, b_cls, a_cls or "removed (cluster default class)"),
+            "A different controller takes over this Ingress, with its own "
+            "annotation semantics, TLS handling and address.",
+            "Run both controllers side by side and move DNS once the new one "
+            "serves every host and path.",
+        )
+    b_def = get(before, "spec", "defaultBackend")
+    a_def = get(after, "spec", "defaultBackend")
+    if a_def and a_def != b_def:
+        F.add(
+            "ingress-default-backend-change",
+            "medium",
+            label,
+            "%s spec.defaultBackend: %s -> %s"
+            % (label, _backend_ref(b_def), _backend_ref(a_def)),
+            "Requests that match no rule used to get a 404 (or the old "
+            "backend); they now land on this Service.",
+            "Confirm the default backend is meant to receive unmatched "
+            "traffic and is safe to expose for any host or path.",
+        )
 
     def backends(res):
         out = []
@@ -1990,6 +2020,16 @@ def _check_ingress(F, before, after, label):
             "Traffic is repointed to a different Service/port.",
             "Confirm the new backend is Ready and serves the same paths.",
         )
+
+
+def _backend_ref(backend):
+    if not backend:
+        return "unset"
+    svc = backend.get("service") if isinstance(backend, dict) else None
+    if isinstance(svc, dict) and svc.get("name"):
+        port = get(svc, "port", "number") or get(svc, "port", "name")
+        return "%s:%s" % (svc["name"], port) if port else svc["name"]
+    return _fmt(backend)
 
 
 def _check_config_data(F, before, after, label):

@@ -49,6 +49,8 @@ one level — several mediums landing together is not a medium change.
 | `service-port-change`, `service-targetport-change`, `service-nodeport-change`, `service-port-removed` | high | Ports are hard-coded in clients, probes and firewall rules. Add-alongside-then-migrate beats renumber-in-place. |
 | `ingress-host-change`, `ingress-tls-removed` | high | Hostnames are baked into DNS, certificates, client base URLs and bookmarks; removing TLS breaks HTTPS outright. |
 | `ingress-backend-change` | medium | Repointing traffic is a launch decision disguised as a YAML edit. |
+| `ingress-class-change` | medium | `spec.ingressClassName` changed or removed: a different controller (or the cluster default) takes over the Ingress, with different annotation semantics. Setting a class where none was set stays clean. |
+| `ingress-default-backend-change` | medium | `spec.defaultBackend` added or changed: unmatched traffic that used to 404 now lands on a real Service. |
 | `image-latest-or-untagged` | high | Unpinned images mean nodes run different builds at different times, and rollback cannot name what was running. Public postmortems repeat this one. |
 | `image-repo-change` | medium | A new repository is a new artifact with new provenance, not a version bump. |
 | `image-change` | low | The normal, healthy case: a pinned tag bump. Still recorded so the report names from/to. |
