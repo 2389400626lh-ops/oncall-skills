@@ -1,0 +1,36 @@
+{
+  "id": "CS39",
+  "title": "dnsPolicy ClusterFirst -> Default, runtimeClassName and priorityClassName removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "runtime-behavior",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "One-word pod-spec edits change service discovery, drop the sandbox runtime class, and remove scheduling priority.",
+  "expected_findings": [
+    {
+      "id": "dns-policy-change",
+      "match_any": [
+        "dnsPolicy"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "runtime-class-change",
+      "match_any": [
+        "runtimeClassName"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "priority-class-removed",
+      "match_any": [
+        "priorityClassName"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

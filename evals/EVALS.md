@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 14 stretch
-danger, 10 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 16 stretch
+danger, 11 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces) | **32/32 expected findings (100%)** |
-| False positives on safe controls | **0/10 (0%)** |
-| Scenarios passed / failed / error / pending | 37 / 0 / 0 / 0 of 37 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields) | **38/38 expected findings (100%)** |
+| False positives on safe controls | **0/11 (0%)** |
+| Scenarios passed / failed / error / pending | 40 / 0 / 0 / 0 of 40 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -61,6 +61,9 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS35 | core | Safe: RuntimeDefault profiles added, quota raised slightly, pinned patch bump | 0 | 0 | low | pass |
 | CS36 | stretch | hostPID, hostIPC, and shareProcessNamespace enabled | 3 | 3 | high | pass |
 | CS37 | core | Safe: pinned patch bump, host namespaces stay off | 0 | 0 | low | pass |
+| CS38 | stretch | LimitRange max.cpu 2 -> 16, memory ceiling and defaults removed | 3 | 3 | high | pass |
+| CS39 | stretch | dnsPolicy ClusterFirst -> Default, runtimeClassName and priorityClassName removed | 3 | 3 | high | pass |
+| CS40 | core | Safe: pinned patch bump, pod-spec fields unchanged, LimitRange ceiling raised slightly | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

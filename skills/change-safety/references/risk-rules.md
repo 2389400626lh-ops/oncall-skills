@@ -77,6 +77,14 @@ one level — several mediums landing together is not a medium change.
 | `seccomp-profile-removed`, `apparmor-profile-removed` | medium | Profile deleted where it was set: confinement falls back to the node/kubelet default, which may be Unconfined. Removal stays clean when the other level (pod vs container) still confines. |
 | `resourcequota-hard-removed` | high | A `spec.hard` entry deleted: the namespace is unbounded for that resource and one runaway workload can consume the cluster. |
 | `resourcequota-hard-blowup` | medium | A `spec.hard` limit raised 4x or more (quantities and plain counts alike): the namespace ceiling jumps past the capacity/budget envelope sized for the old bound. Small raises stay clean. |
+| `limitrange-entry-removed` | high | A `spec.limits[]` entry (Container/Pod/PersistentVolumeClaim) deleted: new objects get no default requests/limits and no ceiling. |
+| `limitrange-max-removed` | high | A `max` ceiling deleted from an entry: one object can now claim far more of a node than the namespace was sized for. |
+| `limitrange-max-blowup` | medium | A `max` ceiling raised 4x or more: node capacity and quota envelopes sized for the old ceiling no longer hold. Small raises (2 -> 3) stay clean. |
+| `limitrange-default-removed` | medium | `default`/`defaultRequest` entries deleted: containers that omit resources silently lose their defaults, changing scheduling and eviction math. |
+| `dns-policy-change` | medium | `dnsPolicy` leaving the ClusterFirst family (to Default/None; unset counts as ClusterFirst): in-cluster service-name resolution changes silently. Removing an explicit ClusterFirst is a no-op and stays clean. |
+| `runtime-class-change` | medium | `runtimeClassName` removed or swapped: the sandbox/isolation class changes under the workload. Adding one stays clean. |
+| `priority-class-removed` | medium | `priorityClassName` deleted: pods fall back to priority 0 and lose preemption/eviction fights. |
+| `priority-class-lowered` | medium | `system-node-critical`/`system-cluster-critical` swapped for a lower class. Custom-class comparisons need cluster knowledge and are not judged. |
 | `networkpolicy-deleted`, `networkpolicy-allow-all` | high | Deleting a policy or adding an allow-all rule cancels segmentation silently; nothing breaks, which is the problem. |
 | `networkpolicy-types-removed` | medium | Dropping a policyType stops enforcing that direction entirely. |
 | `service-exposure-change` | medium | ClusterIP -> LoadBalancer/NodePort publishes a service that may never have been hardened for outside traffic. |

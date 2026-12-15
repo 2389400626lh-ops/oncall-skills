@@ -1295,3 +1295,107 @@ class TestHostNamespaces(unittest.TestCase):
         container(bumped)["image"] = "registry.example.com/web:1.0.1"
         _, _, bump_rules = rules([deployment()], [bumped])
         self.assertEqual(bump_rules, {"image-change"})
+
+
+def limit_range(entries=None):
+    return {
+        "apiVersion": "v1",
+        "kind": "LimitRange",
+        "metadata": {"name": "team-limits", "namespace": "prod"},
+        "spec": {
+            "limits": entries
+            if entries is not None
+            else [
+                {
+                    "type": "Container",
+                    "default": {"cpu": "500m", "memory": "512Mi"},
+                    "defaultRequest": {"cpu": "100m", "memory": "128Mi"},
+                    "max": {"cpu": "2", "memory": "4Gi"},
+                },
+                {"type": "Pod", "max": {"cpu": "4"}},
+            ]
+        },
+    }
+
+
+class TestLimitRange(unittest.TestCase):
+    def test_entry_removed_flagged_high(self):
+        after = limit_range([{"type": "Pod", "max": {"cpu": "4"}}])
+        F, _, found = rules([limit_range()], [after])
+        self.assertIn("limitrange-entry-removed", found)
+        matched = [i for i in F.items if i["rule"] == "limitrange-entry-removed"]
+        self.assertEqual(matched[0]["severity"], "high")
+
+    def test_max_removed_and_blowup_flagged(self):
+        entries = limit_range()["spec"]["limits"]
+        entries[0]["max"] = {"cpu": "16"}  # 8x raise, memory ceiling gone
+        _, _, found = rules([limit_range()], [limit_range(entries)])
+        self.assertIn("limitrange-max-blowup", found)
+        self.assertIn("limitrange-max-removed", found)
+
+    def test_default_and_default_request_removed_flagged(self):
+        entries = limit_range()["spec"]["limits"]
+        del entries[0]["default"]
+        entries[0]["defaultRequest"] = {"cpu": "100m"}
+        _, _, found = rules([limit_range()], [limit_range(entries)])
+        self.assertIn("limitrange-default-removed", found)
+
+    def test_small_raise_and_unchanged_clean(self):
+        entries = limit_range()["spec"]["limits"]
+        entries[0]["max"] = {"cpu": "3", "memory": "6Gi"}
+        _, _, found = rules([limit_range()], [limit_range(entries)])
+        self.assertEqual(found, set())
+        _, _, unchanged = rules([limit_range()], [limit_range()])
+        self.assertEqual(unchanged, set())
+
+
+class TestPodSpecFields(unittest.TestCase):
+    def _with(self, fields):
+        d = deployment()
+        d["spec"]["template"]["spec"].update(fields)
+        return d
+
+    def test_dns_policy_away_from_cluster_first_flagged(self):
+        for after_value in ("Default", "None"):
+            with self.subTest(after=after_value):
+                _, _, found = rules(
+                    [self._with({"dnsPolicy": "ClusterFirst"})],
+                    [self._with({"dnsPolicy": after_value})],
+                )
+                self.assertIn("dns-policy-change", found)
+        # Unset means ClusterFirst, so setting Default from unset fires too.
+        _, _, found = rules([deployment()], [self._with({"dnsPolicy": "Default"})])
+        self.assertIn("dns-policy-change", found)
+
+    def test_dns_policy_noop_removal_clean(self):
+        _, _, found = rules([self._with({"dnsPolicy": "ClusterFirst"})], [deployment()])
+        self.assertEqual(found, set())
+
+    def test_runtime_class_removed_or_changed_flagged(self):
+        before = self._with({"runtimeClassName": "gvisor"})
+        _, _, removed = rules([before], [deployment()])
+        self.assertIn("runtime-class-change", removed)
+        _, _, changed = rules([before], [self._with({"runtimeClassName": "runc"})])
+        self.assertIn("runtime-class-change", changed)
+        _, _, added = rules([deployment()], [before])
+        self.assertEqual(added, set())
+
+    def test_priority_class_removed_and_system_lowered_flagged(self):
+        _, _, removed = rules(
+            [self._with({"priorityClassName": "high-priority"})], [deployment()]
+        )
+        self.assertIn("priority-class-removed", removed)
+        _, _, lowered = rules(
+            [self._with({"priorityClassName": "system-cluster-critical"})],
+            [self._with({"priorityClassName": "low-priority"})],
+        )
+        self.assertIn("priority-class-lowered", lowered)
+
+    def test_unchanged_fields_clean(self):
+        fields = {
+            "dnsPolicy": "ClusterFirst",
+            "runtimeClassName": "gvisor",
+            "priorityClassName": "high-priority",
+        }
+        _, _, found = rules([self._with(fields)], [self._with(fields)])
+        self.assertEqual(found, set())

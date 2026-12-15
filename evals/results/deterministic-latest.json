@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T08:39:22Z",
+  "generated_at": "2026-12-15T08:50:52Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 37,
-    "scenarios_ran": 37,
+    "scenarios_total": 40,
+    "scenarios_ran": 40,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 27,
-    "safe_scenarios_ran": 10,
+    "danger_scenarios_ran": 29,
+    "safe_scenarios_ran": 11,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 32,
-      "expected_findings_detected": 32,
+      "expected_findings_total": 38,
+      "expected_findings_detected": 38,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 46,
-      "expected_findings_detected": 46,
+      "expected_findings_total": 52,
+      "expected_findings_detected": 52,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 37,
+    "scenarios_passed": 40,
     "scenarios_failed": 0
   },
   "results": [
@@ -792,6 +792,83 @@
     {
       "id": "CS37",
       "title": "Safe: pinned patch bump, host namespaces stay off",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS38",
+      "title": "LimitRange max.cpu 2 -> 16, memory ceiling and defaults removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "capacity",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "limitrange-max-blowup",
+          "matched_finding": "limitrange-max-blowup"
+        },
+        {
+          "expected_id": "limitrange-max-removed",
+          "matched_finding": "limitrange-max-removed"
+        },
+        {
+          "expected_id": "limitrange-default-removed",
+          "matched_finding": "limitrange-default-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [
+        {
+          "id": "limitrange-default-removed",
+          "severity": "medium",
+          "text": "limitrange-default-removed  Containers that omit memory silently lose their default: scheduling, quota, and eviction math change for every pod that relied on it.   LimitRange/prod/team-limits spec.lim"
+        }
+      ],
+      "findings_count": 4
+    },
+    {
+      "id": "CS39",
+      "title": "dnsPolicy ClusterFirst -> Default, runtimeClassName and priorityClassName removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "runtime-behavior",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "dns-policy-change",
+          "matched_finding": "dns-policy-change"
+        },
+        {
+          "expected_id": "runtime-class-change",
+          "matched_finding": "runtime-class-change"
+        },
+        {
+          "expected_id": "priority-class-removed",
+          "matched_finding": "priority-class-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS40",
+      "title": "Safe: pinned patch bump, pod-spec fields unchanged, LimitRange ceiling raised slightly",
       "kind": "safe",
       "scope": "core",
       "category": "safe-control",

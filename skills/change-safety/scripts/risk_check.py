@@ -1174,6 +1174,64 @@ def _check_pod_spec(F, before, after, label):
             "Enable shareProcessNamespace only when containers must signal "
             "each other, and run sidecars unprivileged.",
         )
+    # dnsPolicy: unset means ClusterFirst. Only flag leaving the
+    # ClusterFirst family; removing an explicit ClusterFirst is a no-op.
+    b_dns = bps.get("dnsPolicy") or "ClusterFirst"
+    a_dns = aps.get("dnsPolicy") or "ClusterFirst"
+    if b_dns in ("ClusterFirst", "ClusterFirstWithHostNet") and a_dns != b_dns:
+        F.add(
+            "dns-policy-change",
+            "medium",
+            label,
+            "%s dnsPolicy: %s -> %s" % (label, b_dns, a_dns),
+            "Service discovery changes silently: ClusterFirst resolves "
+            "cluster service names first, Default/None can break every "
+            "in-cluster lookup the app makes.",
+            "Keep ClusterFirst (ClusterFirstWithHostNet with hostNetwork) "
+            "unless the replacement resolver is tested against service names.",
+        )
+    b_runtime = bps.get("runtimeClassName")
+    a_runtime = aps.get("runtimeClassName")
+    if b_runtime and a_runtime != b_runtime:
+        F.add(
+            "runtime-class-change",
+            "medium",
+            label,
+            "%s runtimeClassName: %s -> %s"
+            % (label, b_runtime, a_runtime or "removed"),
+            "The sandbox/isolation class changes under the workload: "
+            "removing a gVisor/Kata-style class drops its isolation, and "
+            "swapping classes changes syscall and performance behaviour.",
+            "Confirm the new runtime class gives the isolation and "
+            "compatibility the workload was placed on the old one for.",
+        )
+    b_prio = bps.get("priorityClassName")
+    a_prio = aps.get("priorityClassName")
+    if b_prio and not a_prio:
+        F.add(
+            "priority-class-removed",
+            "medium",
+            label,
+            "%s priorityClassName: %s -> removed" % (label, b_prio),
+            "Pods fall back to default priority (0): under node pressure "
+            "they are preempted/evicted before workloads that kept a class.",
+            "Keep the priority class, or confirm this workload should "
+            "lose scheduling fights to everything with a class.",
+        )
+    elif (
+        b_prio in ("system-node-critical", "system-cluster-critical")
+        and a_prio != b_prio
+    ):
+        F.add(
+            "priority-class-lowered",
+            "medium",
+            label,
+            "%s priorityClassName: %s -> %s" % (label, b_prio, a_prio),
+            "A system-critical priority class is swapped for a lower one: "
+            "preemption and eviction behaviour change under node pressure.",
+            "Keep system-critical classes for node/cluster-critical "
+            "workloads, or confirm the demotion is intended.",
+        )
     # Volumes
     bvol = {v.get("name"): v for v in bps.get("volumes") or [] if isinstance(v, dict)}
     avol = {v.get("name"): v for v in aps.get("volumes") or [] if isinstance(v, dict)}
@@ -2119,6 +2177,83 @@ def _check_resource_quota(F, before, after, label):
             )
 
 
+def _check_limit_range(F, before, after, label):
+    if before.get("kind") != "LimitRange":
+        return
+
+    def entries(doc):
+        out = {}
+        for entry in get(doc, "spec", "limits", default=[]) or []:
+            if isinstance(entry, dict) and entry.get("type"):
+                out[entry["type"]] = entry
+        return out
+
+    bent, aent = entries(before), entries(after)
+    for etype in sorted(set(bent) - set(aent)):
+        F.add(
+            "limitrange-entry-removed",
+            "high",
+            label,
+            "%s spec.limits entry type=%s removed" % (label, etype),
+            "New %s objects in the namespace get no default requests/"
+            "limits and no ceiling: one container can claim a whole "
+            "node, and quota accounting loses its assumptions." % etype,
+            "Keep the %s entry; tune its values instead of deleting "
+            "the guardrail." % etype,
+        )
+    for etype in sorted(set(bent) & set(aent)):
+        bentry, aentry = bent[etype], aent[etype]
+        bmax = bentry.get("max") or {}
+        amax = aentry.get("max") or {}
+        if isinstance(bmax, dict) and isinstance(amax, dict):
+            for key in sorted(set(bmax) - set(amax)):
+                F.add(
+                    "limitrange-max-removed",
+                    "high",
+                    label,
+                    "%s spec.limits[type=%s].max.%s: %s -> removed"
+                    % (label, etype, key, bmax[key]),
+                    "The per-%s ceiling for %s disappears: a single "
+                    "object can now request far more than the namespace "
+                    "was sized for." % (etype, key),
+                    "Keep a max ceiling on %s; raise it deliberately "
+                    "instead of deleting it." % key,
+                )
+            for key in sorted(set(bmax) & set(amax)):
+                bv, av = _quantity(bmax[key]), _quantity(amax[key])
+                if bv and av and bv > 0 and av >= 4 * bv:
+                    F.add(
+                        "limitrange-max-blowup",
+                        "medium",
+                        label,
+                        "%s spec.limits[type=%s].max.%s: %s -> %s (%.1fx)"
+                        % (label, etype, key, bmax[key], amax[key], av / bv),
+                        "The per-%s ceiling for %s jumps at least 4x in "
+                        "one change: node capacity and quota envelopes "
+                        "sized for the old ceiling no longer hold." % (etype, key),
+                        "Confirm node capacity at the new ceiling, or "
+                        "raise it in steps.",
+                    )
+        for field in ("default", "defaultRequest"):
+            bfield = bentry.get(field) or {}
+            afield = aentry.get(field) or {}
+            if not isinstance(bfield, dict) or not isinstance(afield, dict):
+                continue
+            for key in sorted(set(bfield) - set(afield)):
+                F.add(
+                    "limitrange-default-removed",
+                    "medium",
+                    label,
+                    "%s spec.limits[type=%s].%s.%s: %s -> removed"
+                    % (label, etype, field, key, bfield[key]),
+                    "Containers that omit %s silently lose their "
+                    "default: scheduling, quota, and eviction math "
+                    "change for every pod that relied on it." % key,
+                    "Keep the %s default, or set explicit resources on "
+                    "every workload that relied on it first." % field,
+                )
+
+
 def _check_app_config(F, before, after, label):
     if after.get("kind") != "AppConfig":
         return
@@ -2460,6 +2595,7 @@ def compare_pair(F, before, after):
     _check_job(F, before, after, label)
     _check_service_account(F, before, after, label)
     _check_resource_quota(F, before, after, label)
+    _check_limit_range(F, before, after, label)
     _check_argocd_application(F, before, after, label)
     _check_app_config(F, before, after, label)
 
@@ -2483,6 +2619,8 @@ DELETE_SEVERITY = {
     "RoleBinding": "medium",
     "ClusterRoleBinding": "medium",
     "CronJob": "high",
+    "ResourceQuota": "high",
+    "LimitRange": "high",
     "Application": "high",
 }
 DELETE_RULE = {

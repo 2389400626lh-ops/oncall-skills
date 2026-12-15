@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- LimitRange rules (`limitrange-entry-removed`, `limitrange-max-removed`,
+  `limitrange-max-blowup`, `limitrange-default-removed`) and pod-spec
+  field rules (`dns-policy-change`, `runtime-class-change`,
+  `priority-class-removed`, `priority-class-lowered`) with eval
+  scenarios CS38-CS40: 109 named rules, 40/40 eval scenarios, 0/11
+  false positives, 227 unit tests.
 - Host-namespace change-safety rules (`host-pid-enabled`,
   `host-ipc-enabled`, `share-process-namespace-enabled`) with eval
   scenarios CS36/CS37: 101 named rules, 37/37 eval scenarios, 0/10

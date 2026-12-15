@@ -1,0 +1,36 @@
+{
+  "id": "CS38",
+  "title": "LimitRange max.cpu 2 -> 16, memory ceiling and defaults removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "capacity",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The per-container CPU ceiling jumps 8x, the memory ceiling disappears, and default limits are deleted, so one container can claim far more of a node and containers omitting resources lose their defaults.",
+  "expected_findings": [
+    {
+      "id": "limitrange-max-blowup",
+      "match_any": [
+        "max.cpu"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "limitrange-max-removed",
+      "match_any": [
+        "max.memory"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "limitrange-default-removed",
+      "match_any": [
+        "default.cpu"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "high"
+}

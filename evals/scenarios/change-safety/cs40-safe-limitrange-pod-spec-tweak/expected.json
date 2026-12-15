@@ -1,0 +1,14 @@
+{
+  "id": "CS40",
+  "title": "Safe: pinned patch bump, pod-spec fields unchanged, LimitRange ceiling raised slightly",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "None. Pinned patch bump; dnsPolicy/runtimeClassName/priorityClassName unchanged; max.cpu 2 -> 3 is tuning, not a blowup.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}
