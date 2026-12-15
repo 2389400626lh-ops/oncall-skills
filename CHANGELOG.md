@@ -11,6 +11,11 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Pod sysctl and host-users rules (`sysctl-added`,
+  `sysctl-value-changed`, `host-users-weakened`, the last contributed
+  in PR #36) with eval scenarios CS51/CS52: 127 named rules, 52/52
+  eval scenarios, 0/17 false positives, 255 unit tests.
+
 - Group-ownership and proc-mount rules (`fsgroup-change`,
   `supplemental-group-added`, `proc-mount-unmasked`) with eval
   scenarios CS49/CS50: 124 named rules, 50/50 eval scenarios,

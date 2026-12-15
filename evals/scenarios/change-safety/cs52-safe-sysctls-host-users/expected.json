@@ -1,0 +1,14 @@
+{
+  "id": "CS52",
+  "title": "Safe: pinned patch bump, sysctl removed, hostUsers false enabled",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "None. Pinned patch bump; a sysctl entry is removed, the remaining value is unchanged, and user-namespace isolation is enabled.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

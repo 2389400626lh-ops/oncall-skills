@@ -18,8 +18,8 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount) | **53/53 expected findings (100%)** |
-| False positives on safe controls | **0/16 (0%)** |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users) | **56/56 expected findings (100%)** |
+| False positives on safe controls | **0/17 (0%)** |
 | Scenarios passed / failed / error / pending | 50 / 0 / 0 / 0 of 50 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |

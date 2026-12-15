@@ -1832,3 +1832,40 @@ class TestHostUsersWeakened(unittest.TestCase):
         container(bumped)["image"] = "registry.example.com/web:1.0.1"
         _, _, found = rules([self._with_host_users(False)], [bumped])
         self.assertNotIn("host-users-weakened", found)
+
+
+class TestPodSysctls(unittest.TestCase):
+    def _with_sysctls(self, entries):
+        d = deployment()
+        d["spec"]["template"]["spec"]["securityContext"] = {"sysctls": entries}
+        return d
+
+    def test_sysctl_added_and_changed_flagged(self):
+        before = self._with_sysctls([{"name": "net.core.somaxconn", "value": "1024"}])
+        after = self._with_sysctls(
+            [
+                {"name": "net.core.somaxconn", "value": "4096"},
+                {"name": "kernel.shmmax", "value": "268435456"},
+            ]
+        )
+        F, _, found = rules([before], [after])
+        self.assertIn("sysctl-added", found)
+        self.assertIn("sysctl-value-changed", found)
+        severities = {i["rule"]: i["severity"] for i in F.items}
+        self.assertEqual(severities["sysctl-added"], "medium")
+        self.assertEqual(severities["sysctl-value-changed"], "medium")
+
+    def test_sysctl_safe_controls_clean(self):
+        before = self._with_sysctls(
+            [
+                {"name": "net.core.somaxconn", "value": "1024"},
+                {"name": "kernel.msgmax", "value": "8192"},
+            ]
+        )
+        removed = self._with_sysctls([{"name": "net.core.somaxconn", "value": "1024"}])
+        container(removed)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([before], [removed])
+        self.assertNotIn("sysctl-added", found)
+        self.assertNotIn("sysctl-value-changed", found)
+        _, _, found = rules([before], [before])
+        self.assertEqual(found, set())

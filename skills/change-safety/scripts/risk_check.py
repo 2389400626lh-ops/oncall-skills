@@ -1288,6 +1288,60 @@ def _check_pod_spec(F, before, after, label):
             "Confirm the workload needs that group's files, and "
             "prefer a dedicated group over a shared one.",
         )
+
+    # Pod sysctls retune kernel behaviour under the workload with
+    # no other manifest signal; removing an entry stays clean.
+    def _sysctls(pod_sc):
+        out = {}
+        for entry in pod_sc.get("sysctls") or []:
+            if isinstance(entry, dict) and entry.get("name"):
+                out[str(entry["name"])] = str(entry.get("value"))
+        return out
+
+    b_sysctls = _sysctls(b_pod_sc)
+    a_sysctls = _sysctls(a_pod_sc)
+    added_sysctls = sorted(set(a_sysctls) - set(b_sysctls))
+    if added_sysctls:
+        F.add(
+            "sysctl-added",
+            "medium",
+            label,
+            "%s pod securityContext.sysctls += %s"
+            % (
+                label,
+                ", ".join("%s=%s" % (name, a_sysctls[name]) for name in added_sysctls),
+            ),
+            "A new kernel parameter is set for the pod; unsafe "
+            "sysctls can exceed node defaults or be rejected by "
+            "admission, and the change retunes kernel behaviour "
+            "in the same change that may ship new code.",
+            "Confirm the sysctl is allowlisted on the node pool "
+            "and the value is tuned for it, or drop the entry.",
+        )
+    changed_sysctls = sorted(
+        name
+        for name in set(a_sysctls) & set(b_sysctls)
+        if a_sysctls[name] != b_sysctls[name]
+    )
+    if changed_sysctls:
+        F.add(
+            "sysctl-value-changed",
+            "medium",
+            label,
+            "%s pod securityContext.sysctls %s"
+            % (
+                label,
+                ", ".join(
+                    "%s: %s -> %s" % (name, b_sysctls[name], a_sysctls[name])
+                    for name in changed_sysctls
+                ),
+            ),
+            "An existing kernel parameter silently changes value "
+            "under the workload; queue depths, shared-memory and "
+            "message limits move with no other manifest signal.",
+            "Confirm the new value is tuned for the node pool and "
+            "ship it separately from code changes where possible.",
+        )
     if bps.get("tolerations") and not aps.get("tolerations"):
         F.add(
             "tolerations-removed",

@@ -1,0 +1,36 @@
+{
+  "id": "CS51",
+  "title": "sysctl added + value changed, hostUsers false removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "runtime-behavior",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Kernel parameters are added and retuned under the workload and user-namespace isolation is dropped in the same change.",
+  "expected_findings": [
+    {
+      "id": "sysctl-added",
+      "match_any": [
+        "sysctls"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "sysctl-value-changed",
+      "match_any": [
+        "sysctls"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "host-users-weakened",
+      "match_any": [
+        "hostUsers"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
