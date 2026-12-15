@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 18 stretch
-danger, 13 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 19 stretch
+danger, 14 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides) | **46/46 expected findings (100%)** |
-| False positives on safe controls | **0/13 (0%)** |
-| Scenarios passed / failed / error / pending | 44 / 0 / 0 / 0 of 44 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets) | **48/48 expected findings (100%)** |
+| False positives on safe controls | **0/14 (0%)** |
+| Scenarios passed / failed / error / pending | 46 / 0 / 0 / 0 of 46 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -68,6 +68,8 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS42 | core | Safe: pinned patch bump, grace period 60 -> 45, maxSkew 1 -> 2, spread constraints and preStop unchanged | 0 | 0 | low | pass |
 | CS43 | stretch | imagePullPolicy Always -> Never, hostAliases redirect added, dnsConfig nameservers swapped to a public resolver | 3 | 3 | high | pass |
 | CS44 | core | Safe: pinned patch bump, imagePullPolicy IfNotPresent -> Always, hostAliases and dnsConfig unchanged | 0 | 0 | low | pass |
+| CS45 | stretch | readOnlyRootFilesystem true -> false, imagePullSecrets entry removed | 2 | 2 | medium | pass |
+| CS46 | core | Safe: pinned patch bump, readOnlyRootFilesystem false -> true, imagePullSecrets entry added | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

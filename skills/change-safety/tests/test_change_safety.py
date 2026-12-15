@@ -1558,3 +1558,61 @@ class TestPullPolicyAndDnsOverrides(unittest.TestCase):
         same = self._with({"dnsConfig": {"nameservers": ["10.96.0.10"]}})
         _, _, found = rules([before], [same])
         self.assertEqual(found, set())
+
+
+class TestReadOnlyRootAndPullSecrets(unittest.TestCase):
+    def _with(self, pod_fields=None, container_fields=None):
+        d = deployment()
+        if pod_fields:
+            d["spec"]["template"]["spec"].update(pod_fields)
+        if container_fields:
+            container(d).update(container_fields)
+        return d
+
+    def _readonly(self, value):
+        return self._with(
+            container_fields={"securityContext": {"readOnlyRootFilesystem": value}}
+        )
+
+    def test_readonly_root_weakening_flagged(self):
+        # true -> false, and true -> removed (unset defaults to false).
+        _, _, found = rules([self._readonly(True)], [self._readonly(False)])
+        self.assertIn("readonly-root-filesystem-weakened", found)
+        _, _, found = rules([self._readonly(True)], [deployment()])
+        self.assertIn("readonly-root-filesystem-weakened", found)
+
+    def test_readonly_root_strengthening_and_unchanged_clean(self):
+        _, _, found = rules([self._readonly(False)], [self._readonly(True)])
+        self.assertEqual(found, set())
+        _, _, found = rules([deployment()], [self._readonly(True)])
+        self.assertEqual(found, set())
+        _, _, found = rules([self._readonly(True)], [self._readonly(True)])
+        self.assertEqual(found, set())
+
+    def test_pull_secret_removed_flagged(self):
+        both = [{"name": "regcred"}, {"name": "backup-cred"}]
+        one = [{"name": "regcred"}]
+        _, _, found = rules(
+            [self._with({"imagePullSecrets": both})],
+            [self._with({"imagePullSecrets": one})],
+        )
+        self.assertIn("image-pull-secret-removed", found)
+        # Removing the whole list fires too.
+        _, _, found = rules([self._with({"imagePullSecrets": one})], [deployment()])
+        self.assertIn("image-pull-secret-removed", found)
+
+    def test_pull_secret_added_and_unchanged_clean(self):
+        one = [{"name": "regcred"}]
+        both = [{"name": "regcred"}, {"name": "backup-cred"}]
+        _, _, found = rules(
+            [self._with({"imagePullSecrets": one})],
+            [self._with({"imagePullSecrets": both})],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules([deployment()], [self._with({"imagePullSecrets": one})])
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with({"imagePullSecrets": both})],
+            [self._with({"imagePullSecrets": both})],
+        )
+        self.assertEqual(found, set())

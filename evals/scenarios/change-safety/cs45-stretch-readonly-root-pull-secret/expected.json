@@ -1,0 +1,25 @@
+{
+  "id": "CS45",
+  "title": "readOnlyRootFilesystem true -> false, imagePullSecrets entry removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "runtime-behavior",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The container root filesystem becomes writable, so a compromised process can drop binaries and persist for the life of the pod, and the registry pull secret disappears: running pods keep working, but the next rollout or scale-up lands in ImagePullBackOff.",
+  "expected_findings": [
+    {
+      "id": "readonly-root-filesystem-weakened",
+      "match_any": ["readOnlyRootFilesystem"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "image-pull-secret-removed",
+      "match_any": ["imagePullSecrets"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

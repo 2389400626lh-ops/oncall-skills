@@ -11,6 +11,10 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Filesystem-confinement and registry-credential rules
+  (`readonly-root-filesystem-weakened`, `image-pull-secret-removed`)
+  with eval scenarios CS45/CS46: 119 named rules, 46/46 eval
+  scenarios, 0/14 false positives, 241 unit tests.
 - Image pull-policy and pod DNS override rules
   (`image-pull-policy-weakened`, `host-aliases-change`,
   `dns-nameservers-change`) with eval scenarios CS43/CS44: 117 named

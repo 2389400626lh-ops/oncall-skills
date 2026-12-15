@@ -1,0 +1,14 @@
+{
+  "id": "CS46",
+  "title": "Safe: pinned patch bump, readOnlyRootFilesystem false -> true, imagePullSecrets entry added",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "None. Pinned patch bump; the root filesystem is locked down and a second pull secret is added, so confinement and registry access both improve.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}
