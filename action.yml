@@ -26,6 +26,12 @@ inputs:
     description: "Fail the step when risk is at or above: low, medium, high, critical."
     required: false
     default: "high"
+  sarif-file:
+    description: >-
+      Also write findings as SARIF 2.1.0 to this path (for
+      github/codeql-action/upload-sarif or other code-scanning tools).
+    required: false
+    default: ""
 
 outputs:
   risk-level:
@@ -48,6 +54,7 @@ runs:
         INPUT_AFTER: ${{ inputs.after }}
         INPUT_DIFF: ${{ inputs.diff }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
         set -u
@@ -93,4 +100,15 @@ runs:
                         ev = str(f.get("evidence", "")).replace("|", "\\|")
                         fh.write(f"| {f.get('severity','')} | `{f.get('rule','')}` | {ev} |\n")
         PYEOF
+        if [ -n "$INPUT_SARIF_FILE" ]; then
+          set +e
+          python3 "$ACTION_PATH/skills/change-safety/scripts/risk_check.py" \
+            "${args[@]}" --format sarif > "$INPUT_SARIF_FILE"
+          sarif_code=$?
+          set -e
+          if [ "$sarif_code" -eq 1 ]; then
+            echo "::error::SARIF generation failed."
+            exit 1
+          fi
+        fi
         exit "$code"

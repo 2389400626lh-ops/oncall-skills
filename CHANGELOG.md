@@ -9,6 +9,20 @@ measured values at each release, reproducible with
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+### Added
+
+- SARIF 2.1.0 output for the change-safety checker
+  (`risk_check.py --format sarif`) and a `sarif-file` input on the GitHub
+  Action, so findings can be uploaded to GitHub code scanning
+  (`github/codeql-action/upload-sarif`) or other SARIF consumers.
+  Severity maps critical/high to `error`, medium to `warning`, low to
+  `note`; results carry stable content fingerprints for deduplication
+  and point at the analysed input (findings are resource-level, not
+  line-level). CI dogfoods SARIF generation on the dangerous example.
+  266 unit tests, 56/56 eval scenarios, 0/21 false positives.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

@@ -18,7 +18,7 @@ Start with `change-safety`, the flagship. Then ask your agent:
 - *"This alert is firing. Page, watch, or noise?"*
 - *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
-Proof, not promises: the change-safety checker passes **56/56 published eval scenarios** (14/14 core findings, 56/56 stretch findings, **0/21 false positives** on safe controls), and **262 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
+Proof, not promises: the change-safety checker passes **56/56 published eval scenarios** (14/14 core findings, 56/56 stretch findings, **0/21 false positives** on safe controls), and **266 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
 Listed in [Build with Claude](https://github.com/davepoon/buildwithclaude) and on [skills.sh](https://skills.sh/aniketatgithub/oncall-skills).
 
@@ -76,7 +76,7 @@ That exit code is the point: wire `--fail-on high` into CI and the dangerous cha
 | All 9 skills, global | `npx skills add aniketatgithub/oncall-skills --skill '*' -g -a claude-code -y` |
 | Claude Code plugin | `/plugin marketplace add aniketatgithub/oncall-skills` then `/plugin install oncall-skills@oncall-skills` |
 | Manual | `cp -r skills/* ~/.claude/skills/` |
-| CI gate (GitHub Action) | `uses: aniketatgithub/oncall-skills@v0.3.0` — [docs](docs/github-action.md) |
+| CI gate (GitHub Action) | `uses: aniketatgithub/oncall-skills@v0.4.0` — [docs](docs/github-action.md) |
 
 `-a` takes any harness [skills.sh](https://skills.sh/aniketatgithub/oncall-skills) supports; the manual copy works for any agent that reads `SKILL.md` folders. Verify: start a new session and ask *"which on-call skills do you have?"*
 

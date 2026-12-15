@@ -1903,3 +1903,82 @@ class TestPodSysctls(unittest.TestCase):
         self.assertNotIn("sysctl-value-changed", found)
         _, _, found = rules([before], [before])
         self.assertEqual(found, set())
+
+
+class TestSarifOutput(unittest.TestCase):
+    def _finding(self, rule="replicas-to-zero", severity="critical"):
+        return {
+            "rule": rule,
+            "severity": severity,
+            "resource": "Deployment/prod/web",
+            "evidence": "replicas 4 -> 0",
+            "message": "Scaling to zero takes the service down.",
+            "remediation": "Keep at least one replica or confirm downtime.",
+        }
+
+    def test_sarif_structure_and_severity_mapping(self):
+        doc = rc.to_sarif(
+            [
+                self._finding(),
+                self._finding("probe-removed", "high"),
+                self._finding("sysctl-added", "medium"),
+                self._finding("image-tag-mutable", "low"),
+            ],
+            "deploy/after.yaml",
+        )
+        self.assertEqual(doc["version"], "2.1.0")
+        run = doc["runs"][0]
+        self.assertEqual(len(run["tool"]["driver"]["rules"]), 4)
+        levels = {r["ruleId"]: r["level"] for r in run["results"]}
+        self.assertEqual(
+            levels,
+            {
+                "replicas-to-zero": "error",
+                "probe-removed": "error",
+                "sysctl-added": "warning",
+                "image-tag-mutable": "note",
+            },
+        )
+        first = run["results"][0]
+        uri = first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        self.assertEqual(uri, "deploy/after.yaml")
+        self.assertIn("Deployment/prod/web", first["message"]["text"])
+
+    def test_sarif_rules_deduped_and_fingerprints_stable(self):
+        findings = [self._finding(), self._finding()]
+        a = rc.to_sarif(findings, "x.yaml")["runs"][0]
+        b = rc.to_sarif(findings, "x.yaml")["runs"][0]
+        self.assertEqual(len(a["tool"]["driver"]["rules"]), 1)
+        self.assertEqual(
+            a["results"][0]["partialFingerprints"],
+            b["results"][0]["partialFingerprints"],
+        )
+
+    def test_sarif_empty_findings_is_valid(self):
+        run = rc.to_sarif([], "x.yaml")["runs"][0]
+        self.assertEqual(run["results"], [])
+        self.assertEqual(run["tool"]["driver"]["rules"], [])
+
+    def test_cli_sarif_format_and_fail_on_exit_code(self):
+        before = os.path.join(SKILL, "examples", "b-dangerous-change", "before.yaml")
+        after = os.path.join(SKILL, "examples", "b-dangerous-change", "after.yaml")
+        script = os.path.join(SKILL, "scripts", "risk_check.py")
+        proc = subprocess.run(
+            [
+                sys.executable,
+                script,
+                "--before",
+                before,
+                "--after",
+                after,
+                "--format",
+                "sarif",
+                "--fail-on",
+                "high",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 2)
+        doc = json.loads(proc.stdout)
+        self.assertGreaterEqual(len(doc["runs"][0]["results"]), 10)

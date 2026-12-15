@@ -45,7 +45,8 @@ python3 scripts/risk_check.py --before manifests/before --after manifests/after 
 Output: `risk_level` (low/medium/high/critical), `gate`, `findings`
 (each: rule, severity, resource, evidence, message, remediation), and
 `blast_radius` (resources touched, namespaces, kinds, replicas
-before/after, stateful or not).
+before/after, stateful or not). For CI/code-scanning consumers,
+`--format sarif` emits the same findings as SARIF 2.1.0 instead.
 
 ### 3. Verify the rollback plan
 

@@ -82,6 +82,7 @@ jobs:
           before: skills/change-safety/examples/b-dangerous-change/before.yaml
           after: skills/change-safety/examples/b-dangerous-change/after.yaml
           fail-on: high
+          sarif-file: change-safety.sarif
       - name: Assert dangerous verdict
         env:
           OUTCOME: ${{ steps.dangerous.outcome }}
@@ -91,6 +92,7 @@ jobs:
           test "$OUTCOME" = "failure"
           test "$RISK" = "critical"
           test "$COUNT" -ge 10
+          python3 -c "import json; d=json.load(open('change-safety.sarif')); assert d['version']=='2.1.0'; assert len(d['runs'][0]['results'])>=10"
       - name: Safe change must pass the gate
         uses: ./
         with:
