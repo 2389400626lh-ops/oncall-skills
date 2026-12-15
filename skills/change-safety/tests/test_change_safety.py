@@ -713,6 +713,77 @@ class TestRollbackCheck(unittest.TestCase):
             os.unlink(path)
 
 
+class TestServiceReadinessExposure(unittest.TestCase):
+    def _svc(self, **spec_over):
+        spec = {
+            "type": "LoadBalancer",
+            "externalTrafficPolicy": "Local",
+            "healthCheckNodePort": 32001,
+            "selector": {"app": "web"},
+            "ports": [{"name": "http", "port": 80, "targetPort": 8080}],
+        }
+        spec.update(spec_over)
+        spec = {k: v for k, v in spec.items() if v is not None}
+        return {
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": spec,
+        }
+
+    def test_publish_not_ready_flagged(self):
+        F, _, found = rules([self._svc()], [self._svc(publishNotReadyAddresses=True)])
+        self.assertIn("service-publish-not-ready", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("unset -> true", F.items[0]["evidence"])
+
+        F, _, found = rules(
+            [self._svc(publishNotReadyAddresses=False)],
+            [self._svc(publishNotReadyAddresses=True)],
+        )
+        self.assertIn("service-publish-not-ready", found)
+        self.assertIn("false -> true", F.items[0]["evidence"])
+
+    def test_health_check_node_port_change_flagged(self):
+        F, _, found = rules([self._svc()], [self._svc(healthCheckNodePort=32002)])
+        self.assertIn("service-health-check-port-change", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("32001 -> 32002", F.items[0]["evidence"])
+
+        F, _, found = rules([self._svc()], [self._svc(healthCheckNodePort=None)])
+        self.assertIn("service-health-check-port-change", found)
+        self.assertIn("32001 -> removed", F.items[0]["evidence"])
+
+    def test_readiness_exposure_safe_controls_clean(self):
+        _, _, found = rules(
+            [self._svc(publishNotReadyAddresses=True)],
+            [self._svc(publishNotReadyAddresses=False)],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._svc(publishNotReadyAddresses=True)],
+            [self._svc(publishNotReadyAddresses=True)],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules([self._svc()], [self._svc()])
+        self.assertEqual(found, set())
+        # A health-check port is only used by a Local LoadBalancer Service.
+        _, _, found = rules(
+            [self._svc(type="NodePort", externalTrafficPolicy="Cluster")],
+            [
+                self._svc(
+                    type="NodePort",
+                    externalTrafficPolicy="Cluster",
+                    healthCheckNodePort=None,
+                )
+            ],
+        )
+        self.assertNotIn("service-health-check-port-change", found)
+        bumped = deployment()
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([deployment(), self._svc()], [bumped, self._svc()])
+        self.assertFalse({f for f in found if f.startswith("service-")})
+
+
 class TestCliAndExamples(unittest.TestCase):
     def run_cli(self, *argv):
         return subprocess.run(

@@ -1858,6 +1858,48 @@ def _ingress_hosts(res):
     ]
 
 
+def _check_service_readiness(F, before, after, label):
+    if before.get("kind") != "Service":
+        return
+    b_pnr = get(before, "spec", "publishNotReadyAddresses")
+    if get(after, "spec", "publishNotReadyAddresses") is True and b_pnr is not True:
+        F.add(
+            "service-publish-not-ready",
+            "medium",
+            label,
+            "%s spec.publishNotReadyAddresses: %s -> true"
+            % (label, "false" if b_pnr is False else "unset"),
+            "Pods that are not Ready yet get published in DNS and endpoints, "
+            "so clients that assume readiness start hitting starting or "
+            "failing pods.",
+            "Keep publishNotReadyAddresses off unless clients (for example "
+            "peer discovery in a StatefulSet) need unready addresses.",
+        )
+    # healthCheckNodePort only matters on a LoadBalancer Service with
+    # externalTrafficPolicy: Local, where the cloud load balancer probes
+    # each node on it. A policy switch is judged by its own rule.
+    b_hc = get(before, "spec", "healthCheckNodePort")
+    a_hc = get(after, "spec", "healthCheckNodePort")
+    if (
+        b_hc is not None
+        and a_hc != b_hc
+        and get(after, "spec", "type") == "LoadBalancer"
+        and get(after, "spec", "externalTrafficPolicy") == "Local"
+    ):
+        F.add(
+            "service-health-check-port-change",
+            "medium",
+            label,
+            "%s spec.healthCheckNodePort: %s -> %s"
+            % (label, b_hc, a_hc if a_hc is not None else "removed"),
+            "The cloud load balancer health-checks every node on this port; "
+            "if its probe does not follow the change, every node can look "
+            "unhealthy and the Service is blackholed.",
+            "Keep the allocated healthCheckNodePort, or confirm the load "
+            "balancer and node firewall rules follow the new port.",
+        )
+
+
 def _check_ingress(F, before, after, label):
     if before.get("kind") != "Ingress":
         return
@@ -3089,6 +3131,7 @@ def compare_pair(F, before, after):
     _check_containers(F, before, after, label)
     _check_pod_spec(F, before, after, label)
     _check_service(F, before, after, label)
+    _check_service_readiness(F, before, after, label)
     _check_ingress(F, before, after, label)
     _check_config_data(F, before, after, label)
     _check_pdb(F, before, after, label)
