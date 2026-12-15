@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T20:43:09Z",
+  "generated_at": "2026-12-15T20:54:38Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 65,
-    "scenarios_ran": 65,
+    "scenarios_total": 68,
+    "scenarios_ran": 68,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 40,
-    "safe_scenarios_ran": 25,
+    "danger_scenarios_ran": 42,
+    "safe_scenarios_ran": 26,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 75,
-      "expected_findings_detected": 75,
+      "expected_findings_total": 79,
+      "expected_findings_detected": 79,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 89,
-      "expected_findings_detected": 89,
+      "expected_findings_total": 93,
+      "expected_findings_detected": 93,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 65,
+    "scenarios_passed": 68,
     "scenarios_failed": 0
   },
   "results": [
@@ -1426,6 +1426,69 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 2
+    },
+    {
+      "id": "CS66",
+      "title": "PDB unhealthyPodEvictionPolicy unset -> AlwaysAllow",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "pdb-unhealthy-eviction-always-allow",
+          "matched_finding": "pdb-unhealthy-eviction-always-allow"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS67",
+      "title": "HPA stabilizationWindowSeconds 300 -> 0, scaleUp Disabled, policy value 8 -> 2",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "hpa-scale-down-stabilization-cut",
+          "matched_finding": "hpa-scale-down-stabilization-cut"
+        },
+        {
+          "expected_id": "hpa-scale-up-disabled",
+          "matched_finding": "hpa-scale-up-disabled"
+        },
+        {
+          "expected_id": "hpa-scale-up-policy-cut",
+          "matched_finding": "hpa-scale-up-policy-cut"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS68",
+      "title": "Safe: PDB IfHealthyBudget explicit, HPA window 60 -> 300, policy value 2 -> 8, labels added",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
     }
   ]
 }

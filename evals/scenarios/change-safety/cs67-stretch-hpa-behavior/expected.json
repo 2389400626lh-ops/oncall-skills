@@ -1,0 +1,36 @@
+{
+  "category": "availability",
+  "expected_findings": [
+    {
+      "id": "hpa-scale-down-stabilization-cut",
+      "match_any": [
+        "stabilizationWindowSeconds"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "hpa-scale-up-disabled",
+      "match_any": [
+        "selectPolicy"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "hpa-scale-up-policy-cut",
+      "match_any": [
+        "policies"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS67",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Removing the scale-down stabilization window makes the autoscaler flap on brief dips, and disabling scale-up while quartering its policy value removes the ability to respond to a traffic spike.",
+  "scope": "stretch",
+  "title": "HPA stabilizationWindowSeconds 300 -> 0, scaleUp Disabled, policy value 8 -> 2"
+}

@@ -2349,6 +2349,140 @@ class TestStatefulSetDaemonSetRollout(unittest.TestCase):
         self.assertNotIn("daemonset-max-unavailable-raised", found)
 
 
+class TestPdbHpaBehavior(unittest.TestCase):
+    def _pdb(self, policy=None, labels=None):
+        d = {
+            "kind": "PodDisruptionBudget",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"minAvailable": 2},
+        }
+        if policy is not None:
+            d["spec"]["unhealthyPodEvictionPolicy"] = policy
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def _hpa(self, behavior=None, labels=None):
+        d = {
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"minReplicas": 2, "maxReplicas": 10},
+        }
+        if behavior is not None:
+            d["spec"]["behavior"] = behavior
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_pdb_unhealthy_eviction_always_allow_flagged(self):
+        for before in (self._pdb(), self._pdb(policy="IfHealthyBudget")):
+            F, _, found = rules([before], [self._pdb(policy="AlwaysAllow")])
+            self.assertIn("pdb-unhealthy-eviction-always-allow", found)
+            self.assertEqual(F.items[0]["severity"], "medium")
+
+    def test_pdb_unhealthy_eviction_safe_controls_clean(self):
+        for before, after in (
+            (self._pdb(), self._pdb(policy="IfHealthyBudget")),
+            (self._pdb(policy="AlwaysAllow"), self._pdb()),
+            (
+                self._pdb(policy="AlwaysAllow"),
+                self._pdb(policy="IfHealthyBudget"),
+            ),
+            (
+                self._pdb(policy="AlwaysAllow"),
+                self._pdb(policy="AlwaysAllow", labels={"team": "web"}),
+            ),
+            (self._pdb(), self._pdb(labels={"team": "web"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pdb-unhealthy-eviction-always-allow", found)
+
+    def test_hpa_stabilization_window_cut_flagged(self):
+        cases = (
+            # Newly set low against the 300s default.
+            (self._hpa(), {"scaleDown": {"stabilizationWindowSeconds": 0}}),
+            (self._hpa(), {"scaleDown": {"stabilizationWindowSeconds": 59}}),
+            (
+                self._hpa({"scaleDown": {"stabilizationWindowSeconds": 300}}),
+                {"scaleDown": {"stabilizationWindowSeconds": 30}},
+            ),
+            (
+                self._hpa({"scaleDown": {"stabilizationWindowSeconds": 120}}),
+                {"scaleDown": {"stabilizationWindowSeconds": 10}},
+            ),
+        )
+        for before, behavior in cases:
+            F, _, found = rules([before], [self._hpa(behavior)])
+            self.assertIn("hpa-scale-down-stabilization-cut", found)
+            self.assertEqual(F.items[0]["severity"], "medium")
+
+    def test_hpa_scale_up_disabled_flagged(self):
+        for before in (
+            self._hpa(),
+            self._hpa({"scaleUp": {"selectPolicy": "Max"}}),
+            self._hpa({"scaleUp": {"selectPolicy": "Min"}}),
+        ):
+            F, _, found = rules(
+                [before], [self._hpa({"scaleUp": {"selectPolicy": "Disabled"}})]
+            )
+            self.assertIn("hpa-scale-up-disabled", found)
+            self.assertEqual(F.items[0]["severity"], "medium")
+
+    def test_hpa_scale_up_policy_value_cut_flagged(self):
+        def behavior(value, ptype="Pods", period=15):
+            return {
+                "scaleUp": {
+                    "policies": [
+                        {"type": ptype, "value": value, "periodSeconds": period}
+                    ]
+                }
+            }
+
+        for before, after in (
+            (behavior(8), behavior(2)),  # exactly 4x
+            (behavior(100, "Percent", 60), behavior(10, "Percent", 60)),
+            (behavior(4), behavior(0)),
+        ):
+            F, _, found = rules([self._hpa(before)], [self._hpa(after)])
+            self.assertIn("hpa-scale-up-policy-cut", found)
+            self.assertEqual(F.items[0]["severity"], "medium")
+
+    def test_hpa_behavior_safe_controls_clean(self):
+        def window(seconds):
+            return {"scaleDown": {"stabilizationWindowSeconds": seconds}}
+
+        def policy(value, ptype="Pods", period=15):
+            return {
+                "scaleUp": {
+                    "policies": [
+                        {"type": ptype, "value": value, "periodSeconds": period}
+                    ]
+                }
+            }
+
+        for before, after in (
+            (self._hpa(window(60)), self._hpa(window(300))),  # raised
+            (self._hpa(), self._hpa(window(300))),  # explicit default
+            (self._hpa(), self._hpa(window(60))),  # at the floor
+            (self._hpa(window(30)), self._hpa()),  # removed, back to 300
+            (self._hpa(window(30)), self._hpa(window(30))),  # unchanged
+            (
+                self._hpa({"scaleUp": {"selectPolicy": "Disabled"}}),
+                self._hpa({"scaleUp": {"selectPolicy": "Max"}}),
+            ),
+            (self._hpa(policy(2)), self._hpa(policy(8))),  # value raised
+            (self._hpa(policy(8)), self._hpa(policy(3))),  # under 4x cut
+            # Same value, different type/period: not the same policy.
+            (self._hpa(policy(8)), self._hpa(policy(1, "Percent", 15))),
+            (self._hpa(policy(8)), self._hpa(policy(1, "Pods", 60))),
+            (self._hpa(), self._hpa(labels={"team": "web"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("hpa-scale-down-stabilization-cut", found)
+            self.assertNotIn("hpa-scale-up-disabled", found)
+            self.assertNotIn("hpa-scale-up-policy-cut", found)
+
+
 class TestPodSysctls(unittest.TestCase):
     def _with_sysctls(self, entries):
         d = deployment()

@@ -11,6 +11,18 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Four PDB/HPA behavior change-safety rules (issues #49, #50):
+  `pdb-unhealthy-eviction-always-allow`
+  (`unhealthyPodEvictionPolicy` set/changed to `AlwaysAllow`, unset
+  defaults to `IfHealthyBudget`), `hpa-scale-down-stabilization-cut`
+  (`behavior.scaleDown.stabilizationWindowSeconds` cut under 60s,
+  including newly set low against the 300s default),
+  `hpa-scale-up-disabled` (`behavior.scaleUp.selectPolicy` ->
+  `Disabled`), and `hpa-scale-up-policy-cut` (scale-up policy
+  `value`, matched by type and `periodSeconds`, cut by 4x or more).
+  Eval scenarios CS66/CS67/CS68: 152 named rules, 68/68 eval
+  scenarios, 0/26 false positives, 314 unit tests.
+
 - Four StatefulSet/DaemonSet rollout change-safety rules (issues #47,
   #48): `pod-management-policy-parallel` (`OrderedReady`/unset ->
   `Parallel`), `statefulset-partition-raised` (rolling-update partition

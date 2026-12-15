@@ -1,0 +1,22 @@
+{
+  "category": "availability",
+  "expected_findings": [
+    {
+      "id": "pdb-unhealthy-eviction-always-allow",
+      "match_any": [
+        "unhealthyPodEvictionPolicy"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS66",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "AlwaysAllow lets voluntary disruptions evict unhealthy pods even when the budget is exhausted, quietly weakening the protection the PDB exists for.",
+  "scope": "stretch",
+  "title": "PDB unhealthyPodEvictionPolicy unset -> AlwaysAllow"
+}

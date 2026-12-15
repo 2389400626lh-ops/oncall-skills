@@ -1,0 +1,14 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS68",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "min_risk_level": "low",
+  "planted_issue": "None. IfHealthyBudget is the default made explicit, the stabilization window is raised to the 300s default, the scale-up policy value is raised, and both label additions are unrelated.",
+  "scope": "core",
+  "title": "Safe: PDB IfHealthyBudget explicit, HPA window 60 -> 300, policy value 2 -> 8, labels added"
+}

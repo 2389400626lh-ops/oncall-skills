@@ -41,6 +41,10 @@ one level — several mediums landing together is not a medium change.
 | `pdb-deleted`, `pdb-weakened` | high | PodDisruptionBudgets are what stand between a node drain/upgrade and a self-inflicted outage. Deleting one is invisible until the next drain. |
 | `hpa-max-halved` | high | The ceiling binds exactly at the next traffic peak, when there is no time to raise it. |
 | `hpa-min-halved`, `hpa-drastic-increase` | medium | Floor/ceiling moves change warm capacity, scale-up latency, cost and downstream load envelopes. |
+| `pdb-unhealthy-eviction-always-allow` | medium | PDB `spec.unhealthyPodEvictionPolicy` set/changed to `AlwaysAllow` (unset defaults to `IfHealthyBudget`): voluntary disruptions can evict unhealthy pods even when the budget is exhausted, quietly weakening the protection the PDB exists for. Explicit `IfHealthyBudget`, removal back to default, and label changes stay clean. |
+| `hpa-scale-down-stabilization-cut` | medium | HPA `spec.behavior.scaleDown.stabilizationWindowSeconds` cut to under 60s, including newly set low against the 300s default: the autoscaler flaps, scaling down on a brief dip then scrambling back up under load. Raising it, explicit 300s, or removal back to default stays clean. |
+| `hpa-scale-up-disabled` | medium | HPA `spec.behavior.scaleUp.selectPolicy` set to `Disabled` (unset defaults to `Max`): scale-up is off entirely, so the next traffic spike queues or sheds load at the current replica count. Re-enabling stays clean. |
+| `hpa-scale-up-policy-cut` | medium | HPA `spec.behavior.scaleUp.policies` entry (matched by type and `periodSeconds`) `value` cut by 4x or more: scale-up is capped at a quarter or less of its previous rate, so a spike outruns the autoscaler. Raising the value, smaller cuts, and label changes stay clean. |
 | `container-removed`, `container-port-removed` | high | Sidecars (proxy, auth, log shipping) and declared ports have consumers that fail only after the change. |
 | `affinity-removed`, `tolerations-removed`, `node-selector-change` | medium | Placement guarantees vanish silently: replicas pile onto one node/AZ, or pods sit Pending on tainted/wrong nodes. |
 

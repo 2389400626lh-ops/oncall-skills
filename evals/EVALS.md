@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 27 stretch
-danger, 25 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 29 stretch
+danger, 26 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, GitHub Actions workflow privilege escalation) | **75/75 expected findings (100%)** |
-| False positives on safe controls | **0/25 (0%)** |
-| Scenarios passed / failed / error / pending | 65 / 0 / 0 / 0 of 65 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, GitHub Actions workflow privilege escalation) | **79/79 expected findings (100%)** |
+| False positives on safe controls | **0/26 (0%)** |
+| Scenarios passed / failed / error / pending | 68 / 0 / 0 / 0 of 68 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -89,6 +89,9 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS63 | stretch | StatefulSet podManagementPolicy OrderedReady -> Parallel, partition 1 -> 3 | 2 | 2 | medium | pass |
 | CS64 | stretch | DaemonSet updateStrategy RollingUpdate -> OnDelete, maxUnavailable 1 -> 10 | 2 | 2 | medium | pass |
 | CS65 | core | Safe: StatefulSet partition lowered 1 -> 0, DaemonSet maxUnavailable 1 -> 2, pinned patch bumps | 0 | 0 | low | pass |
+| CS66 | stretch | PDB unhealthyPodEvictionPolicy unset -> AlwaysAllow | 1 | 1 | medium | pass |
+| CS67 | stretch | HPA stabilizationWindowSeconds 300 -> 0, scaleUp Disabled, policy value 8 -> 2 | 3 | 3 | high | pass |
+| CS68 | core | Safe: PDB IfHealthyBudget explicit, HPA window 60 -> 300, policy value 2 -> 8, labels added | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

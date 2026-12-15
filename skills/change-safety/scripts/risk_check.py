@@ -2246,6 +2246,24 @@ def _check_pdb(F, before, after, label):
             "Keep the PDB at least as strong as your availability target.",
         )
 
+    b_policy = get(before, "spec", "unhealthyPodEvictionPolicy")
+    a_policy = get(after, "spec", "unhealthyPodEvictionPolicy")
+    # Unset defaults to IfHealthyBudget.
+    if a_policy == "AlwaysAllow" and b_policy != "AlwaysAllow":
+        F.add(
+            "pdb-unhealthy-eviction-always-allow",
+            "medium",
+            label,
+            "%s spec.unhealthyPodEvictionPolicy: %s -> AlwaysAllow"
+            % (label, b_policy or "unset (defaults to IfHealthyBudget)"),
+            "Voluntary disruptions can evict unhealthy pods even when "
+            "the budget is exhausted, quietly weakening the protection "
+            "the PDB exists for.",
+            "Keep IfHealthyBudget unless evicting unhealthy pods past "
+            "the budget is the conscious choice, e.g. to unblock a "
+            "drain during an incident.",
+        )
+
 
 def _check_hpa(F, before, after, label):
     if before.get("kind") != "HorizontalPodAutoscaler":
@@ -2285,6 +2303,93 @@ def _check_hpa(F, before, after, label):
                 "load can spike far past today's envelope.",
                 "Confirm downstream capacity and budget at the new bound.",
             )
+
+    b_window = _int_or_none(
+        get(before, "spec", "behavior", "scaleDown", "stabilizationWindowSeconds")
+    )
+    a_window = _int_or_none(
+        get(after, "spec", "behavior", "scaleDown", "stabilizationWindowSeconds")
+    )
+    # Unset defaults to 300s; removing the field restores that default.
+    b_effective = 300 if b_window is None else b_window
+    if a_window is not None and a_window < 60 and a_window < b_effective:
+        F.add(
+            "hpa-scale-down-stabilization-cut",
+            "medium",
+            label,
+            "%s spec.behavior.scaleDown.stabilizationWindowSeconds: %s -> %d"
+            % (
+                label,
+                b_window if b_window is not None else "unset (defaults to 300)",
+                a_window,
+            ),
+            "The autoscaler reacts to a brief dip by scaling down, then "
+            "scrambles to scale back up under load: flapping replicas "
+            "and churn exactly when traffic returns.",
+            "Keep the stabilization window at 60s or more (300s is the "
+            "default) unless the workload is known to tolerate flapping.",
+        )
+    b_select = get(before, "spec", "behavior", "scaleUp", "selectPolicy")
+    a_select = get(after, "spec", "behavior", "scaleUp", "selectPolicy")
+    # Unset defaults to Max.
+    if a_select == "Disabled" and b_select != "Disabled":
+        F.add(
+            "hpa-scale-up-disabled",
+            "medium",
+            label,
+            "%s spec.behavior.scaleUp.selectPolicy: %s -> Disabled"
+            % (label, b_select or "unset (defaults to Max)"),
+            "Scale-up is switched off entirely: the next traffic spike "
+            "queues or sheds load at the current replica count no "
+            "matter what the metrics say.",
+            "Keep scale-up enabled (Max or Min) unless freezing "
+            "replicas is the conscious choice and someone owns "
+            "re-enabling it.",
+        )
+    b_policies = get(before, "spec", "behavior", "scaleUp", "policies")
+    a_policies = get(after, "spec", "behavior", "scaleUp", "policies")
+    if isinstance(b_policies, list) and isinstance(a_policies, list):
+        for a_pol in a_policies:
+            if not isinstance(a_pol, dict):
+                continue
+            a_value = _int_or_none(a_pol.get("value"))
+            if a_value is None or a_value < 0:
+                continue
+            for b_pol in b_policies:
+                if not isinstance(b_pol, dict):
+                    continue
+                # Match on type and period: a Pods/15s cap and a
+                # Percent/60s cap are different limits, not a cut.
+                if b_pol.get("type") != a_pol.get("type") or b_pol.get(
+                    "periodSeconds"
+                ) != a_pol.get("periodSeconds"):
+                    continue
+                b_value = _int_or_none(b_pol.get("value"))
+                if b_value is None or b_value <= 0:
+                    continue
+                if a_value * 4 <= b_value:
+                    F.add(
+                        "hpa-scale-up-policy-cut",
+                        "medium",
+                        label,
+                        "%s spec.behavior.scaleUp.policies[%s/%ss].value: "
+                        "%d -> %d"
+                        % (
+                            label,
+                            a_pol.get("type"),
+                            a_pol.get("periodSeconds"),
+                            b_value,
+                            a_value,
+                        ),
+                        "Scale-up is capped at a quarter or less of its "
+                        "previous rate, so a traffic spike outruns the "
+                        "autoscaler and queues or sheds load while "
+                        "replicas trickle in.",
+                        "Keep the scale-up policy value within 4x of its "
+                        "previous rate, or confirm peak ramp fits the "
+                        "new cap.",
+                    )
+                break
 
 
 def _check_pvc(F, before, after, label):

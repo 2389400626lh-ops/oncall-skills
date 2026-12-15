@@ -56,12 +56,12 @@ e.g. to post a comment or require an approval label only on high risk.
 
 ## What it catches
 
-148 named rules over Kubernetes manifests, plan text (destructive DDL,
+152 named rules over Kubernetes manifests, plan text (destructive DDL,
 Terraform destroys), app-config diffs, and GitHub Actions workflow
 diffs (write permissions, pwn-request checkout, script injection,
 self-hosted runners on public triggers, tag-pinned actions): replicas to zero, wildcard RBAC,
 PDB deleted, probe removed, retry/timeout keys dropped, and more. Accuracy
-is published, not promised: 65/65 eval scenarios, 0/25 false positives on
+is published, not promised: 68/68 eval scenarios, 0/26 false positives on
 safe controls — see [evals/EVALS.md](../evals/EVALS.md). A clean check is
 not proof of safety; canary and a human read still apply.
 
