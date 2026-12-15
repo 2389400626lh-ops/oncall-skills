@@ -18,8 +18,8 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation) | **91/91 expected findings (100%)** |
-| False positives on safe controls | **0/29 (0%)** |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation, NetworkPolicy podSelector widening, Job TTL/CronJob starting deadline) | **94/94 expected findings (100%)** |
+| False positives on safe controls | **0/30 (0%)** |
 | Scenarios passed / failed / error / pending | 77 / 0 / 0 / 0 of 77 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
@@ -101,6 +101,9 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS75 | stretch | Validating webhook failurePolicy Fail -> Ignore, namespaceSelector labels dropped | 2 | 2 | high | pass |
 | CS76 | stretch | APIService backend repointed, caBundle removed, version changed | 3 | 3 | high | pass |
 | CS77 | core | Safe: failurePolicy Ignore -> Fail, selector narrowed, caBundle rotated | 0 | 0 | low | pass |
+| CS78 | stretch | NetworkPolicy podSelector emptied to select every pod | 1 | 1 | high | pass |
+| CS79 | stretch | Job TTL cut to 60s, CronJob starting deadline removed | 2 | 2 | medium | pass |
+| CS80 | core | Safe: podSelector narrowed, Job TTL raised, starting deadline set | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

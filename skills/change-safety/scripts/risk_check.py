@@ -2851,6 +2851,27 @@ def _check_networkpolicy(F, before, after, label):
                 "An allow-all rule quietly cancels the policy's protection.",
                 "Scope peers to the namespaces/pods that need access.",
             )
+
+    def _selector_nonempty(sel):
+        if not isinstance(sel, dict):
+            return False
+        return bool(sel.get("matchLabels")) or bool(sel.get("matchExpressions"))
+
+    bsel = get(before, "spec", "podSelector")
+    asel = get(after, "spec", "podSelector")
+    if _selector_nonempty(bsel) and not _selector_nonempty(asel):
+        F.add(
+            "networkpolicy-pod-selector-widened",
+            "high",
+            label,
+            "%s spec.podSelector emptied/removed (was %s)" % (label, _fmt(bsel)),
+            "An empty podSelector selects every pod in the namespace: "
+            "a policy written for one workload suddenly governs its "
+            "neighbours too, and the breakage lands on services this "
+            "change never mentioned.",
+            "Keep the selector scoped to the intended pods, or split "
+            "the namespace-wide policy into its own reviewed change.",
+        )
     btypes = set(get(before, "spec", "policyTypes", default=[]) or [])
     atypes = set(get(after, "spec", "policyTypes", default=[]) or [])
     if btypes - atypes:
@@ -3010,6 +3031,31 @@ def _check_cronjob(F, before, after, label):
             "writes interleaving.",
             "Confirm the job is idempotent and safe to run concurrently, "
             "or keep Forbid/Replace.",
+        )
+    b_start = _int_field(before.get("spec") or {}, "startingDeadlineSeconds")
+    a_start = _int_field(after.get("spec") or {}, "startingDeadlineSeconds")
+    if b_start is not None and a_start is None:
+        F.add(
+            "cronjob-starting-deadline-removed",
+            "medium",
+            label,
+            "%s spec.startingDeadlineSeconds: %d -> removed" % (label, b_start),
+            "Without a starting deadline a missed run can start "
+            "arbitrarily late, doing stale work long after its window "
+            "(and colliding with the next scheduled run).",
+            "Keep a starting deadline sized to how stale the work can "
+            "be before it should be skipped instead.",
+        )
+    elif b_start and a_start and b_start >= 1 and a_start >= 4 * b_start:
+        F.add(
+            "cronjob-starting-deadline-blowup",
+            "medium",
+            label,
+            "%s spec.startingDeadlineSeconds: %d -> %d" % (label, b_start, a_start),
+            "A missed run may now start %dx later than before, doing "
+            "stale work well outside its intended window." % (a_start // b_start),
+            "Confirm work that old is still worth running, or keep "
+            "the tighter deadline and alert on missed runs.",
         )
 
 
@@ -3251,6 +3297,24 @@ def _check_job(F, before, after, label):
             "before the deadline kills it." % (a_dead // b_dead),
             "Confirm the longer bound is for genuinely longer work, "
             "not to stop deadline kills from surfacing a hang.",
+        )
+    b_ttl = _int_field(bspec, "ttlSecondsAfterFinished")
+    a_ttl = _int_field(aspec, "ttlSecondsAfterFinished")
+    if (
+        a_ttl is not None
+        and a_ttl >= 0
+        and (b_ttl is None or (b_ttl >= 1 and a_ttl * 4 <= b_ttl and a_ttl < b_ttl))
+    ):
+        F.add(
+            "job-ttl-after-finished-cut",
+            "medium",
+            label,
+            "%s %s.ttlSecondsAfterFinished: %s -> %d"
+            % (label, path, "unset" if b_ttl is None else b_ttl, a_ttl),
+            "Finished Jobs are now deleted far sooner, taking their "
+            "logs and status with them before anyone debugs a failure.",
+            "Keep the TTL long enough to debug a failed run, or ship "
+            "job logs somewhere durable before shortening it.",
         )
 
 

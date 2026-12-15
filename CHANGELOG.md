@@ -11,6 +11,18 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Four NetworkPolicy/Job-lifecycle change-safety rules (issues
+  #57, #58): `networkpolicy-pod-selector-widened` (high;
+  `spec.podSelector` non-empty -> empty/removed, selecting every
+  pod in the namespace), `job-ttl-after-finished-cut` (medium;
+  `ttlSecondsAfterFinished` set where unset or cut 4x or more,
+  CronJob `jobTemplate` included), and
+  `cronjob-starting-deadline-removed` /
+  `cronjob-starting-deadline-blowup` (medium;
+  `startingDeadlineSeconds` removed where set or raised 4x or
+  more). Eval scenarios CS78/CS79/CS80: 168 named rules, 80/80
+  eval scenarios, 0/30 false positives, 341 unit tests.
+
 - Five admission-webhook/APIService change-safety rules (issues
   #55, #56): `webhook-failure-policy-weakened` (high; webhook
   `failurePolicy` `Fail` -> `Ignore`/removed, matched by webhook

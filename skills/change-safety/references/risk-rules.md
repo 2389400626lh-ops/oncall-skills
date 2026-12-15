@@ -125,6 +125,7 @@ one level — several mediums landing together is not a medium change.
 | `termination-grace-period-cut` | medium | `terminationGracePeriodSeconds` cut to a quarter or less (60 -> 5; unset counts as the 30s default): in-flight requests get SIGKILLed mid-drain. Small trims (60 -> 45) stay clean. |
 | `prestop-hook-removed` | medium | A container's `lifecycle.preStop` hook deleted: the drain/deregistration step before SIGTERM silently disappears. |
 | `networkpolicy-deleted`, `networkpolicy-allow-all` | high | Deleting a policy or adding an allow-all rule cancels segmentation silently; nothing breaks, which is the problem. |
+| `networkpolicy-pod-selector-widened` | high | `spec.podSelector` non-empty (`matchLabels`/`matchExpressions`) -> empty `{}` or removed: the policy now selects every pod in the namespace, governing neighbours it was never written for. Narrowing stays clean. |
 | `networkpolicy-types-removed` | medium | Dropping a policyType stops enforcing that direction entirely. |
 | `service-exposure-change` | medium | ClusterIP -> LoadBalancer/NodePort publishes a service that may never have been hardened for outside traffic. |
 | `service-source-ranges-widened` | high | `loadBalancerSourceRanges` removed, or given a range no old range covers (`/32 -> /0`, or a new range added): the load balancer's source allowlist opens up. Dropping or tightening a range, or adding an allowlist where there was none, stays clean. |
@@ -162,6 +163,8 @@ one level — several mediums landing together is not a medium change.
 | `job-completions-blowup` | medium | `completions` up 4x or more: total work grows far past the reviewed scope. |
 | `job-backoff-limit-blowup` | medium | `backoffLimit` up 3x or more, counting removal of an explicit small limit (unset defaults to 6): a failing job retries far longer, re-hammering its downstream. |
 | `job-active-deadline-removed` / `job-active-deadline-blowup` | medium | Deadline removed (a hung job hangs until a human notices) or raised 4x or more. |
+| `job-ttl-after-finished-cut` | medium | `ttlSecondsAfterFinished` set where unset, or cut 4x or more (CronJob `jobTemplate` included): finished Jobs and their logs are deleted before anyone debugs a failure. Raising/removing the TTL stays clean. |
+| `cronjob-starting-deadline-removed` / `cronjob-starting-deadline-blowup` | medium | `startingDeadlineSeconds` removed where set, or raised 4x or more: a missed run can start arbitrarily late, doing stale work outside its window. Setting/lowering it stays clean. |
 | `automount-token-enabled` | medium | `automountServiceAccountToken: false` turned true or removed, on the ServiceAccount (removal defaults to true) or the pod spec (removal inherits the account setting): every pod carries an API token a compromised container inherits. |
 
 ## App config (plain YAML, no `kind`)

@@ -402,6 +402,82 @@ class TestRiskRules(unittest.TestCase):
         _, _, found = rules([b], [a])
         self.assertIn("networkpolicy-allow-all", found)
 
+    def test_networkpolicy_pod_selector_widened(self):
+        def netpol(sel):
+            spec = {"policyTypes": ["Ingress"]}
+            if sel is not None:
+                spec["podSelector"] = sel
+            return {
+                "kind": "NetworkPolicy",
+                "metadata": {"name": "n", "namespace": "prod"},
+                "spec": spec,
+            }
+
+        scoped = {"matchLabels": {"app": "web"}}
+        expr = {"matchExpressions": [{"key": "app", "operator": "Exists"}]}
+        for after_sel in ({}, {"matchLabels": {}}, None):
+            _, _, found = rules([netpol(scoped)], [netpol(after_sel)])
+            self.assertIn("networkpolicy-pod-selector-widened", found)
+        _, _, found = rules([netpol(expr)], [netpol({})])
+        self.assertIn("networkpolicy-pod-selector-widened", found)
+        # Narrowing and adding labels stay clean.
+        _, _, found = rules([netpol({})], [netpol(scoped)])
+        self.assertNotIn("networkpolicy-pod-selector-widened", found)
+        wider_labels = {"matchLabels": {"app": "web", "tier": "frontend"}}
+        _, _, found = rules([netpol(scoped)], [netpol(wider_labels)])
+        self.assertNotIn("networkpolicy-pod-selector-widened", found)
+
+    def test_job_ttl_after_finished_cut(self):
+        def job(ttl_marker):
+            spec = {}
+            if ttl_marker is not None:
+                spec["ttlSecondsAfterFinished"] = ttl_marker
+            return {
+                "kind": "Job",
+                "metadata": {"name": "migrate", "namespace": "prod"},
+                "spec": spec,
+            }
+
+        _, _, found = rules([job(None)], [job(60)])
+        self.assertIn("job-ttl-after-finished-cut", found)
+        _, _, found = rules([job(86400)], [job(3600)])
+        self.assertIn("job-ttl-after-finished-cut", found)
+        _, _, found = rules([job(3600)], [job(0)])
+        self.assertIn("job-ttl-after-finished-cut", found)
+        # Raised, removed, or small cut stay clean.
+        for before, after in ((3600, 86400), (3600, None), (3600, 1800)):
+            _, _, found = rules([job(before)], [job(after)])
+            self.assertNotIn("job-ttl-after-finished-cut", found)
+
+    def test_cronjob_starting_deadline_and_template_ttl(self):
+        def cron(deadline, ttl=None):
+            job_spec = {}
+            if ttl is not None:
+                job_spec["ttlSecondsAfterFinished"] = ttl
+            spec = {
+                "schedule": "0 2 * * *",
+                "jobTemplate": {"spec": job_spec},
+            }
+            if deadline is not None:
+                spec["startingDeadlineSeconds"] = deadline
+            return {
+                "kind": "CronJob",
+                "metadata": {"name": "nightly", "namespace": "prod"},
+                "spec": spec,
+            }
+
+        _, _, found = rules([cron(300)], [cron(None)])
+        self.assertIn("cronjob-starting-deadline-removed", found)
+        _, _, found = rules([cron(300)], [cron(3600)])
+        self.assertIn("cronjob-starting-deadline-blowup", found)
+        _, _, found = rules([cron(300, ttl=None)], [cron(300, ttl=60)])
+        self.assertIn("job-ttl-after-finished-cut", found)
+        # Setting a deadline where unset, or lowering it, stays clean.
+        for before, after in ((None, 300), (3600, 300), (300, 600)):
+            _, _, found = rules([cron(before)], [cron(after)])
+            self.assertNotIn("cronjob-starting-deadline-removed", found)
+            self.assertNotIn("cronjob-starting-deadline-blowup", found)
+
     def test_privileged_container(self):
         after = deployment()
         container(after)["securityContext"] = {"privileged": True}

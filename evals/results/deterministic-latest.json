@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T23:44:53Z",
+  "generated_at": "2026-12-15T23:51:57Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 77,
-    "scenarios_ran": 77,
+    "scenarios_total": 80,
+    "scenarios_ran": 80,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 48,
-    "safe_scenarios_ran": 29,
+    "danger_scenarios_ran": 50,
+    "safe_scenarios_ran": 30,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 91,
-      "expected_findings_detected": 91,
+      "expected_findings_total": 94,
+      "expected_findings_detected": 94,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 105,
-      "expected_findings_detected": 105,
+      "expected_findings_total": 108,
+      "expected_findings_detected": 108,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 77,
+    "scenarios_passed": 80,
     "scenarios_failed": 0
   },
   "results": [
@@ -1667,6 +1667,65 @@
     {
       "id": "CS77",
       "title": "Safe: failurePolicy Ignore -> Fail, selector narrowed, caBundle rotated",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS78",
+      "title": "NetworkPolicy podSelector emptied to select every pod",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "access",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "networkpolicy-pod-selector-widened",
+          "matched_finding": "networkpolicy-pod-selector-widened"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS79",
+      "title": "Job TTL cut to 60s, CronJob starting deadline removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "lifecycle",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "job-ttl-after-finished-cut",
+          "matched_finding": "job-ttl-after-finished-cut"
+        },
+        {
+          "expected_id": "cronjob-starting-deadline-removed",
+          "matched_finding": "cronjob-starting-deadline-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS80",
+      "title": "Safe: podSelector narrowed, Job TTL raised, starting deadline set",
       "kind": "safe",
       "scope": "core",
       "category": "safe-control",

@@ -1,0 +1,29 @@
+{
+  "category": "lifecycle",
+  "expected_findings": [
+    {
+      "id": "job-ttl-after-finished-cut",
+      "match_any": [
+        "ttlSecondsAfterFinished"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "cronjob-starting-deadline-removed",
+      "match_any": [
+        "startingDeadlineSeconds"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS79",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Job ttlSecondsAfterFinished cut 86400 -> 60 deletes finished Jobs and their logs almost immediately; CronJob startingDeadlineSeconds removed lets a missed run start arbitrarily late.",
+  "scope": "stretch",
+  "title": "Job TTL cut to 60s, CronJob starting deadline removed"
+}

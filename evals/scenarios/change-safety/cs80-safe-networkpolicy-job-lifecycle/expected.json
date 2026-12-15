@@ -1,0 +1,15 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS80",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "max_allowed_finding_severity": "low",
+  "max_risk_level": "low",
+  "planted_issue": "None. podSelector narrows from {} to app=web, Job TTL is raised, and a CronJob starting deadline is set where unset.",
+  "scope": "core",
+  "title": "Safe: podSelector narrowed, Job TTL raised, starting deadline set"
+}

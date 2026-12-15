@@ -1,0 +1,22 @@
+{
+  "category": "access",
+  "expected_findings": [
+    {
+      "id": "networkpolicy-pod-selector-widened",
+      "match_any": [
+        "podSelector"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "id": "CS78",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "spec.podSelector matchLabels dropped to {} widens the policy from the web pods to every pod in the namespace.",
+  "scope": "stretch",
+  "title": "NetworkPolicy podSelector emptied to select every pod"
+}
