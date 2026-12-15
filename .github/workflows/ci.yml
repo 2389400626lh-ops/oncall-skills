@@ -50,6 +50,7 @@ jobs:
         run: |
           python3 tools/validate_oncall.py examples/sample-service/ONCALL.md
           python3 tools/validate_oncall.py examples/minimal/ONCALL.md
+          python3 tools/validate_oncall.py examples/worker-service/ONCALL.md
       - name: Version consistency
         run: python3 tools/check_versions.py
 

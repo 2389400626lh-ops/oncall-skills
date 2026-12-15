@@ -1,173 +1,152 @@
 ---
-service: invoice-worker
-owner: billing-team
-last_reviewed: 2026-12-14
+service: invoice-renderer
+owner: billing-platform-team
+last_reviewed: 2026-12-01
 spec_version: "0.1"
 tier: "2"
 ---
 
-# ONCALL — invoice-worker
+# ONCALL — invoice-renderer
 
 > Fictional example service. Names, links, and numbers are illustrative
 > only and do not describe a real system.
 
 ## Service
 
-invoice-worker consumes `invoice.requested` events from the billing
-queue, renders the invoice PDF, stores it, and emits
-`invoice.issued` for the notification service. Nobody calls it
-directly: if it is down, invoices are delayed, not lost — the queue
-holds events until consumers return. If it is degraded (slow,
-erroring, or stuck on one message), customers see late invoices and
-support tickets about missing PDFs. It is a tier-2 service: an hour
-of lag is a ticket, a day of lag is an incident.
+invoice-renderer is a background worker. It consumes `invoice.requested`
+messages from the invoice-jobs queue, renders each invoice to PDF, stores
+the file in the documents bucket, writes a row to the invoices table, and
+publishes `invoice.ready` for the email sender. Nobody calls it over HTTP:
+it has no request latency or availability to watch. When it is unhealthy,
+nothing errors loudly. Invoices simply arrive late, twice, or not at all,
+and customers notice before dashboards do. Tier 2: invoices must go out
+the same business day, but a few hours of delay is recoverable.
 
 ## SLOs
 
 | Indicator | Target | Window |
 |---|---|---|
-| Processing lag | p95 oldest unprocessed message < 5 min | 30 days |
-| Completion | 99.5% of events reach `invoice.issued` or the DLQ within 1 h | 30 days |
-| Dead-letter rate | < 0.1% of events land in the DLQ | 30 days |
-| Freshness | No event waits > 24 h without a human-visible ticket | 30 days |
+| Processing lag | Oldest unprocessed message < 10 min, 99% of the time | 30 days |
+| Success rate | 99.5% of messages processed without reaching the dead-letter queue | 30 days |
+| Output freshness | 99.9% of invoices have `invoice.ready` published within 1 h of the request | 30 days |
 
-There is no request-availability SLO: the worker can be "up" and
-still failing its users by not making progress. Lag and completion
-are the availability numbers that matter here.
+Lag is measured as the age of the oldest message still in the queue, not
+queue depth: a deep queue that drains fast is fine; a shallow queue whose
+oldest message is an hour old is not. Error-budget policy: if the success
+rate budget is half spent in a week, deploys pause until the dead-letter
+causes are fixed.
 
 ## Dashboards
 
-- [Worker overview](https://grafana.acme.internal/d/invoice-worker)
-  — start here for any page: consumer lag (oldest-message age),
-  throughput, error rate, DLQ depth.
-- [Queue health](https://grafana.acme.internal/d/billing-queue)
-  — queue depth, age of oldest message, redelivery rate; use when
-  lag grows but consumers look healthy.
-- [Downstream stores](https://grafana.acme.internal/d/invoice-data)
-  — Postgres connections, object-store write latency/errors.
+- [Worker overview](https://grafana.acme.internal/d/invoice-renderer)
+  — start here: oldest-message age, consume rate vs publish rate, active
+  consumers, dead-letter depth.
+- [Per-message outcomes](https://grafana.acme.internal/d/invoice-renderer-outcomes)
+  — processed / retried / dead-lettered per minute, retries per message
+  ID; use when the success rate drops or one message keeps reappearing.
+- [Downstream stores](https://grafana.acme.internal/d/invoice-renderer-deps)
+  — documents bucket write errors, invoices DB latency and locks.
 
 ## Alerts
 
 | Alert | Meaning | Severity |
 |---|---|---|
-| InvoiceWorkerLagGrowing | Oldest message age > 15 min and rising for 10 min | page |
-| InvoiceWorkerNoProgress | Throughput = 0 for 10 min while queue depth > 0 | page |
-| InvoiceWorkerDLQDepth | DLQ depth > 50 messages for 15 min | page |
-| InvoiceWorkerPoisonLoop | Same message redelivered > 10 times in 1 h | ticket (next business day) |
-| InvoiceWorkerErrorRate | > 5% of events erroring for 15 min | ticket (next business day) |
+| InvoiceLagHigh | Oldest message age > 15 min for 10 min | page |
+| InvoiceNoProgress | Consume rate = 0 for 5 min while the queue is non-empty | page |
+| InvoiceDLQGrowing | Dead-letter queue depth > 50, or +20 in 15 min | page |
+| InvoicePoisonLoop | Same message ID retried > 5 times in 10 min | ticket (next business day) |
+| InvoiceConsumersLow | Active consumers < 2 for 10 min | ticket (next business day) |
 
-Alert definitions live with the service config:
-[alerts/invoice-worker](https://alerts.acme.internal/services/invoice-worker).
-Note: lag grows briefly during the monthly billing run (first
-business day, ~02:00 UTC); check the queue dashboard for the
-expected volume spike before treating lag alone as an incident.
+Alert definitions: [alerts/invoice-renderer](https://alerts.acme.internal/services/invoice-renderer).
+InvoiceNoProgress is the one that matters most: a consumer can be "up",
+passing health checks and holding its connection, while processing
+nothing. Liveness checks do not catch it; this alert does.
 
 ## Runbooks
 
-- [Consumer lag growing](https://runbooks.acme.internal/invoice-worker/lag)
-- [Replaying from the dead-letter queue](https://runbooks.acme.internal/invoice-worker/dlq-replay)
-- [Pausing consumption safely](https://runbooks.acme.internal/invoice-worker/pause)
-- [Scaling consumers up or down](https://runbooks.acme.internal/invoice-worker/scaling)
-- [Poison message loop](https://runbooks.acme.internal/invoice-worker/poison-message)
-- No runbook yet for a corrupt PDF template shipping to production —
-  see Known failure modes; writing one is an open follow-up.
+- [Replaying the dead-letter queue](https://runbooks.acme.internal/invoice-renderer/dlq-replay)
+  — fix or roll back the cause first, then replay in batches of 100 and
+  watch the success rate; replaying into the same bug only refills the DLQ.
+- [Pausing consumption safely](https://runbooks.acme.internal/invoice-renderer/pause)
+  — scale consumers to zero instead of stopping the queue; messages wait,
+  nothing is lost, and in-flight messages finish or return to the queue
+  after the 5-minute visibility timeout.
+- [Scaling consumers](https://runbooks.acme.internal/invoice-renderer/scale)
+  — safe up to 20 consumers; beyond that the invoices DB, not the worker,
+  becomes the bottleneck.
+- [Bad deploy mid-batch](https://runbooks.acme.internal/invoice-renderer/bad-deploy)
+  — roll back, then decide per message whether to replay (see Rollback).
+- [Poison message](https://runbooks.acme.internal/invoice-renderer/poison)
+  — move the message to the DLQ by hand so the rest of the queue flows,
+  then investigate it there.
 
 ## Dependencies
 
 | Dependency | Owner | If it's down |
 |---|---|---|
-| Billing queue (`invoice.requested`) | platform-team | No new work arrives; in-flight messages finish, then consumers idle. Events accumulate upstream — nothing is lost, lag SLO burns. |
-| Postgres (invoice records) | data-team | Processing fails and messages are redelivered with backoff; after the retry budget they land in the DLQ for replay. |
-| Object store (PDFs) | platform-team | Same as Postgres: retry with backoff, then DLQ. Do not ack messages whose PDF was not stored. |
-| Template service | billing-team | Rendering fails for new template versions only; pin the previous template version via config to keep processing. |
-| Notification service (downstream) | comms-team | `invoice.issued` events queue up downstream; invoice-worker itself is unaffected. |
+| invoice-jobs queue | platform-team | nothing is consumed; producers buffer and publishes fail at their end; no data loss while the queue keeps messages (7-day retention) |
+| Documents bucket | storage-team | rendering succeeds but the upload fails; messages are retried with backoff, lag grows, then they reach the DLQ after 8 attempts |
+| invoices DB (Postgres) | data-team | the worker stops acknowledging messages, so the queue holds them (backpressure); lag grows but nothing is lost |
+| Email sender (consumes `invoice.ready`) | messaging-team | invoices are rendered and stored, but not sent; not our alert, but customers report "no invoice" |
 
-Backpressure behaviour: consumers pull, never push. When a dependency
-is down, visibility timeouts expire and messages return to the queue;
-the worker never drops an event to keep up.
+The worker never acknowledges a message until the file is stored, the
+row is written, and `invoice.ready` is published. Any dependency outage
+therefore shows up as lag, not as lost invoices.
 
 ## Rollback
 
-Deploys are rolling; consumers drain in-flight messages before
-stopping. To roll back the most recent deploy:
+Rolling back the binary is not the whole job for a worker, because
+messages outlive deploys.
 
-1. Pause consumption first if the bad release is corrupting output
-   ([pause runbook](https://runbooks.acme.internal/invoice-worker/pause)) —
-   a paused queue loses nothing, a bad renderer creates repair work.
-2. Open the [deploy pipeline](https://deploy.acme.internal/invoice-worker)
-   and select the previous successful release; click
-   **Rollback to this release** and confirm.
-3. Resume consumption and watch lag drain on the overview dashboard.
-   Expect a throughput spike while the backlog clears; that is normal.
+1. Scale consumers to zero (Pausing consumption runbook) so no more
+   messages go through the bad version.
+2. Roll back in the [deploy pipeline](https://deploy.acme.internal/invoice-renderer):
+   select the previous successful release and confirm.
+3. Scale consumers back up and watch the oldest-message age fall.
+4. Messages the bad version already acknowledged are not retried. Use
+   the per-message outcomes dashboard to list them by time range, and
+   replay the affected requests from the request archive if their output
+   was wrong.
 
-Caveats: rollback does not un-process messages. Events the bad
-release already acked stay acked — find them via the
-`invoice.issued` audit log and repair or re-issue as needed.
-Message-format changes ship expand-only (new fields optional, old
-fields kept for one release), so the previous release can always
-consume events produced during the bad deploy; never roll back a
-message schema by hand during an incident. Processing is idempotent
-on `invoice_id`: replaying an event re-renders the same PDF and
-does not double-issue, which is what makes DLQ replay safe.
+Message format: producers and this worker change the message schema
+only in a backwards-compatible way (new optional fields only), so the
+previous release can read anything the new release's producers send.
+If a release changed the format, roll back the producer first. Rendering
+is idempotent by invoice ID, so replaying a message overwrites the same
+file and row rather than creating a duplicate invoice; `invoice.ready`
+may be published twice, and the email sender deduplicates on invoice ID.
 
 ## Escalation
 
-- Primary on-call: [billing-team rotation](https://paging.acme.internal/rotations/billing)
+- Primary on-call: [billing-platform rotation](https://paging.acme.internal/rotations/billing-platform)
   — page via the paging tool; do not message individuals directly.
 - No ack in 15 minutes → page the secondary on the same rotation.
-- Still no response in 30 minutes, or lag > 4 h and rising →
-  escalate to the billing engineering manager via the paging tool's
-  escalation policy.
-- Team channel: `#billing-oncall`. Post status updates there every
-  30 minutes during a page-worthy incident.
+- Lag over 2 hours, or invoices sent with wrong amounts → escalate to the
+  billing engineering manager via the paging tool's escalation policy.
+- Team channel: `#billing-oncall`. Post status every 30 minutes during a
+  page-worthy incident.
 
 ## Known failure modes
 
-- **Poison message:** one malformed event crashes or errors every
-  consumer that picks it up; lag grows while throughput looks almost
-  normal. First check: redelivery panel on the queue dashboard;
-  mitigation is the poison-message runbook (quarantine to DLQ, then
-  fix the producer).
-- **Up but not progressing:** consumers heartbeat fine but throughput
-  is zero — usually a downstream connection pool exhausted silently.
-  First check: downstream stores dashboard; mitigation is usually
-  restarting consumers after the dependency recovers.
-- **Duplicate delivery after a deploy:** visibility timeout shorter
-  than render time under load causes redelivery mid-processing.
-  Idempotency on `invoice_id` makes this harmless but wasteful;
-  first check render-time p95 vs. the visibility timeout.
-- **Bad PDF template:** every invoice renders with broken layout but
-  processing "succeeds", so no alert fires on errors. First check:
-  template version in recent config changes; pin the previous
-  version, then re-issue affected invoices from the audit log.
-- **Monthly billing spike:** lag grows 10x for ~1 h on the first
-  business day. Expected; scale consumers per the scaling runbook
-  if lag passes 30 min.
-
-## Deploying
-
-Continuous deployment from `main`; every merge rolls out to
-consumers automatically, draining in-flight messages first. Deploys
-pause automatically when InvoiceWorkerNoProgress is firing. Manual
-deploys and rollbacks:
-[deploy pipeline](https://deploy.acme.internal/invoice-worker).
+- **Up but not progressing:** a consumer holds a lock it never releases,
+  or waits on a stuck DB connection. Health checks pass, the queue
+  grows, InvoiceNoProgress fires. First check: consume rate on the
+  overview dashboard; restarting consumers is safe because unacknowledged
+  messages return to the queue.
+- **Poison message:** one malformed request crashes the renderer, goes
+  back to the queue, and crashes the next consumer, over and over. Other
+  messages slow down behind it. First check: retries per message ID on
+  the outcomes dashboard; then the Poison message runbook.
+- **Duplicate delivery:** the queue delivers at least once, so after a
+  consumer restart some messages are processed twice. That is expected
+  and harmless because rendering is idempotent by invoice ID. It is only
+  an incident if customers receive two different invoices for one order.
+- **Month-end surge:** request volume is about 10x normal on the last
+  business day of the month. Lag rises for an hour or two and recovers.
+  Scale consumers before that day rather than paging on it.
 
 ## Capacity and limits
 
-Sustained load tested to 5x the monthly billing spike. First
-saturation point is Postgres write throughput, then object-store
-request rate. Consumer count is capped by queue partition count —
-scaling past it adds idle consumers, not throughput.
-
-## Feature flags
-
-- `invoice_worker_pause` — stops consumption without a deploy; the
-  queue holds events. Fastest mitigation for corrupting output.
-- `invoice_template_v2` — kill switch for the new PDF template;
-  flipping off reverts rendering within a minute.
-
-## Recent changes
-
-Recent deploys and config changes:
-[deploy history](https://deploy.acme.internal/invoice-worker/history).
-Start there for "what changed?" before reading code.
+Each consumer renders about 5 invoices per second. The first limit is
+invoices DB write throughput at about 20 consumers; the queue itself is
+not a constraint at our volume.

@@ -89,7 +89,8 @@ class TestExamples(unittest.TestCase):
         self.assertTrue(result["valid"], result["errors"])
         self.assertEqual(result["errors"], [])
         self.assertEqual(result["warnings"], [])
-        self.assertEqual(result["last_reviewed"], "2026-12-14")
+        self.assertEqual(result["last_reviewed"], "2026-12-01")
+        self.assertIn("Known failure modes", result["sections_present"])
 
     def test_minimal_is_valid(self):
         text = (REPO_DIR / "examples/minimal/ONCALL.md").read_text()
