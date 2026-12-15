@@ -153,3 +153,4 @@ Maintained by [Aniket Kumar Tikariha](https://github.com/aniketatgithub), a prod
 - [shardeval](https://github.com/aniketatgithub/shardeval) — shard your own evals: measure the FULL vs SHARDED accuracy drop from multi-turn task sharding, with a CI gate.
 - [camelguard](https://github.com/aniketatgithub/camelguard) — CaMeL-style capability runtime for MCP agents: plan-then-execute with provenance tags so untrusted tool output cannot steer control flow.
 - [compactionguard](https://github.com/aniketatgithub/compactionguard) — never lose a constraint to context compaction: preserve-instructions, recoverable store, post-compaction re-injection, retention audit.
+- [conformal-gate](https://github.com/aniketatgithub/conformal-gate) — split-conformal emit/abstain gate for LLM judges, with a stated marginal error bound
