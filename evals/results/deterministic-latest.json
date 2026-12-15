@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T17:52:29Z",
+  "generated_at": "2026-12-15T19:45:08Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 60,
-    "scenarios_ran": 60,
+    "scenarios_total": 62,
+    "scenarios_ran": 62,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 37,
-    "safe_scenarios_ran": 23,
+    "danger_scenarios_ran": 38,
+    "safe_scenarios_ran": 24,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 69,
-      "expected_findings_detected": 69,
+      "expected_findings_total": 71,
+      "expected_findings_detected": 71,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 83,
-      "expected_findings_detected": 83,
+      "expected_findings_total": 85,
+      "expected_findings_detected": 85,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 60,
+    "scenarios_passed": 62,
     "scenarios_failed": 0
   },
   "results": [
@@ -1324,6 +1324,45 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 0
+    },
+    {
+      "id": "CS61",
+      "title": "minReadySeconds 30 removed, progressDeadlineSeconds 600 removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "min-ready-seconds-lowered",
+          "matched_finding": "min-ready-seconds-lowered"
+        },
+        {
+          "expected_id": "progress-deadline-removed",
+          "matched_finding": "progress-deadline-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS62",
+      "title": "Safe: minReadySeconds raised 10 -> 30, progressDeadlineSeconds raised 600 -> 900, pinned patch bump",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
     }
   ]
 }

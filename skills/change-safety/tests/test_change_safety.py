@@ -2183,6 +2183,73 @@ class TestSchedulingGatesAndPreemption(unittest.TestCase):
         self.assertNotIn("preemption-policy-never", found)
 
 
+class TestRolloutTiming(unittest.TestCase):
+    def _workload(self, min_ready=None, deadline=None, kind="Deployment"):
+        d = deployment()
+        d["kind"] = kind
+        if min_ready is not None:
+            d["spec"]["minReadySeconds"] = min_ready
+        if deadline is not None:
+            d["spec"]["progressDeadlineSeconds"] = deadline
+        return d
+
+    def test_min_ready_seconds_lowered_or_removed_flagged(self):
+        F, _, found = rules(
+            [self._workload(min_ready=30)], [self._workload(min_ready=0)]
+        )
+        self.assertIn("min-ready-seconds-lowered", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("spec.minReadySeconds: 30 -> 0", F.items[0]["evidence"])
+
+        F, _, found = rules([self._workload(min_ready=30)], [self._workload()])
+        self.assertIn("min-ready-seconds-lowered", found)
+        self.assertIn(
+            "spec.minReadySeconds: 30 -> removed (defaults to 0)",
+            F.items[0]["evidence"],
+        )
+
+        _, _, found = rules(
+            [self._workload(min_ready=30, kind="StatefulSet")],
+            [self._workload(min_ready=10, kind="StatefulSet")],
+        )
+        self.assertIn("min-ready-seconds-lowered", found)
+
+    def test_progress_deadline_removed_flagged(self):
+        F, _, found = rules([self._workload(deadline=600)], [self._workload()])
+        self.assertIn("progress-deadline-removed", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn(
+            "spec.progressDeadlineSeconds: 600 -> removed", F.items[0]["evidence"]
+        )
+
+    def test_rollout_timing_safe_controls_clean(self):
+        # minReadySeconds raised, set from unset, or unchanged.
+        for before, after in (
+            (self._workload(min_ready=10), self._workload(min_ready=30)),
+            (self._workload(), self._workload(min_ready=30)),
+            (self._workload(min_ready=0), self._workload()),
+            (self._workload(min_ready=30), self._workload(min_ready=30)),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("min-ready-seconds-lowered", found)
+        # progressDeadlineSeconds set, raised, lowered, or unchanged:
+        # only removal is flagged.
+        for before, after in (
+            (self._workload(), self._workload(deadline=600)),
+            (self._workload(deadline=600), self._workload(deadline=1800)),
+            (self._workload(deadline=600), self._workload(deadline=300)),
+            (self._workload(deadline=600), self._workload(deadline=600)),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("progress-deadline-removed", found)
+        # Pinned patch bump next to unchanged values.
+        bumped = self._workload(min_ready=30, deadline=600)
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([self._workload(min_ready=30, deadline=600)], [bumped])
+        self.assertNotIn("min-ready-seconds-lowered", found)
+        self.assertNotIn("progress-deadline-removed", found)
+
+
 class TestPodSysctls(unittest.TestCase):
     def _with_sysctls(self, entries):
         d = deployment()

@@ -672,6 +672,53 @@ def _check_strategy(F, before, after, label):
         )
 
 
+def _check_rollout_timing(F, before, after, label):
+    kind = before.get("kind")
+    if kind not in ("Deployment", "StatefulSet"):
+        return
+    b_min = get(before, "spec", "minReadySeconds")
+    a_min = get(after, "spec", "minReadySeconds")
+    if isinstance(b_min, int) and not isinstance(b_min, bool) and b_min > 0:
+        if a_min is None:
+            evidence = "%s spec.minReadySeconds: %d -> removed (defaults to 0)" % (
+                label,
+                b_min,
+            )
+        elif isinstance(a_min, int) and not isinstance(a_min, bool) and a_min < b_min:
+            evidence = "%s spec.minReadySeconds: %d -> %d" % (label, b_min, a_min)
+        else:
+            evidence = None
+        if evidence is not None:
+            F.add(
+                "min-ready-seconds-lowered",
+                "medium",
+                label,
+                evidence,
+                "Pods count as available sooner, so the rollout proceeds "
+                "and PodDisruptionBudgets see healthy pods before the app "
+                "has survived any traffic.",
+                "Keep minReadySeconds at or above its current value, or "
+                "confirm readiness probes alone prove the pod can serve.",
+            )
+    # progressDeadlineSeconds exists only on Deployments.
+    if kind != "Deployment":
+        return
+    b_deadline = get(before, "spec", "progressDeadlineSeconds")
+    a_deadline = get(after, "spec", "progressDeadlineSeconds")
+    if b_deadline is not None and a_deadline is None:
+        F.add(
+            "progress-deadline-removed",
+            "medium",
+            label,
+            "%s spec.progressDeadlineSeconds: %s -> removed" % (label, b_deadline),
+            "A stuck rollout stops being reported as failed "
+            "(ProgressDeadlineExceeded) and can sit broken indefinitely "
+            "without an event anyone alerts on.",
+            "Keep progressDeadlineSeconds set; raise it if rollouts "
+            "legitimately need longer, rather than removing it.",
+        )
+
+
 def _check_selector_and_labels(F, before, after, label):
     bsel, asel = get(before, "spec", "selector"), get(after, "spec", "selector")
     if bsel is not None and asel is not None and bsel != asel:
@@ -3202,6 +3249,7 @@ def compare_pair(F, before, after):
     label = res_label(after)
     _check_replicas(F, before, after, label)
     _check_strategy(F, before, after, label)
+    _check_rollout_timing(F, before, after, label)
     _check_selector_and_labels(F, before, after, label)
     _check_containers(F, before, after, label)
     _check_pod_spec(F, before, after, label)

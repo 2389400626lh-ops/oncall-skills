@@ -23,6 +23,8 @@ one level — several mediums landing together is not a medium change.
 | `replicas-drastic-increase` | medium | Tripling replicas triples load on downstreams (DB connections, API quotas) and the bill. |
 | `strategy-max-unavailable-100` | critical/high | A rolling update allowed to take every replica down at once is a restart with extra steps. |
 | `strategy-max-unavailable-high`, `strategy-recreate` | medium/high | Same failure, smaller dose: Recreate guarantees a gap; >50% unavailable gambles on remaining capacity. |
+| `min-ready-seconds-lowered` | medium | `spec.minReadySeconds` decreased, or removed where it was set above 0 (unset defaults to 0) on a Deployment/StatefulSet: pods count as available sooner, so the rollout proceeds and PodDisruptionBudgets see healthy pods before the app has survived any traffic. Raising it, or setting it where unset, stays clean. |
+| `progress-deadline-removed` | medium | `spec.progressDeadlineSeconds` removed where it was set on a Deployment: a stuck rollout stops being reported as failed (`ProgressDeadlineExceeded`) and can sit broken indefinitely without an event anyone alerts on. Setting, raising, lowering, or leaving it unchanged stays clean. |
 | `selector-change` | critical | Deployment/StatefulSet selectors are immutable; the apply fails mid-change or pods are orphaned from their controller. |
 | `selector-label-mismatch` | critical | Selector does not match template labels: rejected by the API server, or pods never adopted. |
 | `service-selector-change`, `service-selector-no-endpoints` | critical | A Service selecting labels no pod carries has zero endpoints — every request fails while pods look healthy. Classic "everything is green, nothing works". |

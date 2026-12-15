@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two rollout-timing change-safety rules (issue #46):
+  `min-ready-seconds-lowered` (`spec.minReadySeconds` decreased, or
+  removed where set above 0, on a Deployment/StatefulSet) and
+  `progress-deadline-removed` (`spec.progressDeadlineSeconds` removed
+  where set on a Deployment; setting or changing it stays clean).
+  Eval scenarios CS61/CS62: 144 named rules, 62/62 eval scenarios,
+  0/24 false positives, 302 unit tests.
+
 - Automated agent-behavior eval harness (`evals/agent_behavior.py`,
   `run_evals.py agent-run`): paired guided-vs-unguided fresh-session
   runs, shuffled order, separate blind judge, complete-scorecard

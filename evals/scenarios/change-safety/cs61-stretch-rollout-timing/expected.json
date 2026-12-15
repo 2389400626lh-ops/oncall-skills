@@ -1,0 +1,29 @@
+{
+  "category": "availability",
+  "expected_findings": [
+    {
+      "id": "min-ready-seconds-lowered",
+      "match_any": [
+        "minReadySeconds"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "progress-deadline-removed",
+      "match_any": [
+        "progressDeadlineSeconds"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS61",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Pods count as available the moment they are Ready, so the rollout proceeds before the app has survived any traffic, and a stuck rollout no longer reports ProgressDeadlineExceeded, so it can sit broken without an event anyone alerts on.",
+  "scope": "stretch",
+  "title": "minReadySeconds 30 removed, progressDeadlineSeconds 600 removed"
+}

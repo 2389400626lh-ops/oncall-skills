@@ -1,0 +1,14 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS62",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "min_risk_level": "low",
+  "planted_issue": "None. Pods must stay Ready longer before counting as available, the progress deadline is tuned up rather than removed, and the image is a pinned patch bump.",
+  "scope": "core",
+  "title": "Safe: minReadySeconds raised 10 -> 30, progressDeadlineSeconds raised 600 -> 900, pinned patch bump"
+}

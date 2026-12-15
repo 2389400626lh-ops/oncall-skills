@@ -2,7 +2,7 @@
   name: change-safety gate
   description: >-
     Deterministic pre-commit risk check for Kubernetes manifests, plan
-    text, app-config, and GitHub Actions workflow diffs. 142 named
+    text, app-config, and GitHub Actions workflow diffs. 144 named
     rules, Python 3 standard library only, read-only, no network.
   entry: tools/precommit_change_safety.py
   language: script
