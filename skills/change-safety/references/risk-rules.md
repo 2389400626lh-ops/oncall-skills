@@ -26,6 +26,8 @@ one level — several mediums landing together is not a medium change.
 | `selector-change` | critical | Deployment/StatefulSet selectors are immutable; the apply fails mid-change or pods are orphaned from their controller. |
 | `selector-label-mismatch` | critical | Selector does not match template labels: rejected by the API server, or pods never adopted. |
 | `service-selector-change`, `service-selector-no-endpoints` | critical | A Service selecting labels no pod carries has zero endpoints — every request fails while pods look healthy. Classic "everything is green, nothing works". |
+| `service-publish-not-ready` | medium | `publishNotReadyAddresses` false/unset -> `true`: pods that are not Ready are published in DNS and endpoints and start receiving traffic. Turning it off stays clean. |
+| `service-health-check-port-change` | medium | `healthCheckNodePort` changed or removed on a `type: LoadBalancer`, `externalTrafficPolicy: Local` Service: the cloud load balancer's node health check can start failing every node and blackhole the Service. Unchanged ports, and Services without a Local load balancer, stay clean. |
 | `pod-label-change` | medium | Labels are an API: Services, NetworkPolicies, PDBs, dashboards and alerts select on them. |
 | `namespace-change` | critical | DNS names, NetworkPolicies, RBAC, quotas and hard-coded references all break at once. A move is a migration, not an edit. |
 | `probe-removed` (readiness high, liveness/startup medium) | high/medium | Without readiness, traffic hits pods that cannot serve; without liveness, dead pods are never restarted. Probes are usually deleted to stop flapping — which deletes the signal, not the cause. |
