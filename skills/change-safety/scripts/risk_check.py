@@ -1448,6 +1448,41 @@ def _check_pod_spec(F, before, after, label):
             "Keep hostUsers: false unless the workload requires host UID/GID "
             "mapping or a feature unsupported in user namespaces.",
         )
+
+    # schedulingGates: a new gate keeps new pods Pending until a
+    # controller removes it. Removing a gate lets pods schedule: clean.
+    def _gates(ps):
+        return {
+            g.get("name")
+            for g in ps.get("schedulingGates") or []
+            if isinstance(g, dict) and g.get("name")
+        }
+
+    added_gates = sorted(_gates(aps) - _gates(bps))
+    if added_gates:
+        F.add(
+            "scheduling-gate-added",
+            "medium",
+            label,
+            "%s schedulingGates added: %s" % (label, ", ".join(added_gates)),
+            "New pods stay Pending until a controller removes the gate; if "
+            "nothing does, the rollout stalls with no error.",
+            "Confirm the controller that removes %s runs in this cluster "
+            "before shipping the gate." % ", ".join(added_gates),
+        )
+    # preemptionPolicy: unset means PreemptLowerPriority.
+    b_preempt = bps.get("preemptionPolicy")
+    if aps.get("preemptionPolicy") == "Never" and b_preempt != "Never":
+        F.add(
+            "preemption-policy-never",
+            "medium",
+            label,
+            "%s preemptionPolicy: %s -> Never" % (label, b_preempt or "unset"),
+            "The workload can no longer preempt lower-priority pods, so under "
+            "node pressure its new pods may stay Pending.",
+            "Keep the default PreemptLowerPriority unless the workload must "
+            "never evict others, and confirm there is spare capacity.",
+        )
     # dnsPolicy: unset means ClusterFirst. Only flag leaving the
     # ClusterFirst family; removing an explicit ClusterFirst is a no-op.
     b_dns = bps.get("dnsPolicy") or "ClusterFirst"

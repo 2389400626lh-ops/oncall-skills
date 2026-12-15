@@ -2052,6 +2052,69 @@ class TestHostUsersWeakened(unittest.TestCase):
         self.assertNotIn("host-users-weakened", found)
 
 
+class TestSchedulingGatesAndPreemption(unittest.TestCase):
+    def _pod(self, gates=None, preemption=None):
+        d = deployment()
+        ps = d["spec"]["template"]["spec"]
+        if gates is not None:
+            ps["schedulingGates"] = [{"name": g} for g in gates]
+        if preemption is not None:
+            ps["preemptionPolicy"] = preemption
+        return d
+
+    def test_scheduling_gate_added_flagged(self):
+        F, _, found = rules([self._pod()], [self._pod(gates=["example.com/quota"])])
+        self.assertIn("scheduling-gate-added", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("example.com/quota", F.items[0]["evidence"])
+
+        _, _, found = rules(
+            [self._pod(gates=["example.com/quota"])],
+            [self._pod(gates=["example.com/quota", "example.com/approval"])],
+        )
+        self.assertIn("scheduling-gate-added", found)
+
+    def test_preemption_policy_never_flagged(self):
+        F, _, found = rules([self._pod()], [self._pod(preemption="Never")])
+        self.assertIn("preemption-policy-never", found)
+        self.assertEqual(F.items[0]["severity"], "medium")
+        self.assertIn("unset -> Never", F.items[0]["evidence"])
+
+        F, _, found = rules(
+            [self._pod(preemption="PreemptLowerPriority")],
+            [self._pod(preemption="Never")],
+        )
+        self.assertIn("preemption-policy-never", found)
+        self.assertIn("PreemptLowerPriority -> Never", F.items[0]["evidence"])
+
+    def test_scheduling_safe_controls_clean(self):
+        _, _, found = rules([self._pod(gates=["example.com/quota"])], [self._pod()])
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._pod(gates=["example.com/quota"])],
+            [self._pod(gates=["example.com/quota"])],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._pod(preemption="Never")],
+            [self._pod(preemption="PreemptLowerPriority")],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules([self._pod(preemption="Never")], [self._pod()])
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._pod(preemption="Never")], [self._pod(preemption="Never")]
+        )
+        self.assertEqual(found, set())
+        bumped = self._pod(gates=["example.com/quota"], preemption="Never")
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules(
+            [self._pod(gates=["example.com/quota"], preemption="Never")], [bumped]
+        )
+        self.assertNotIn("scheduling-gate-added", found)
+        self.assertNotIn("preemption-policy-never", found)
+
+
 class TestPodSysctls(unittest.TestCase):
     def _with_sysctls(self, entries):
         d = deployment()
