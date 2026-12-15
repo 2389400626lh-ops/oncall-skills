@@ -1616,3 +1616,100 @@ class TestReadOnlyRootAndPullSecrets(unittest.TestCase):
             [self._with({"imagePullSecrets": both})],
         )
         self.assertEqual(found, set())
+
+
+class TestHostPortAndRunAsNonRoot(unittest.TestCase):
+    def _with_ports(self, ports):
+        d = deployment()
+        container(d)["ports"] = ports
+        return d
+
+    def _with_sc(self, pod_value="unset", container_value="unset"):
+        d = deployment()
+        if pod_value != "unset":
+            pod_sc(d)["runAsNonRoot"] = pod_value
+        if container_value != "unset":
+            container(d)["securityContext"] = {"runAsNonRoot": container_value}
+        return d
+
+    def test_host_port_added_or_changed_flagged(self):
+        _, _, found = rules(
+            [deployment()],
+            [self._with_ports([{"containerPort": 8080, "hostPort": 30080}])],
+        )
+        self.assertIn("host-port-binding", found)
+        # Changing an existing hostPort value fires too.
+        _, _, found = rules(
+            [self._with_ports([{"containerPort": 8080, "hostPort": 30080}])],
+            [self._with_ports([{"containerPort": 8080, "hostPort": 30081}])],
+        )
+        self.assertIn("host-port-binding", found)
+
+    def test_host_port_removed_unchanged_and_pinned_bump_clean(self):
+        bound = [{"containerPort": 8080, "hostPort": 30080}]
+        _, _, found = rules([self._with_ports(bound)], [deployment()])
+        self.assertEqual(found, set())
+        _, _, found = rules([self._with_ports(bound)], [self._with_ports(bound)])
+        self.assertEqual(found, set())
+        bumped = self._with_ports(bound)
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([self._with_ports(bound)], [bumped])
+        self.assertNotIn("host-port-binding", found)
+
+    def test_run_as_non_root_weakening_flagged(self):
+        # Container level: true -> false, and true -> removed.
+        _, _, found = rules(
+            [self._with_sc(container_value=True)],
+            [self._with_sc(container_value=False)],
+        )
+        self.assertIn("run-as-non-root-weakened", found)
+        _, _, found = rules([self._with_sc(container_value=True)], [deployment()])
+        self.assertIn("run-as-non-root-weakened", found)
+        # Pod level: true -> false, and true -> removed.
+        _, _, found = rules(
+            [self._with_sc(pod_value=True)], [self._with_sc(pod_value=False)]
+        )
+        self.assertIn("run-as-non-root-weakened", found)
+        _, _, found = rules([self._with_sc(pod_value=True)], [deployment()])
+        self.assertIn("run-as-non-root-weakened", found)
+        # An explicit container false overrides a pod true.
+        _, _, found = rules(
+            [self._with_sc(pod_value=True)],
+            [self._with_sc(pod_value=True, container_value=False)],
+        )
+        self.assertIn("run-as-non-root-weakened", found)
+
+    def test_run_as_non_root_other_level_still_sets_it_clean(self):
+        # Pod guarantee removed, container still sets it.
+        _, _, found = rules(
+            [self._with_sc(pod_value=True, container_value=True)],
+            [self._with_sc(container_value=True)],
+        )
+        self.assertEqual(found, set())
+        # Container guarantee removed, pod still sets it.
+        _, _, found = rules(
+            [self._with_sc(pod_value=True, container_value=True)],
+            [self._with_sc(pod_value=True)],
+        )
+        self.assertEqual(found, set())
+        # Pod set false, container true: effective setting unchanged.
+        _, _, found = rules(
+            [self._with_sc(pod_value=True, container_value=True)],
+            [self._with_sc(pod_value=False, container_value=True)],
+        )
+        self.assertEqual(found, set())
+
+    def test_run_as_non_root_strengthening_and_unchanged_clean(self):
+        _, _, found = rules(
+            [self._with_sc(pod_value=False)], [self._with_sc(pod_value=True)]
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_sc(container_value=False)],
+            [self._with_sc(container_value=True)],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_sc(pod_value=True)], [self._with_sc(pod_value=True)]
+        )
+        self.assertEqual(found, set())

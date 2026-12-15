@@ -1,0 +1,25 @@
+{
+  "id": "CS47",
+  "title": "hostPort binding added, runAsNonRoot true -> false",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "runtime-behavior",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The container port gains a hostPort, binding it directly on every node the pod lands on and bypassing the Service, and the pod-level runAsNonRoot guarantee is dropped, so the next image change can silently run as UID 0.",
+  "expected_findings": [
+    {
+      "id": "host-port-binding",
+      "match_any": ["hostPort"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "run-as-non-root-weakened",
+      "match_any": ["runAsNonRoot"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

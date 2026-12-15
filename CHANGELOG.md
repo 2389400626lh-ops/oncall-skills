@@ -11,6 +11,10 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Host-port and non-root rules (`host-port-binding`,
+  `run-as-non-root-weakened`) with eval scenarios CS47/CS48:
+  121 named rules, 48/48 eval scenarios, 0/15 false positives,
+  246 unit tests.
 - Filesystem-confinement and registry-credential rules
   (`readonly-root-filesystem-weakened`, `image-pull-secret-removed`)
   with eval scenarios CS45/CS46: 119 named rules, 46/46 eval

@@ -1,0 +1,14 @@
+{
+  "id": "CS48",
+  "title": "Safe: pinned patch bump, hostPort removed, runAsNonRoot false -> true",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "None. Pinned patch bump; the node-port binding is removed so traffic goes through the Service again, and the non-root guarantee is switched on.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}
