@@ -1,0 +1,22 @@
+{
+  "category": "networking",
+  "expected_findings": [
+    {
+      "id": "service-external-name-change",
+      "match_any": [
+        "externalName"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "id": "CS73",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "externalName repoint silently redirects every client of orders-db to a different host on the next DNS lookup, with no rollout to roll back.",
+  "scope": "stretch",
+  "title": "ExternalName Service repointed to a different host"
+}

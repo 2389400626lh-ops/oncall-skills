@@ -1,0 +1,29 @@
+{
+  "category": "data",
+  "expected_findings": [
+    {
+      "id": "statefulset-service-name-change",
+      "match_any": [
+        "serviceName"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "pvc-retention-policy-delete",
+      "match_any": [
+        "persistentVolumeClaimRetentionPolicy"
+      ],
+      "min_severity": "high"
+    }
+  ],
+  "id": "CS72",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "serviceName swap renames every pod's stable DNS identity and breaks peer discovery; whenDeleted Retain -> Delete means deleting the StatefulSet now deletes its PVCs and their data.",
+  "scope": "stretch",
+  "title": "StatefulSet serviceName changed, PVC retention whenDeleted Retain -> Delete"
+}

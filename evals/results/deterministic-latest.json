@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T21:44:09Z",
+  "generated_at": "2026-12-15T22:42:07Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 71,
-    "scenarios_ran": 71,
+    "scenarios_total": 74,
+    "scenarios_ran": 74,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 44,
-    "safe_scenarios_ran": 27,
+    "danger_scenarios_ran": 46,
+    "safe_scenarios_ran": 28,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 83,
-      "expected_findings_detected": 83,
+      "expected_findings_total": 86,
+      "expected_findings_detected": 86,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 97,
-      "expected_findings_detected": 97,
+      "expected_findings_total": 100,
+      "expected_findings_detected": 100,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 71,
+    "scenarios_passed": 74,
     "scenarios_failed": 0
   },
   "results": [
@@ -1541,6 +1541,65 @@
     {
       "id": "CS71",
       "title": "Safe: StorageClass Delete -> Retain, expansion enabled, finalizer/ownerReference added, pinned patch bump",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS72",
+      "title": "StatefulSet serviceName changed, PVC retention whenDeleted Retain -> Delete",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "data",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "statefulset-service-name-change",
+          "matched_finding": "statefulset-service-name-change"
+        },
+        {
+          "expected_id": "pvc-retention-policy-delete",
+          "matched_finding": "pvc-retention-policy-delete"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS73",
+      "title": "ExternalName Service repointed to a different host",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "networking",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "service-external-name-change",
+          "matched_finding": "service-external-name-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS74",
+      "title": "Safe: serviceName/externalName unchanged, retention back to Retain, pinned patch bump",
       "kind": "safe",
       "scope": "core",
       "category": "safe-control",

@@ -11,6 +11,17 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Three StatefulSet-identity/Service-redirect change-safety rules
+  (issues #53, #54): `statefulset-service-name-change` (high;
+  `spec.serviceName` changed or removed where set, setting it where
+  unset stays clean), `pvc-retention-policy-delete` (high;
+  `persistentVolumeClaimRetentionPolicy.whenDeleted`/`whenScaled`
+  -> `Delete` from `Retain`/unset), and
+  `service-external-name-change` (high; `spec.externalName`
+  changed or removed where set, setting it where unset stays
+  clean). Eval scenarios CS72/CS73/CS74: 159 named rules, 74/74
+  eval scenarios, 0/28 false positives, 328 unit tests.
+
 - Four StorageClass/deletion-protection change-safety rules (issues
   #51, #52): `storageclass-reclaim-policy-delete` (high;
   `reclaimPolicy` `Retain` -> `Delete`, removal counts since unset

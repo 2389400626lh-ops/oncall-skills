@@ -2650,6 +2650,142 @@ class TestDeletionProtection(unittest.TestCase):
         self.assertNotIn("owner-reference-removed", found)
 
 
+class TestStatefulSetIdentity(unittest.TestCase):
+    def _sts(self, service_name=None, retention=None, image=None):
+        d = deployment()
+        d["kind"] = "StatefulSet"
+        del d["spec"]["strategy"]
+        if service_name is not None:
+            d["spec"]["serviceName"] = service_name
+        if retention is not None:
+            d["spec"]["persistentVolumeClaimRetentionPolicy"] = retention
+        if image is not None:
+            container(d)["image"] = image
+        return d
+
+    def test_service_name_change_flagged(self):
+        for after in (self._sts(service_name="db-v2"), self._sts()):
+            F, _, found = rules([self._sts(service_name="db")], [after])
+            self.assertIn("statefulset-service-name-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["statefulset-service-name-change"], "high")
+
+    def test_retention_policy_delete_flagged(self):
+        for before, after in (
+            (
+                self._sts(retention={"whenDeleted": "Retain"}),
+                self._sts(retention={"whenDeleted": "Delete"}),
+            ),
+            (
+                self._sts(),
+                self._sts(retention={"whenScaled": "Delete"}),
+            ),
+            (
+                self._sts(retention={"whenScaled": "Retain"}),
+                self._sts(
+                    retention={"whenDeleted": "Delete", "whenScaled": "Delete"}
+                ),
+            ),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("pvc-retention-policy-delete", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["pvc-retention-policy-delete"], "high")
+
+    def test_statefulset_identity_safe_controls_clean(self):
+        for before, after in (
+            # Setting serviceName where unset stays clean.
+            (self._sts(), self._sts(service_name="db")),
+            (self._sts(service_name="db"), self._sts(service_name="db")),
+            # Returning to Retain / removing Delete stays clean.
+            (
+                self._sts(retention={"whenDeleted": "Delete"}),
+                self._sts(retention={"whenDeleted": "Retain"}),
+            ),
+            (
+                self._sts(retention={"whenScaled": "Delete"}),
+                self._sts(),
+            ),
+            (
+                self._sts(
+                    service_name="db", retention={"whenDeleted": "Retain"}
+                ),
+                self._sts(
+                    service_name="db",
+                    retention={"whenDeleted": "Retain"},
+                    image="registry.example.com/web:1.0.1",
+                ),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("statefulset-service-name-change", found)
+            self.assertNotIn("pvc-retention-policy-delete", found)
+
+    def test_identity_rules_only_fire_for_statefulset(self):
+        before = deployment()
+        before["spec"]["serviceName"] = "db"
+        before["spec"]["persistentVolumeClaimRetentionPolicy"] = {
+            "whenDeleted": "Retain"
+        }
+        after = deployment()
+        after["spec"]["serviceName"] = "db-v2"
+        after["spec"]["persistentVolumeClaimRetentionPolicy"] = {
+            "whenDeleted": "Delete"
+        }
+        _, _, found = rules([before], [after])
+        self.assertNotIn("statefulset-service-name-change", found)
+        self.assertNotIn("pvc-retention-policy-delete", found)
+
+
+class TestServiceExternalName(unittest.TestCase):
+    def _svc(self, external_name=None, labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "db", "namespace": "prod"},
+            "spec": {"type": "ExternalName", "ports": [{"port": 5432}]},
+        }
+        if external_name is not None:
+            d["spec"]["externalName"] = external_name
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_external_name_change_flagged(self):
+        for after in (
+            self._svc(external_name="db2.example.com"),
+            self._svc(),
+        ):
+            F, _, found = rules(
+                [self._svc(external_name="db.example.com")], [after]
+            )
+            self.assertIn("service-external-name-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-external-name-change"], "high")
+
+    def test_external_name_safe_controls_clean(self):
+        for before, after in (
+            # Setting it where unset (converting) stays clean.
+            (self._svc(), self._svc(external_name="db.example.com")),
+            (
+                self._svc(external_name="db.example.com"),
+                self._svc(
+                    external_name="db.example.com", labels={"team": "data"}
+                ),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-external-name-change", found)
+
+    def test_external_name_only_fires_for_service(self):
+        before = deployment()
+        before["spec"]["externalName"] = "db.example.com"
+        after = deployment()
+        after["spec"]["externalName"] = "db2.example.com"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("service-external-name-change", found)
+
+
 class TestPodSysctls(unittest.TestCase):
     def _with_sysctls(self, entries):
         d = deployment()

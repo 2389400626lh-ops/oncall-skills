@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: production
+  labels: {team: data}
+spec:
+  replicas: 3
+  serviceName: db-headless
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels: {app: db}
+  template:
+    metadata:
+      labels: {app: db}
+    spec:
+      containers:
+        - name: db
+          image: registry.example.com/db:15.4.1
+          resources:
+            requests: {cpu: "500m", memory: "1Gi"}
+            limits: {cpu: "1", memory: "2Gi"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-db
+  namespace: production
+  labels: {team: data}
+spec:
+  type: ExternalName
+  externalName: orders-db.primary.example.com
+  ports:
+    - port: 5432

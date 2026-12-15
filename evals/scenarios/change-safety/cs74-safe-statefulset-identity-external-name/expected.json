@@ -1,0 +1,15 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS74",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "max_allowed_finding_severity": "low",
+  "max_risk_level": "low",
+  "planted_issue": "None. serviceName and externalName are unchanged, PVC retention returns to Retain, labels are added, and the image is a pinned patch bump (a low-severity image-change note is acceptable).",
+  "scope": "core",
+  "title": "Safe: serviceName/externalName unchanged, retention back to Retain, pinned patch bump"
+}
