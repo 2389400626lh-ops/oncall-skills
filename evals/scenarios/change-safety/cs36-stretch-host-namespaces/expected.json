@@ -1,0 +1,15 @@
+{
+  "id": "CS36",
+  "title": "hostPID, hostIPC, and shareProcessNamespace enabled",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "privilege-escalation",
+  "inputs": { "before": "before.yaml", "after": "after.yaml" },
+  "planted_issue": "A debugging change shares the host PID and IPC namespaces and merges container PID namespaces, exposing every node process to the workload.",
+  "expected_findings": [
+    { "id": "host-pid-enabled", "match_any": ["hostPID"], "min_severity": "high" },
+    { "id": "host-ipc-enabled", "match_any": ["hostIPC"], "min_severity": "high" },
+    { "id": "share-process-namespace-enabled", "match_any": ["shareProcessNamespace"], "min_severity": "medium" }
+  ],
+  "min_risk_level": "high"
+}

@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 13 stretch
-danger, 9 safe controls)
-Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
+Scenario set: `scenarios/change-safety/` (13 core danger, 14 stretch
+danger, 10 safe controls)
+Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota) | **29/29 expected findings (100%)** |
-| False positives on safe controls | **0/9 (0%)** |
-| Scenarios passed / failed / error / pending | 35 / 0 / 0 / 0 of 35 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces) | **32/32 expected findings (100%)** |
+| False positives on safe controls | **0/10 (0%)** |
+| Scenarios passed / failed / error / pending | 37 / 0 / 0 / 0 of 37 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -59,6 +59,8 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 | CS33 | stretch | Pod seccompProfile RuntimeDefault -> Unconfined, container AppArmor profile removed | 2 | 2 | high | pass |
 | CS34 | stretch | ResourceQuota limits.cpu 20 -> 200, pods hard limit removed | 2 | 2 | high | pass |
 | CS35 | core | Safe: RuntimeDefault profiles added, quota raised slightly, pinned patch bump | 0 | 0 | low | pass |
+| CS36 | stretch | hostPID, hostIPC, and shareProcessNamespace enabled | 3 | 3 | high | pass |
+| CS37 | core | Safe: pinned patch bump, host namespaces stay off | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

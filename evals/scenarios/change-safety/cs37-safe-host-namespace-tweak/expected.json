@@ -1,0 +1,11 @@
+{
+  "id": "CS37",
+  "title": "Safe: pinned patch bump, host namespaces stay off",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": { "before": "before.yaml", "after": "after.yaml" },
+  "planted_issue": "None. Pinned patch bump with no namespace sharing.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

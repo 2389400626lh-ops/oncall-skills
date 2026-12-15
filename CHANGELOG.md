@@ -9,6 +9,13 @@ measured values at each release, reproducible with
 
 ## [Unreleased]
 
+### Added
+
+- Host-namespace change-safety rules (`host-pid-enabled`,
+  `host-ipc-enabled`, `share-process-namespace-enabled`) with eval
+  scenarios CS36/CS37: 101 named rules, 37/37 eval scenarios, 0/10
+  false positives, 218 unit tests. External contribution.
+
 ## [0.2.1] - 2026-12-15
 
 ### Added

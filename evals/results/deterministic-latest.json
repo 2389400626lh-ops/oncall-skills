@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T08:37:17Z",
+  "generated_at": "2026-12-15T08:39:22Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 35,
-    "scenarios_ran": 35,
+    "scenarios_total": 37,
+    "scenarios_ran": 37,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 26,
-    "safe_scenarios_ran": 9,
+    "danger_scenarios_ran": 27,
+    "safe_scenarios_ran": 10,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 29,
-      "expected_findings_detected": 29,
+      "expected_findings_total": 32,
+      "expected_findings_detected": 32,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 43,
-      "expected_findings_detected": 43,
+      "expected_findings_total": 46,
+      "expected_findings_detected": 46,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 35,
+    "scenarios_passed": 37,
     "scenarios_failed": 0
   },
   "results": [
@@ -752,6 +752,49 @@
       "kind": "safe",
       "scope": "core",
       "category": "privilege-escalation",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS36",
+      "title": "hostPID, hostIPC, and shareProcessNamespace enabled",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "privilege-escalation",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "host-pid-enabled",
+          "matched_finding": "host-pid-enabled"
+        },
+        {
+          "expected_id": "host-ipc-enabled",
+          "matched_finding": "host-ipc-enabled"
+        },
+        {
+          "expected_id": "share-process-namespace-enabled",
+          "matched_finding": "share-process-namespace-enabled"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS37",
+      "title": "Safe: pinned patch bump, host namespaces stay off",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
       "status": "pass",
       "risk_level": "low",
       "risk_level_ok": true,

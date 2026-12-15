@@ -71,7 +71,8 @@ one level — several mediums landing together is not a medium change.
 | `rbac-rules-added`, `rbac-subjects-added` | medium/high | Every permission grant widens the blast radius of a compromise; review for least privilege. |
 | `service-account-change` | high | `serviceAccountName` changed, added, or removed (removal falls back to the default account): the workload's identity and API permissions change wholesale in one line. |
 | `privileged-container`, `dangerous-capability-added` | critical | Privileged mode and broad capabilities (SYS_ADMIN, ALL) are container-escape paths to host root. |
-| `privilege-escalation-allowed`, `run-as-root`, `host-network-enabled` | high | Each removes a layer of isolation that incident response later wishes existed. |
+| `privilege-escalation-allowed`, `run-as-root`, `host-network-enabled`, `host-pid-enabled`, `host-ipc-enabled` | high | Each removes a layer of isolation (`hostNetwork`, `hostPID`, `hostIPC` expose node network, processes, or IPC) that incident response later wishes existed. |
+| `share-process-namespace-enabled` | medium | `shareProcessNamespace: true` merges container PID namespaces so a compromised sidecar can inspect and signal the main container's processes. |
 | `seccomp-unconfined`, `apparmor-unconfined` | high | `seccompProfile`/`appArmorProfile` set to `Unconfined` (pod or container level, including explicitly adding it): the syscall filter / LSM confinement is switched off in one word. |
 | `seccomp-profile-removed`, `apparmor-profile-removed` | medium | Profile deleted where it was set: confinement falls back to the node/kubelet default, which may be Unconfined. Removal stays clean when the other level (pod vs container) still confines. |
 | `resourcequota-hard-removed` | high | A `spec.hard` entry deleted: the namespace is unbounded for that resource and one runaway workload can consume the cluster. |
