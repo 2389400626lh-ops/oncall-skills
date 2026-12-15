@@ -421,7 +421,9 @@ def cmd_deterministic(args) -> int:
     report = {
         "eval_type": "deterministic-check",
         "generated_at": utc_now(),
-        "checker": str(checker),
+        "checker": str(checker.relative_to(REPO_DIR))
+        if checker.is_relative_to(REPO_DIR)
+        else str(checker),
         "checker_present": checker_present,
         "status": "pending" if not checker_present else "measured",
         "summary": summary,

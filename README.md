@@ -18,7 +18,7 @@ Start with `change-safety`, the flagship. Then ask your agent:
 - *"This alert is firing. Page, watch, or noise?"*
 - *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
-Proof, not promises: the change-safety checker passes **35/35 published eval scenarios** (14/14 core findings, 29/29 stretch findings, **0/9 false positives** on safe controls), and **213 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
+Proof, not promises: the change-safety checker passes **35/35 published eval scenarios** (14/14 core findings, 29/29 stretch findings, **0/9 false positives** on safe controls), and **215 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
 Listed in [Build with Claude](https://github.com/davepoon/buildwithclaude) and on [skills.sh](https://skills.sh/aniketatgithub/oncall-skills).
 
@@ -66,7 +66,7 @@ Real output (abridged — the full JSON carries evidence, message, and remediati
 exit=2
 ```
 
-That exit code is the point: wire `--fail-on high` into CI and the dangerous change stops before merge, whoever — or whatever — wrote it. More end-to-end runs with real output: [docs/examples.md](docs/examples.md).
+That exit code is the point: wire `--fail-on high` into CI and the dangerous change stops before merge, whoever — or whatever — wrote it. More end-to-end runs with real output: [docs/examples.md](docs/examples.md). If that verdict would have stopped a page for you, a star helps other on-call engineers find this before their 3 a.m., not after.
 
 ## Install
 
@@ -135,12 +135,12 @@ python3 tools/validate_oncall.py path/to/ONCALL.md
 
 ## Evals
 
-[evals/](evals/) holds the methodology, 26 change-safety scenarios, 6 agent-behavior rubrics (guided-vs-unguided runs not yet published — see EVALS.md), and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
+[evals/](evals/) holds the methodology, 35 change-safety scenarios, 6 agent-behavior rubrics (guided-vs-unguided runs not yet published — see EVALS.md), and the runner; [EVALS.md](evals/EVALS.md) publishes results and known gaps.
 
 ## Contributing
 
-New rules, scenarios, and skills welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), or start from a [good first issue](https://github.com/aniketatgithub/oncall-skills/labels/good%20first%20issue). Every check needs a test; every eval claim needs a reproducible run. Questions and war stories: [Discussions](https://github.com/aniketatgithub/oncall-skills/discussions).
+New rules, scenarios, and skills welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), or start from a [good first issue](https://github.com/aniketatgithub/oncall-skills/labels/good%20first%20issue). Every check needs a test; every eval claim needs a reproducible run. Questions and war stories: [Discussions](https://github.com/aniketatgithub/oncall-skills/discussions). Stuck? [docs/troubleshooting.md](docs/troubleshooting.md). How it is built and versioned: [docs/architecture.md](docs/architecture.md), [CHANGELOG.md](CHANGELOG.md), [docs/RELEASING.md](docs/RELEASING.md).
 
 Maintained by [Aniket Kumar Tikariha](https://github.com/aniketatgithub), a production engineer. MIT licensed.
 
-**Follow along:** Watch → *Releases only* ([releases](https://github.com/aniketatgithub/oncall-skills/releases)) for new rules and eval results (v0.2 brings agent-behavior eval numbers — guided vs. unguided runs, published either way). Ran the checker on a real change? [Post a change the checker caught (or missed)](https://github.com/aniketatgithub/oncall-skills/discussions/10) — real artifacts become new rules. If this would have stopped a page for you, a star helps other on-call engineers find it.
+**Follow along:** Watch → *Releases only* ([releases](https://github.com/aniketatgithub/oncall-skills/releases)) for new rules and eval results (next: agent-behavior eval numbers — guided vs. unguided runs, published either way). Ran the checker on a real change? [Post a change the checker caught (or missed)](https://github.com/aniketatgithub/oncall-skills/discussions/10) — real artifacts become new rules. If this would have stopped a page for you, a star helps other on-call engineers find it.
