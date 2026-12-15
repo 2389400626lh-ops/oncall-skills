@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Topology-spread and graceful-shutdown rules
+  (`topology-spread-removed`, `topology-spread-schedule-anyway`,
+  `topology-spread-max-skew-raised`, `termination-grace-period-cut`,
+  `prestop-hook-removed`) with eval scenarios CS41/CS42: 114 named
+  rules, 42/42 eval scenarios, 0/12 false positives, 233 unit tests.
+
 - LimitRange rules (`limitrange-entry-removed`, `limitrange-max-removed`,
   `limitrange-max-blowup`, `limitrange-default-removed`) and pod-spec
   field rules (`dns-policy-change`, `runtime-class-change`,

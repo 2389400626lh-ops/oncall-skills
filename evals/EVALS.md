@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 16 stretch
-danger, 11 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 17 stretch
+danger, 12 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields) | **38/38 expected findings (100%)** |
-| False positives on safe controls | **0/11 (0%)** |
-| Scenarios passed / failed / error / pending | 40 / 0 / 0 / 0 of 40 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown) | **43/43 expected findings (100%)** |
+| False positives on safe controls | **0/12 (0%)** |
+| Scenarios passed / failed / error / pending | 42 / 0 / 0 / 0 of 42 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -64,6 +64,8 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS38 | stretch | LimitRange max.cpu 2 -> 16, memory ceiling and defaults removed | 3 | 3 | high | pass |
 | CS39 | stretch | dnsPolicy ClusterFirst -> Default, runtimeClassName and priorityClassName removed | 3 | 3 | high | pass |
 | CS40 | core | Safe: pinned patch bump, pod-spec fields unchanged, LimitRange ceiling raised slightly | 0 | 0 | low | pass |
+| CS41 | stretch | Zone spread constraint removed, hostname spread weakened, grace period 60 -> 5, preStop hook removed | 5 | 5 | high | pass |
+| CS42 | core | Safe: pinned patch bump, grace period 60 -> 45, maxSkew 1 -> 2, spread constraints and preStop unchanged | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

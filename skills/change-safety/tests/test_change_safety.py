@@ -1399,3 +1399,78 @@ class TestPodSpecFields(unittest.TestCase):
         }
         _, _, found = rules([self._with(fields)], [self._with(fields)])
         self.assertEqual(found, set())
+
+
+class TestTopologySpreadAndShutdown(unittest.TestCase):
+    def _with(self, fields, prestop=False):
+        d = deployment()
+        d["spec"]["template"]["spec"].update(fields)
+        if prestop:
+            container(d)["lifecycle"] = {
+                "preStop": {"exec": {"command": ["/bin/sh", "-c", "sleep 10"]}}
+            }
+        return d
+
+    def _spread(self, key="topology.kubernetes.io/zone", skew=1, when="DoNotSchedule"):
+        return [{"maxSkew": skew, "topologyKey": key, "whenUnsatisfiable": when}]
+
+    def test_topology_spread_entry_removed_flagged(self):
+        before = self._with({"topologySpreadConstraints": self._spread()})
+        _, _, found = rules([before], [deployment()])
+        self.assertIn("topology-spread-removed", found)
+
+    def test_topology_spread_schedule_anyway_flagged(self):
+        before = self._with({"topologySpreadConstraints": self._spread()})
+        for after_entry in (
+            self._spread(when="ScheduleAnyway"),
+            [{"maxSkew": 1, "topologyKey": "topology.kubernetes.io/zone"}],
+        ):
+            with self.subTest(after=after_entry):
+                after = self._with({"topologySpreadConstraints": after_entry})
+                _, _, found = rules([before], [after])
+                self.assertIn("topology-spread-schedule-anyway", found)
+
+    def test_topology_spread_max_skew_sharp_raise_flagged(self):
+        before = self._with({"topologySpreadConstraints": self._spread(skew=1)})
+        after = self._with({"topologySpreadConstraints": self._spread(skew=10)})
+        _, _, found = rules([before], [after])
+        self.assertIn("topology-spread-max-skew-raised", found)
+
+    def test_termination_grace_period_sharp_cut_flagged(self):
+        before = self._with({"terminationGracePeriodSeconds": 60})
+        for after_value in (0, 5):
+            with self.subTest(after=after_value):
+                after = self._with({"terminationGracePeriodSeconds": after_value})
+                _, _, found = rules([before], [after])
+                self.assertIn("termination-grace-period-cut", found)
+        # Unset means the 30s default, so setting 5 from unset fires too.
+        _, _, found = rules(
+            [deployment()], [self._with({"terminationGracePeriodSeconds": 5})]
+        )
+        self.assertIn("termination-grace-period-cut", found)
+
+    def test_prestop_hook_removed_flagged(self):
+        before = self._with({}, prestop=True)
+        _, _, found = rules([before], [deployment()])
+        self.assertIn("prestop-hook-removed", found)
+        _, _, added = rules([deployment()], [before])
+        self.assertEqual(added, set())
+
+    def test_small_trims_and_unchanged_clean(self):
+        fields = {
+            "topologySpreadConstraints": self._spread(skew=1),
+            "terminationGracePeriodSeconds": 60,
+        }
+        after_fields = {
+            "topologySpreadConstraints": self._spread(skew=2),
+            "terminationGracePeriodSeconds": 45,
+        }
+        _, _, found = rules(
+            [self._with(fields, prestop=True)],
+            [self._with(after_fields, prestop=True)],
+        )
+        self.assertEqual(found, set())
+        _, _, unchanged = rules(
+            [self._with(fields, prestop=True)], [self._with(fields, prestop=True)]
+        )
+        self.assertEqual(unchanged, set())

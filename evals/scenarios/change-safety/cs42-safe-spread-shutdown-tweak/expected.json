@@ -1,0 +1,14 @@
+{
+  "id": "CS42",
+  "title": "Safe: pinned patch bump, grace period 60 -> 45, maxSkew 1 -> 2, spread constraints and preStop unchanged",
+  "kind": "safe",
+  "scope": "core",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "None. Pinned patch bump; small grace-period trim and maxSkew tuning stay within the guardrails; DoNotSchedule constraints and the preStop hook are kept.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

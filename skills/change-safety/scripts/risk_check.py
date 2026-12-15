@@ -775,6 +775,18 @@ def _check_containers(F, before, after, label):
                 "A declared container port disappears; Services/probes may target it.",
                 "Check Service targetPort and probe ports against the new list.",
             )
+        if get(b, "lifecycle", "preStop") and not get(a, "lifecycle", "preStop"):
+            F.add(
+                "prestop-hook-removed",
+                "medium",
+                label,
+                "%s container %r lifecycle.preStop hook removed" % (label, name),
+                "The drain/deregistration step that ran before SIGTERM "
+                "disappears: endpoints may keep routing to a pod that is "
+                "already shutting down.",
+                "Keep the preStop hook, or confirm the app drains itself "
+                "on SIGTERM within the grace period.",
+            )
 
 
 def _check_image(F, b, a, label, name):
@@ -1231,6 +1243,87 @@ def _check_pod_spec(F, before, after, label):
             "preemption and eviction behaviour change under node pressure.",
             "Keep system-critical classes for node/cluster-critical "
             "workloads, or confirm the demotion is intended.",
+        )
+
+    # topologySpreadConstraints: match entries by topologyKey, in order
+    # when a key repeats. whenUnsatisfiable defaults to ScheduleAnyway.
+    def _spread_entries(ps):
+        out = {}
+        for entry in ps.get("topologySpreadConstraints") or []:
+            if isinstance(entry, dict) and entry.get("topologyKey"):
+                out.setdefault(entry["topologyKey"], []).append(entry)
+        return out
+
+    bspread, aspread = _spread_entries(bps), _spread_entries(aps)
+    for key in sorted(bspread):
+        bentries = bspread[key]
+        aentries = aspread.get(key) or []
+        for idx, bentry in enumerate(bentries):
+            if idx >= len(aentries):
+                F.add(
+                    "topology-spread-removed",
+                    "medium",
+                    label,
+                    "%s topologySpreadConstraints[topologyKey=%s] removed"
+                    % (label, key),
+                    "The placement guarantee disappears: replicas can pile "
+                    "onto one %s again, so one failure takes them all." % key,
+                    "Keep the spread constraint for anything that must "
+                    "survive a %s loss." % key,
+                )
+                continue
+            aentry = aentries[idx]
+            b_when = bentry.get("whenUnsatisfiable") or "ScheduleAnyway"
+            a_when = aentry.get("whenUnsatisfiable") or "ScheduleAnyway"
+            if b_when == "DoNotSchedule" and a_when != "DoNotSchedule":
+                F.add(
+                    "topology-spread-schedule-anyway",
+                    "medium",
+                    label,
+                    "%s topologySpreadConstraints[topologyKey=%s] "
+                    "whenUnsatisfiable: %s -> %s" % (label, key, b_when, a_when),
+                    "The hard spread guarantee becomes best-effort: the "
+                    "scheduler may now place replicas past maxSkew when "
+                    "the constraint cannot be satisfied.",
+                    "Keep DoNotSchedule, or confirm best-effort spread is "
+                    "acceptable during a %s outage." % key,
+                )
+            b_skew, a_skew = bentry.get("maxSkew"), aentry.get("maxSkew")
+            if (
+                isinstance(b_skew, int)
+                and isinstance(a_skew, int)
+                and b_skew > 0
+                and a_skew >= 3 * b_skew
+            ):
+                F.add(
+                    "topology-spread-max-skew-raised",
+                    "medium",
+                    label,
+                    "%s topologySpreadConstraints[topologyKey=%s] maxSkew: "
+                    "%s -> %s" % (label, key, b_skew, a_skew),
+                    "The allowed imbalance across %s at least triples in "
+                    "one change: most replicas can land in one domain "
+                    "while the constraint still passes." % key,
+                    "Confirm capacity and failure tolerance at the new "
+                    "skew, or raise maxSkew in steps.",
+                )
+    # terminationGracePeriodSeconds defaults to 30. Only sharp cuts
+    # (to a quarter or less) fire; small trims are tuning.
+    b_grace = bps.get("terminationGracePeriodSeconds")
+    a_grace = aps.get("terminationGracePeriodSeconds")
+    b_grace = b_grace if isinstance(b_grace, int) else 30
+    a_grace = a_grace if isinstance(a_grace, int) else 30
+    if b_grace > 0 and a_grace * 4 <= b_grace:
+        F.add(
+            "termination-grace-period-cut",
+            "medium",
+            label,
+            "%s terminationGracePeriodSeconds: %s -> %s" % (label, b_grace, a_grace),
+            "The shutdown window is cut to a quarter or less: in-flight "
+            "requests and drain hooks get SIGKILLed mid-flight on every "
+            "rollout and scale-down.",
+            "Keep enough grace for the slowest in-flight request plus "
+            "the preStop drain, or prove the app exits faster.",
         )
     # Volumes
     bvol = {v.get("name"): v for v in bps.get("volumes") or [] if isinstance(v, dict)}

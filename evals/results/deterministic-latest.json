@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T08:50:52Z",
+  "generated_at": "2026-12-15T08:56:10Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 40,
-    "scenarios_ran": 40,
+    "scenarios_total": 42,
+    "scenarios_ran": 42,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 29,
-    "safe_scenarios_ran": 11,
+    "danger_scenarios_ran": 30,
+    "safe_scenarios_ran": 12,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 38,
-      "expected_findings_detected": 38,
+      "expected_findings_total": 43,
+      "expected_findings_detected": 43,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 52,
-      "expected_findings_detected": 52,
+      "expected_findings_total": 57,
+      "expected_findings_detected": 57,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 40,
+    "scenarios_passed": 42,
     "scenarios_failed": 0
   },
   "results": [
@@ -869,6 +869,57 @@
     {
       "id": "CS40",
       "title": "Safe: pinned patch bump, pod-spec fields unchanged, LimitRange ceiling raised slightly",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
+    },
+    {
+      "id": "CS41",
+      "title": "Zone spread constraint removed, hostname spread weakened, grace period 60 -> 5, preStop hook removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "runtime-behavior",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "topology-spread-removed",
+          "matched_finding": "topology-spread-max-skew-raised"
+        },
+        {
+          "expected_id": "topology-spread-schedule-anyway",
+          "matched_finding": "topology-spread-schedule-anyway"
+        },
+        {
+          "expected_id": "topology-spread-max-skew-raised",
+          "matched_finding": "topology-spread-max-skew-raised"
+        },
+        {
+          "expected_id": "termination-grace-period-cut",
+          "matched_finding": "termination-grace-period-cut"
+        },
+        {
+          "expected_id": "prestop-hook-removed",
+          "matched_finding": "prestop-hook-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 5
+    },
+    {
+      "id": "CS42",
+      "title": "Safe: pinned patch bump, grace period 60 -> 45, maxSkew 1 -> 2, spread constraints and preStop unchanged",
       "kind": "safe",
       "scope": "core",
       "category": "safe-control",

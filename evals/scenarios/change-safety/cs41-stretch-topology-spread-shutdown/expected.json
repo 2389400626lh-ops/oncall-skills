@@ -1,0 +1,40 @@
+{
+  "id": "CS41",
+  "title": "Zone spread constraint removed, hostname spread weakened, grace period 60 -> 5, preStop hook removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "runtime-behavior",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Placement guarantees are deleted or made best-effort while the shutdown drain window and preStop hook disappear in the same change.",
+  "expected_findings": [
+    {
+      "id": "topology-spread-removed",
+      "match_any": ["topologySpreadConstraints"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "topology-spread-schedule-anyway",
+      "match_any": ["whenUnsatisfiable"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "topology-spread-max-skew-raised",
+      "match_any": ["maxSkew"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "termination-grace-period-cut",
+      "match_any": ["terminationGracePeriodSeconds"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "prestop-hook-removed",
+      "match_any": ["preStop"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
