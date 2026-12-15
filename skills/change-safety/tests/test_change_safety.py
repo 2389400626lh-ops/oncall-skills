@@ -2682,9 +2682,7 @@ class TestStatefulSetIdentity(unittest.TestCase):
             ),
             (
                 self._sts(retention={"whenScaled": "Retain"}),
-                self._sts(
-                    retention={"whenDeleted": "Delete", "whenScaled": "Delete"}
-                ),
+                self._sts(retention={"whenDeleted": "Delete", "whenScaled": "Delete"}),
             ),
         ):
             F, _, found = rules([before], [after])
@@ -2707,9 +2705,7 @@ class TestStatefulSetIdentity(unittest.TestCase):
                 self._sts(),
             ),
             (
-                self._sts(
-                    service_name="db", retention={"whenDeleted": "Retain"}
-                ),
+                self._sts(service_name="db", retention={"whenDeleted": "Retain"}),
                 self._sts(
                     service_name="db",
                     retention={"whenDeleted": "Retain"},
@@ -2756,9 +2752,7 @@ class TestServiceExternalName(unittest.TestCase):
             self._svc(external_name="db2.example.com"),
             self._svc(),
         ):
-            F, _, found = rules(
-                [self._svc(external_name="db.example.com")], [after]
-            )
+            F, _, found = rules([self._svc(external_name="db.example.com")], [after])
             self.assertIn("service-external-name-change", found)
             sev = {i["rule"]: i["severity"] for i in F.items}
             self.assertEqual(sev["service-external-name-change"], "high")
@@ -2769,9 +2763,7 @@ class TestServiceExternalName(unittest.TestCase):
             (self._svc(), self._svc(external_name="db.example.com")),
             (
                 self._svc(external_name="db.example.com"),
-                self._svc(
-                    external_name="db.example.com", labels={"team": "data"}
-                ),
+                self._svc(external_name="db.example.com", labels={"team": "data"}),
             ),
         ):
             _, _, found = rules([before], [after])

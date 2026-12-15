@@ -831,8 +831,7 @@ def _check_statefulset_identity(F, before, after, label):
             "statefulset-service-name-change",
             "high",
             label,
-            "%s spec.serviceName: %s -> %s"
-            % (label, b_svc, a_svc or "removed"),
+            "%s spec.serviceName: %s -> %s" % (label, b_svc, a_svc or "removed"),
             "The headless Service behind the pods' stable DNS names "
             "(<pod>.<service>.<namespace>) is swapped: the field is "
             "immutable in practice, so the apply fails or, on recreate, "
@@ -842,17 +841,12 @@ def _check_statefulset_identity(F, before, after, label):
         )
     problems = []
     for field in ("whenDeleted", "whenScaled"):
-        b_val = get(
-            before, "spec", "persistentVolumeClaimRetentionPolicy", field
-        )
-        a_val = get(
-            after, "spec", "persistentVolumeClaimRetentionPolicy", field
-        )
+        b_val = get(before, "spec", "persistentVolumeClaimRetentionPolicy", field)
+        a_val = get(after, "spec", "persistentVolumeClaimRetentionPolicy", field)
         # Unset defaults to Retain, so only an explicit Delete flips it.
         if a_val == "Delete" and b_val != "Delete":
             problems.append(
-                "%s: %s -> Delete"
-                % (field, b_val or "unset (defaults to Retain)")
+                "%s: %s -> Delete" % (field, b_val or "unset (defaults to Retain)")
             )
     if problems:
         F.add(
@@ -2074,8 +2068,7 @@ def _check_service(F, before, after, label):
             "service-external-name-change",
             "high",
             label,
-            "%s spec.externalName: %s -> %s"
-            % (label, b_ext, a_ext or "removed"),
+            "%s spec.externalName: %s -> %s" % (label, b_ext, a_ext or "removed"),
             "Every client of this Service name is silently redirected "
             "to a different host on the next DNS lookup, with no "
             "rollout and no pod change to roll back.",
