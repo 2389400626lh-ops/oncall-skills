@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Four StatefulSet/DaemonSet rollout change-safety rules (issues #47,
+  #48): `pod-management-policy-parallel` (`OrderedReady`/unset ->
+  `Parallel`), `statefulset-partition-raised` (rolling-update partition
+  increased where set), `daemonset-update-ondelete`
+  (`RollingUpdate`/unset -> `OnDelete`), and
+  `daemonset-max-unavailable-raised` (percentage above 25%, or count
+  >= 5 and >= 4x previous; unset defaults to 1). Eval scenarios
+  CS63/CS64/CS65: 148 named rules, 65/65 eval scenarios, 0/25 false
+  positives, 308 unit tests.
+
 - Two rollout-timing change-safety rules (issue #46):
   `min-ready-seconds-lowered` (`spec.minReadySeconds` decreased, or
   removed where set above 0, on a Deployment/StatefulSet) and

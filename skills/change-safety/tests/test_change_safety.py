@@ -2250,6 +2250,105 @@ class TestRolloutTiming(unittest.TestCase):
         self.assertNotIn("progress-deadline-removed", found)
 
 
+class TestStatefulSetDaemonSetRollout(unittest.TestCase):
+    def _sts(self, policy=None, partition=None):
+        d = deployment()
+        d["kind"] = "StatefulSet"
+        del d["spec"]["strategy"]
+        if policy is not None:
+            d["spec"]["podManagementPolicy"] = policy
+        if partition is not None:
+            d["spec"]["updateStrategy"] = {
+                "type": "RollingUpdate",
+                "rollingUpdate": {"partition": partition},
+            }
+        return d
+
+    def _ds(self, strategy_type=None, max_unavailable=None):
+        d = deployment()
+        d["kind"] = "DaemonSet"
+        del d["spec"]["strategy"]
+        del d["spec"]["replicas"]
+        if strategy_type is not None or max_unavailable is not None:
+            strategy = {}
+            if strategy_type is not None:
+                strategy["type"] = strategy_type
+            if max_unavailable is not None:
+                strategy["rollingUpdate"] = {"maxUnavailable": max_unavailable}
+            d["spec"]["updateStrategy"] = strategy
+        return d
+
+    def test_pod_management_policy_parallel_flagged(self):
+        for before in (self._sts(), self._sts(policy="OrderedReady")):
+            F, _, found = rules([before], [self._sts(policy="Parallel")])
+            self.assertIn("pod-management-policy-parallel", found)
+            self.assertEqual(F.items[0]["severity"], "medium")
+
+    def test_statefulset_partition_raised_flagged(self):
+        F, _, found = rules([self._sts(partition=1)], [self._sts(partition=3)])
+        self.assertIn("statefulset-partition-raised", found)
+        self.assertIn("partition: 1 -> 3", F.items[0]["evidence"])
+
+    def test_statefulset_safe_controls_clean(self):
+        for before, after in (
+            (self._sts(policy="Parallel"), self._sts(policy="OrderedReady")),
+            (self._sts(policy="OrderedReady"), self._sts()),
+            (self._sts(partition=3), self._sts(partition=1)),
+            (self._sts(), self._sts(partition=2)),
+            (
+                self._sts(policy="Parallel", partition=2),
+                self._sts(policy="Parallel", partition=2),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pod-management-policy-parallel", found)
+            self.assertNotIn("statefulset-partition-raised", found)
+        bumped = self._sts(policy="OrderedReady", partition=1)
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([self._sts(policy="OrderedReady", partition=1)], [bumped])
+        self.assertNotIn("pod-management-policy-parallel", found)
+        self.assertNotIn("statefulset-partition-raised", found)
+
+    def test_daemonset_ondelete_flagged(self):
+        for before in (self._ds(), self._ds(strategy_type="RollingUpdate")):
+            F, _, found = rules([before], [self._ds(strategy_type="OnDelete")])
+            self.assertIn("daemonset-update-ondelete", found)
+            self.assertEqual(F.items[0]["severity"], "medium")
+
+    def test_daemonset_max_unavailable_raised_flagged(self):
+        for before, after in (
+            (self._ds(), self._ds(max_unavailable=10)),
+            (self._ds(max_unavailable=1), self._ds(max_unavailable=5)),
+            (self._ds(max_unavailable="10%"), self._ds(max_unavailable="50%")),
+            (self._ds(), self._ds(max_unavailable="50%")),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertIn("daemonset-max-unavailable-raised", found)
+
+    def test_daemonset_safe_controls_clean(self):
+        for before, after in (
+            (
+                self._ds(strategy_type="OnDelete"),
+                self._ds(strategy_type="RollingUpdate"),
+            ),
+            (self._ds(max_unavailable=1), self._ds(max_unavailable=2)),
+            (self._ds(max_unavailable=2), self._ds(max_unavailable=5)),
+            (self._ds(max_unavailable="10%"), self._ds(max_unavailable="20%")),
+            (self._ds(max_unavailable="50%"), self._ds(max_unavailable="10%")),
+            (self._ds(max_unavailable=10), self._ds(max_unavailable=10)),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("daemonset-update-ondelete", found)
+            self.assertNotIn("daemonset-max-unavailable-raised", found)
+        bumped = self._ds(strategy_type="RollingUpdate", max_unavailable=1)
+        container(bumped)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules(
+            [self._ds(strategy_type="RollingUpdate", max_unavailable=1)], [bumped]
+        )
+        self.assertNotIn("daemonset-update-ondelete", found)
+        self.assertNotIn("daemonset-max-unavailable-raised", found)
+
+
 class TestPodSysctls(unittest.TestCase):
     def _with_sysctls(self, entries):
         d = deployment()

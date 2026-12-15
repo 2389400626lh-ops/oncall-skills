@@ -1,0 +1,14 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS65",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "min_risk_level": "low",
+  "planted_issue": "None. Lowering the partition continues the canary rollout to every ordinal, maxUnavailable 2 is a small step, and both images are pinned patch bumps.",
+  "scope": "core",
+  "title": "Safe: StatefulSet partition lowered 1 -> 0, DaemonSet maxUnavailable 1 -> 2, pinned patch bumps"
+}

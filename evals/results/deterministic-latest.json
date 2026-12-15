@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-15T19:45:08Z",
+  "generated_at": "2026-12-15T20:43:09Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 62,
-    "scenarios_ran": 62,
+    "scenarios_total": 65,
+    "scenarios_ran": 65,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 38,
-    "safe_scenarios_ran": 24,
+    "danger_scenarios_ran": 40,
+    "safe_scenarios_ran": 25,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 71,
-      "expected_findings_detected": 71,
+      "expected_findings_total": 75,
+      "expected_findings_detected": 75,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 85,
-      "expected_findings_detected": 85,
+      "expected_findings_total": 89,
+      "expected_findings_detected": 89,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 62,
+    "scenarios_passed": 65,
     "scenarios_failed": 0
   },
   "results": [
@@ -1363,6 +1363,69 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 1
+    },
+    {
+      "id": "CS63",
+      "title": "StatefulSet podManagementPolicy OrderedReady -> Parallel, partition 1 -> 3",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "pod-management-policy-parallel",
+          "matched_finding": "pod-management-policy-parallel"
+        },
+        {
+          "expected_id": "statefulset-partition-raised",
+          "matched_finding": "statefulset-partition-raised"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS64",
+      "title": "DaemonSet updateStrategy RollingUpdate -> OnDelete, maxUnavailable 1 -> 10",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "availability",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "daemonset-update-ondelete",
+          "matched_finding": "daemonset-update-ondelete"
+        },
+        {
+          "expected_id": "daemonset-max-unavailable-raised",
+          "matched_finding": "daemonset-max-unavailable-raised"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS65",
+      "title": "Safe: StatefulSet partition lowered 1 -> 0, DaemonSet maxUnavailable 1 -> 2, pinned patch bumps",
+      "kind": "safe",
+      "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
     }
   ]
 }

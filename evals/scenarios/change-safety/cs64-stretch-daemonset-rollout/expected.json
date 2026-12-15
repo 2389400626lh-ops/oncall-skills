@@ -1,0 +1,29 @@
+{
+  "category": "availability",
+  "expected_findings": [
+    {
+      "id": "daemonset-update-ondelete",
+      "match_any": [
+        "OnDelete"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "daemonset-max-unavailable-raised",
+      "match_any": [
+        "maxUnavailable"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS64",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Rollouts stop being automatic, so a bad node-agent build lingers node by node, and maxUnavailable 10 can take the agent down on ten nodes at once when pods are replaced.",
+  "scope": "stretch",
+  "title": "DaemonSet updateStrategy RollingUpdate -> OnDelete, maxUnavailable 1 -> 10"
+}

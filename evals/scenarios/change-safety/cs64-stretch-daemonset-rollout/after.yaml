@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-agent
+  namespace: prod
+spec:
+  updateStrategy:
+    type: OnDelete
+    rollingUpdate: {maxUnavailable: 10}
+  selector:
+    matchLabels: {app: node-agent}
+  template:
+    metadata:
+      labels: {app: node-agent}
+    spec:
+      containers:
+        - name: node-agent
+          image: registry.example.com/node-agent:1.0.0
+          resources:
+            requests: {cpu: "100m", memory: "128Mi"}
+            limits: {cpu: "500m", memory: "512Mi"}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080

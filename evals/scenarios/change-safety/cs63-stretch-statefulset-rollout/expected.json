@@ -1,0 +1,29 @@
+{
+  "category": "availability",
+  "expected_findings": [
+    {
+      "id": "pod-management-policy-parallel",
+      "match_any": [
+        "podManagementPolicy"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "statefulset-partition-raised",
+      "match_any": [
+        "partition"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS63",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Pods no longer start in ordinal order, breaking ordered bootstrap, and raising the partition strands ordinals 0-2 on the old version indefinitely with no error.",
+  "scope": "stretch",
+  "title": "StatefulSet podManagementPolicy OrderedReady -> Parallel, partition 1 -> 3"
+}

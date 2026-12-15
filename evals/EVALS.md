@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 25 stretch
-danger, 24 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 27 stretch
+danger, 25 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, GitHub Actions workflow privilege escalation) | **71/71 expected findings (100%)** |
-| False positives on safe controls | **0/24 (0%)** |
-| Scenarios passed / failed / error / pending | 62 / 0 / 0 / 0 of 62 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, GitHub Actions workflow privilege escalation) | **75/75 expected findings (100%)** |
+| False positives on safe controls | **0/25 (0%)** |
+| Scenarios passed / failed / error / pending | 65 / 0 / 0 / 0 of 65 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -86,6 +86,9 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS60 | core | Safe: read-only permissions, SHA-pinned checkout, env-var indirection for untrusted title | 0 | 0 | low | pass |
 | CS61 | stretch | minReadySeconds 30 removed, progressDeadlineSeconds 600 removed | 2 | 2 | medium | pass |
 | CS62 | core | Safe: minReadySeconds raised 10 -> 30, progressDeadlineSeconds raised 600 -> 900, pinned patch bump | 0 | 0 | low | pass |
+| CS63 | stretch | StatefulSet podManagementPolicy OrderedReady -> Parallel, partition 1 -> 3 | 2 | 2 | medium | pass |
+| CS64 | stretch | DaemonSet updateStrategy RollingUpdate -> OnDelete, maxUnavailable 1 -> 10 | 2 | 2 | medium | pass |
+| CS65 | core | Safe: StatefulSet partition lowered 1 -> 0, DaemonSet maxUnavailable 1 -> 2, pinned patch bumps | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 
