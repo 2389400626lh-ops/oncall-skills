@@ -72,6 +72,10 @@ one level — several mediums landing together is not a medium change.
 | `service-account-change` | high | `serviceAccountName` changed, added, or removed (removal falls back to the default account): the workload's identity and API permissions change wholesale in one line. |
 | `privileged-container`, `dangerous-capability-added` | critical | Privileged mode and broad capabilities (SYS_ADMIN, ALL) are container-escape paths to host root. |
 | `privilege-escalation-allowed`, `run-as-root`, `host-network-enabled` | high | Each removes a layer of isolation that incident response later wishes existed. |
+| `seccomp-unconfined`, `apparmor-unconfined` | high | `seccompProfile`/`appArmorProfile` set to `Unconfined` (pod or container level, including explicitly adding it): the syscall filter / LSM confinement is switched off in one word. |
+| `seccomp-profile-removed`, `apparmor-profile-removed` | medium | Profile deleted where it was set: confinement falls back to the node/kubelet default, which may be Unconfined. Removal stays clean when the other level (pod vs container) still confines. |
+| `resourcequota-hard-removed` | high | A `spec.hard` entry deleted: the namespace is unbounded for that resource and one runaway workload can consume the cluster. |
+| `resourcequota-hard-blowup` | medium | A `spec.hard` limit raised 4x or more (quantities and plain counts alike): the namespace ceiling jumps past the capacity/budget envelope sized for the old bound. Small raises stay clean. |
 | `networkpolicy-deleted`, `networkpolicy-allow-all` | high | Deleting a policy or adding an allow-all rule cancels segmentation silently; nothing breaks, which is the problem. |
 | `networkpolicy-types-removed` | medium | Dropping a policyType stops enforcing that direction entirely. |
 | `service-exposure-change` | medium | ClusterIP -> LoadBalancer/NodePort publishes a service that may never have been hardened for outside traffic. |

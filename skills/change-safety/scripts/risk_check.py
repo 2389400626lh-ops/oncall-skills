@@ -631,7 +631,8 @@ def _check_containers(F, before, after, label):
         _check_resources(F, b, a, label, name)
         _check_probes(F, b, a, label, name)
         _check_env(F, b, a, label, name)
-        _check_security_context(F, b, a, label, name)
+        _check_security_context(F, b, a, label, name,
+                                pod_spec(after).get("securityContext"))
         if (b.get("command"), b.get("args")) != (a.get("command"), a.get("args")) \
                 and b.get("command") is not None:
             F.add("container-command-change", "medium", label,
@@ -771,7 +772,52 @@ def _check_env(F, b, a, label, name):
               "Confirm every key it provided is unused or provided elsewhere.")
 
 
-def _check_security_context(F, b, a, label, name):
+_CONFINEMENT_PROFILES = (
+    ("seccompProfile", "seccomp", "syscall filter"),
+    ("appArmorProfile", "apparmor", "AppArmor confinement"),
+)
+
+
+def _profile_type(security_context, field):
+    profile = (security_context or {}).get(field)
+    return profile.get("type") if isinstance(profile, dict) else None
+
+
+def _check_confinement(F, bsc, asc, label, where, fallback_sc=None):
+    """seccomp/AppArmor profiles, pod or container level.
+
+    Container wins over pod, so removing a container profile while the
+    pod profile still confines (and vice versa: pod profile removed
+    while every container sets its own) is not a weakening. The caller
+    passes that still-confining context as fallback_sc.
+    """
+    for field, slug, desc in _CONFINEMENT_PROFILES:
+        bt = _profile_type(bsc, field)
+        at = _profile_type(asc, field)
+        if at == "Unconfined" and bt != "Unconfined":
+            F.add("%s-unconfined" % slug, "high", label,
+                  "%s %s %s.type: %s -> Unconfined"
+                  % (label, where, field, bt or "(unset)"),
+                  "The %s is switched off in one word: a compromised "
+                  "container gets the full syscall/LSM surface the "
+                  "profile was denying it." % desc,
+                  "Keep RuntimeDefault (or a Localhost profile); if a "
+                  "syscall is being blocked, extend the profile instead "
+                  "of dropping it.")
+        elif bt and bt != "Unconfined" and at is None:
+            ft = _profile_type(fallback_sc, field)
+            if ft and ft != "Unconfined":
+                continue  # the other level still confines
+            F.add("%s-profile-removed" % slug, "medium", label,
+                  "%s %s %s: %s -> removed" % (label, where, field, bt),
+                  "Confinement now falls back to the node/kubelet "
+                  "default, which may be Unconfined; nothing in the "
+                  "manifest guarantees the %s any more." % desc,
+                  "Keep the profile explicit in the manifest so the "
+                  "guarantee travels with the workload.")
+
+
+def _check_security_context(F, b, a, label, name, pod_sc=None):
     bsc = b.get("securityContext") or {}
     asc = a.get("securityContext") or {}
     if asc.get("privileged") is True and bsc.get("privileged") is not True:
@@ -798,12 +844,28 @@ def _check_security_context(F, b, a, label, name):
               "%s container %r capabilities.add += %s" % (label, name, sorted(dangerous)),
               "Broad Linux capabilities are a container-escape path.",
               "Add only the narrow capability the process needs.")
+    _check_confinement(F, bsc, asc, label,
+                       "container %r securityContext" % name,
+                       fallback_sc=pod_sc)
 
 
 def _check_pod_spec(F, before, after, label):
     bps, aps = pod_spec(before), pod_spec(after)
     if not bps and not aps:
         return
+    # Pod-level profiles: removal is fine if every container in the
+    # after state sets its own confining profile for that field.
+    after_containers = containers(after)
+    container_fallback = {}
+    for field, _slug, _desc in _CONFINEMENT_PROFILES:
+        if after_containers and all(
+                _profile_type(c.get("securityContext"), field)
+                not in (None, "Unconfined") for c in after_containers):
+            container_fallback[field] = {"type": "RuntimeDefault"}
+    _check_confinement(F, bps.get("securityContext"),
+                       aps.get("securityContext"), label,
+                       "pod securityContext",
+                       fallback_sc=container_fallback)
     if bps.get("tolerations") and not aps.get("tolerations"):
         F.add("tolerations-removed", "medium", label,
               "%s tolerations removed" % label,
@@ -1359,7 +1421,6 @@ def _check_argocd_application(F, before, after, label):
                       "before syncing.")
 
 
-
 def _job_spec(res):
     """(spec dict, field path prefix) for a Job or a CronJob's jobTemplate."""
     if res.get("kind") == "Job":
@@ -1485,6 +1546,34 @@ def _flatten(obj, prefix="", out=None):
     else:
         out[prefix] = obj
     return out
+
+
+def _check_resource_quota(F, before, after, label):
+    if before.get("kind") != "ResourceQuota":
+        return
+    bhard = get(before, "spec", "hard", default={}) or {}
+    ahard = get(after, "spec", "hard", default={}) or {}
+    if not isinstance(bhard, dict) or not isinstance(ahard, dict):
+        return
+    for key in sorted(set(bhard) - set(ahard)):
+        F.add("resourcequota-hard-removed", "high", label,
+              "%s spec.hard.%s: %s -> removed" % (label, key, bhard[key]),
+              "The namespace is now unbounded for %s: one runaway "
+              "workload can consume the cluster before anything stops "
+              "it, and neighbours pay for it." % key,
+              "Keep a hard bound on %s; raise it deliberately instead "
+              "of deleting it." % key)
+    for key in sorted(set(bhard) & set(ahard)):
+        bv, av = _quantity(bhard[key]), _quantity(ahard[key])
+        if bv and av and bv > 0 and av >= 4 * bv:
+            F.add("resourcequota-hard-blowup", "medium", label,
+                  "%s spec.hard.%s: %s -> %s (%.1fx)"
+                  % (label, key, bhard[key], ahard[key], av / bv),
+                  "The namespace ceiling for %s jumps at least 4x in "
+                  "one change: cost and downstream load envelopes sized "
+                  "for the old bound no longer hold." % key,
+                  "Confirm cluster capacity and budget at the new "
+                  "ceiling, or raise it in steps.")
 
 
 def _check_app_config(F, before, after, label):
@@ -1702,6 +1791,7 @@ def compare_pair(F, before, after):
     _check_cronjob(F, before, after, label)
     _check_job(F, before, after, label)
     _check_service_account(F, before, after, label)
+    _check_resource_quota(F, before, after, label)
     _check_argocd_application(F, before, after, label)
     _check_app_config(F, before, after, label)
 

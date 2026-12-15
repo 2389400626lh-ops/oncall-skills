@@ -1,0 +1,14 @@
+{
+  "id": "CS34",
+  "title": "ResourceQuota limits.cpu 20 -> 200 and pods hard limit removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "capacity",
+  "inputs": { "before": "before.yaml", "after": "after.yaml" },
+  "planted_issue": "The namespace CPU ceiling jumps 10x in one change and the pod-count bound disappears entirely, so a runaway workload is unbounded by count.",
+  "expected_findings": [
+    { "id": "resourcequota-hard-blowup", "match_any": ["limits.cpu"], "min_severity": "medium" },
+    { "id": "resourcequota-hard-removed", "match_any": ["pods"], "min_severity": "high" }
+  ],
+  "min_risk_level": "high"
+}

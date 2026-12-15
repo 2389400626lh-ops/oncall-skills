@@ -842,3 +842,125 @@ class TestServiceAccount(unittest.TestCase):
     def test_unchanged_account_is_clean(self):
         _, _, found = rules([service_account()], [service_account()])
         self.assertEqual(found, set())
+
+
+def pod_sc(d):
+    return d["spec"]["template"]["spec"].setdefault("securityContext", {})
+
+
+class TestConfinementProfiles(unittest.TestCase):
+    def test_pod_seccomp_unconfined_flagged(self):
+        before, after = deployment(), deployment()
+        pod_sc(before)["seccompProfile"] = {"type": "RuntimeDefault"}
+        pod_sc(after)["seccompProfile"] = {"type": "Unconfined"}
+        _, _, found = rules([before], [after])
+        self.assertIn("seccomp-unconfined", found)
+
+    def test_container_apparmor_unconfined_flagged(self):
+        before, after = deployment(), deployment()
+        container(before)["securityContext"] = {
+            "appArmorProfile": {"type": "Localhost",
+                                "localhostRef": "profiles/web"}}
+        container(after)["securityContext"] = {
+            "appArmorProfile": {"type": "Unconfined"}}
+        _, _, found = rules([before], [after])
+        self.assertIn("apparmor-unconfined", found)
+
+    def test_explicit_unconfined_added_flagged(self):
+        after = deployment()
+        pod_sc(after)["seccompProfile"] = {"type": "Unconfined"}
+        _, _, found = rules([deployment()], [after])
+        self.assertIn("seccomp-unconfined", found)
+
+    def test_pod_profile_removed_flagged(self):
+        before = deployment()
+        pod_sc(before)["seccompProfile"] = {"type": "RuntimeDefault"}
+        pod_sc(before)["appArmorProfile"] = {"type": "RuntimeDefault"}
+        _, _, found = rules([before], [deployment()])
+        self.assertIn("seccomp-profile-removed", found)
+        self.assertIn("apparmor-profile-removed", found)
+
+    def test_container_profile_removed_but_pod_confines_clean(self):
+        before, after = deployment(), deployment()
+        for d in (before, after):
+            pod_sc(d)["seccompProfile"] = {"type": "RuntimeDefault"}
+        container(before)["securityContext"] = {
+            "seccompProfile": {"type": "Localhost",
+                               "localhostRef": "profiles/web"}}
+        _, _, found = rules([before], [after])
+        self.assertEqual(found, set())
+
+    def test_pod_profile_removed_but_container_confines_clean(self):
+        before, after = deployment(), deployment()
+        pod_sc(before)["seccompProfile"] = {"type": "RuntimeDefault"}
+        for d in (before, after):
+            container(d)["securityContext"] = {
+                "seccompProfile": {"type": "RuntimeDefault"}}
+        _, _, found = rules([before], [after])
+        self.assertEqual(found, set())
+
+    def test_adding_runtime_default_clean(self):
+        after = deployment()
+        pod_sc(after)["seccompProfile"] = {"type": "RuntimeDefault"}
+        container(after)["securityContext"] = {
+            "appArmorProfile": {"type": "RuntimeDefault"}}
+        _, _, found = rules([deployment()], [after])
+        self.assertEqual(found, set())
+
+    def test_unchanged_profiles_clean(self):
+        before, after = deployment(), deployment()
+        for d in (before, after):
+            pod_sc(d)["seccompProfile"] = {"type": "RuntimeDefault"}
+        _, _, found = rules([before], [after])
+        self.assertEqual(found, set())
+
+
+def resource_quota(hard=None):
+    return {"apiVersion": "v1", "kind": "ResourceQuota",
+            "metadata": {"name": "team-quota", "namespace": "prod"},
+            "spec": {"hard": hard if hard is not None else {
+                "limits.cpu": "20", "requests.memory": "64Gi",
+                "pods": "50"}}}
+
+
+class TestResourceQuota(unittest.TestCase):
+    def test_hard_entry_removed_flagged(self):
+        after = resource_quota({"limits.cpu": "20",
+                                "requests.memory": "64Gi"})
+        _, _, found = rules([resource_quota()], [after])
+        self.assertIn("resourcequota-hard-removed", found)
+
+    def test_hard_limit_blowup_flagged(self):
+        after = resource_quota({"limits.cpu": "200",
+                                "requests.memory": "64Gi", "pods": "50"})
+        _, _, found = rules([resource_quota()], [after])
+        self.assertIn("resourcequota-hard-blowup", found)
+
+    def test_memory_quantity_blowup_flagged(self):
+        after = resource_quota({"limits.cpu": "20",
+                                "requests.memory": "512Gi", "pods": "50"})
+        _, _, found = rules([resource_quota()], [after])
+        self.assertIn("resourcequota-hard-blowup", found)
+
+    def test_count_blowup_flagged(self):
+        after = resource_quota({"limits.cpu": "20",
+                                "requests.memory": "64Gi", "pods": "250"})
+        _, _, found = rules([resource_quota()], [after])
+        self.assertIn("resourcequota-hard-blowup", found)
+
+    def test_small_raise_clean(self):
+        after = resource_quota({"limits.cpu": "24",
+                                "requests.memory": "80Gi", "pods": "60"})
+        _, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, set())
+
+    def test_adding_hard_entry_clean(self):
+        after = resource_quota({"limits.cpu": "20",
+                                "requests.memory": "64Gi", "pods": "50",
+                                "limits.memory": "128Gi"})
+        _, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, set())
+
+    def test_unchanged_quota_clean(self):
+        _, _, found = rules([resource_quota()], [resource_quota()])
+        self.assertEqual(found, set())

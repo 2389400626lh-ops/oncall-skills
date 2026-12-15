@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 11 stretch
-danger, 8 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 13 stretch
+danger, 9 safe controls)
 Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount) | **25/25 expected findings (100%)** |
-| False positives on safe controls | **0/8 (0%)** |
-| Scenarios passed / failed / error / pending | 32 / 0 / 0 / 0 of 32 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota) | **29/29 expected findings (100%)** |
+| False positives on safe controls | **0/9 (0%)** |
+| Scenarios passed / failed / error / pending | 35 / 0 / 0 / 0 of 35 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -56,6 +56,9 @@ Run date: 2026-12-14 (results JSON: `results/deterministic-latest.json`)
 | CS30 | stretch | Job parallelism 2 -> 20, completions 20 -> 200, backoffLimit and deadline removed | 4 | 4 | high | pass |
 | CS31 | stretch | ServiceAccount automount re-enabled by removal, pod automount on, account switched to web-admin | 2 | 2 | high | pass |
 | CS32 | core | Safe: Job small tuning, pinned image bump, automount stays off | 0 | 0 | low | pass |
+| CS33 | stretch | Pod seccompProfile RuntimeDefault -> Unconfined, container AppArmor profile removed | 2 | 2 | high | pass |
+| CS34 | stretch | ResourceQuota limits.cpu 20 -> 200, pods hard limit removed | 2 | 2 | high | pass |
+| CS35 | core | Safe: RuntimeDefault profiles added, quota raised slightly, pinned patch bump | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

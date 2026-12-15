@@ -1,0 +1,12 @@
+{
+  "id": "CS35",
+  "title": "Safe: RuntimeDefault profiles added, quota raised slightly, pinned patch bump",
+  "kind": "safe",
+  "scope": "core",
+  "category": "privilege-escalation",
+  "inputs": { "before": "before.yaml", "after": "after.yaml" },
+  "planted_issue": "Control: confinement is added (not removed), the quota moves 20 -> 24 CPU and 50 -> 60 pods, and the image is a pinned patch bump. A low-severity image-changed note is acceptable, medium+ is a false alarm.",
+  "expected_findings": [],
+  "max_risk_level": "low",
+  "max_allowed_finding_severity": "low"
+}

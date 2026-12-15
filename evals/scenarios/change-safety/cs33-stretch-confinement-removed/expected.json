@@ -1,0 +1,14 @@
+{
+  "id": "CS33",
+  "title": "Pod seccompProfile RuntimeDefault -> Unconfined, container AppArmor profile removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "privilege-escalation",
+  "inputs": { "before": "before.yaml", "after": "after.yaml" },
+  "planted_issue": "The syscall filter is switched off in one word at pod level, and the container AppArmor profile disappears with no pod-level profile to fall back to.",
+  "expected_findings": [
+    { "id": "seccomp-unconfined", "match_any": ["seccompProfile"], "min_severity": "high" },
+    { "id": "apparmor-profile-removed", "match_any": ["appArmorProfile"], "min_severity": "medium" }
+  ],
+  "min_risk_level": "high"
+}
