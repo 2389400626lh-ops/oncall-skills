@@ -11,6 +11,18 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Four StorageClass/deletion-protection change-safety rules (issues
+  #51, #52): `storageclass-reclaim-policy-delete` (high;
+  `reclaimPolicy` `Retain` -> `Delete`, removal counts since unset
+  defaults to `Delete`), `storageclass-volume-expansion-disabled`
+  (medium; `allowVolumeExpansion: true -> false` or removed),
+  `finalizer-removed` (medium; a `metadata.finalizers` entry
+  removed, evidence names it), and `owner-reference-removed`
+  (medium; an ownerReference removed, matched by uid falling back
+  to kind+name, or `blockOwnerDeletion` flipped off/removed).
+  Eval scenarios CS69/CS70/CS71: 156 named rules, 71/71 eval
+  scenarios, 0/27 false positives, 321 unit tests.
+
 - Four PDB/HPA behavior change-safety rules (issues #49, #50):
   `pdb-unhealthy-eviction-always-allow`
   (`unhealthyPodEvictionPolicy` set/changed to `AlwaysAllow`, unset

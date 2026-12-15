@@ -1,0 +1,29 @@
+{
+  "category": "data",
+  "expected_findings": [
+    {
+      "id": "storageclass-reclaim-policy-delete",
+      "match_any": [
+        "reclaimPolicy"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "storageclass-volume-expansion-disabled",
+      "match_any": [
+        "allowVolumeExpansion"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS69",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "reclaimPolicy Retain -> Delete means the next PVC deletion destroys the underlying volume and its data; allowVolumeExpansion true -> false removes in-place expansion as a recovery lever.",
+  "scope": "stretch",
+  "title": "StorageClass reclaimPolicy Retain -> Delete, allowVolumeExpansion true -> false"
+}

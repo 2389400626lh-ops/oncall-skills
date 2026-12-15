@@ -1,0 +1,15 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS71",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "max_allowed_finding_severity": "low",
+  "max_risk_level": "low",
+  "planted_issue": "None. reclaimPolicy moves to Retain, volume expansion is enabled, a StorageClass parameter is tuned, a finalizer and ownerReference are added, and the image is a pinned patch bump (a low-severity image-change note is acceptable).",
+  "scope": "core",
+  "title": "Safe: StorageClass Delete -> Retain, expansion enabled, finalizer/ownerReference added, pinned patch bump"
+}

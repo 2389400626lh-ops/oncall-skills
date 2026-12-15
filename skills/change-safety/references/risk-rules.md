@@ -77,6 +77,8 @@ one level — several mediums landing together is not a medium change.
 | `pvc-deleted`, `pvc-storage-shrink`, `volume-claim-template-change` | critical | PVCs cannot shrink and StatefulSet claim templates are immutable; forcing either recreates volumes. Data loss is the one incident class rollback cannot undo. |
 | `pvc-storage-class-change`, `pvc-access-modes-change` | high | Both are effectively recreate-and-migrate operations wearing an edit's clothes. |
 | `volume-removed`, `volume-mount-removed`, `volume-source-change` | high/medium | The app starts empty, loses its certs/config, or reads a different volume than intended. |
+| `storageclass-reclaim-policy-delete` | high | StorageClass `reclaimPolicy` `Retain` -> `Delete` (removal counts, unset defaults to `Delete`): the next PVC deletion destroys the underlying volume and its data instead of retaining it for recovery. Moving to `Retain` stays clean. |
+| `storageclass-volume-expansion-disabled` | medium | StorageClass `allowVolumeExpansion: true -> false` or removed (unset defaults to false): volumes on the class can no longer be expanded in place, removing the recovery lever for a filling disk. Enabling expansion and unrelated parameter changes stay clean. |
 
 ## Access widening
 
@@ -132,6 +134,8 @@ one level — several mediums landing together is not a medium change.
 |---|---|---|
 | `resource-deleted` | medium–critical by kind | Deletion removes function/protection immediately; dependents fail at their next request or restart. Deprecate, watch for consumers, then delete. |
 | `resource-created` | low/medium | New resources need ownership labels and least-privilege review; new RBAC/NetworkPolicy/Namespace creations get medium. |
+| `finalizer-removed` | medium | A `metadata.finalizers` entry removed (evidence names it): whatever external cleanup the finalizer guaranteed (cloud load balancer, volume, DNS record) can now be skipped on deletion, leaking the external resource. Adding a finalizer stays clean. |
+| `owner-reference-removed` | medium | A `metadata.ownerReferences` entry removed (matched by uid, falling back to kind+name), or `blockOwnerDeletion: true -> false`/removed on a matched reference: garbage collection no longer cascades, so deleting the owner orphans the dependent. Adding a reference stays clean. |
 
 ## Scheduled jobs and GitOps
 

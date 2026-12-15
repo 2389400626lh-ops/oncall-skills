@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 29 stretch
-danger, 26 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 31 stretch
+danger, 27 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, GitHub Actions workflow privilege escalation) | **79/79 expected findings (100%)** |
-| False positives on safe controls | **0/26 (0%)** |
-| Scenarios passed / failed / error / pending | 68 / 0 / 0 / 0 of 68 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, GitHub Actions workflow privilege escalation) | **83/83 expected findings (100%)** |
+| False positives on safe controls | **0/27 (0%)** |
+| Scenarios passed / failed / error / pending | 71 / 0 / 0 / 0 of 71 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -92,6 +92,9 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS66 | stretch | PDB unhealthyPodEvictionPolicy unset -> AlwaysAllow | 1 | 1 | medium | pass |
 | CS67 | stretch | HPA stabilizationWindowSeconds 300 -> 0, scaleUp Disabled, policy value 8 -> 2 | 3 | 3 | high | pass |
 | CS68 | core | Safe: PDB IfHealthyBudget explicit, HPA window 60 -> 300, policy value 2 -> 8, labels added | 0 | 0 | low | pass |
+| CS69 | stretch | StorageClass reclaimPolicy Retain -> Delete, allowVolumeExpansion true -> false | 2 | 2 | high | pass |
+| CS70 | stretch | Finalizer and ownerReference removed from a LoadBalancer Service | 2 | 2 | medium | pass |
+| CS71 | core | Safe: StorageClass Delete -> Retain, expansion enabled, finalizer/ownerReference added, pinned patch bump | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

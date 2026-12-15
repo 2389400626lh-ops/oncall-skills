@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout-api
+  namespace: production
+  finalizers:
+    - service.kubernetes.io/load-balancer-cleanup
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: checkout-api
+      uid: 8f14e45f-ea0d-4a3b-9c1e-2b7a5d6f0a11
+      blockOwnerDeletion: true
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 443

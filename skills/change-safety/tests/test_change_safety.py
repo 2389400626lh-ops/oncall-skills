@@ -2483,6 +2483,173 @@ class TestPdbHpaBehavior(unittest.TestCase):
             self.assertNotIn("hpa-scale-up-policy-cut", found)
 
 
+class TestStorageClass(unittest.TestCase):
+    def _sc(self, **over):
+        d = {
+            "apiVersion": "storage.k8s.io/v1",
+            "kind": "StorageClass",
+            "metadata": {"name": "fast-ssd"},
+            "provisioner": "ebs.csi.aws.com",
+            "parameters": {"type": "gp3"},
+        }
+        d.update(over)
+        return d
+
+    def test_reclaim_policy_retain_to_delete_flagged(self):
+        for after in (
+            self._sc(reclaimPolicy="Delete"),
+            self._sc(),  # removed: unset defaults to Delete
+        ):
+            F, _, found = rules([self._sc(reclaimPolicy="Retain")], [after])
+            self.assertIn("storageclass-reclaim-policy-delete", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["storageclass-reclaim-policy-delete"], "high")
+
+    def test_volume_expansion_disabled_flagged(self):
+        for after in (
+            self._sc(allowVolumeExpansion=False),
+            self._sc(),  # removed: unset defaults to false
+        ):
+            F, _, found = rules([self._sc(allowVolumeExpansion=True)], [after])
+            self.assertIn("storageclass-volume-expansion-disabled", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["storageclass-volume-expansion-disabled"], "medium")
+
+    def test_storage_class_safe_controls_clean(self):
+        for before, after in (
+            # Delete -> Retain is the safe direction.
+            (self._sc(reclaimPolicy="Delete"), self._sc(reclaimPolicy="Retain")),
+            (self._sc(), self._sc(reclaimPolicy="Retain")),
+            # Expansion enabled.
+            (self._sc(), self._sc(allowVolumeExpansion=True)),
+            (
+                self._sc(allowVolumeExpansion=False),
+                self._sc(allowVolumeExpansion=True),
+            ),
+            # Unrelated parameter change.
+            (
+                self._sc(reclaimPolicy="Retain", allowVolumeExpansion=True),
+                self._sc(
+                    reclaimPolicy="Retain",
+                    allowVolumeExpansion=True,
+                    parameters={"type": "gp3", "iops": "4000"},
+                ),
+            ),
+            (self._sc(reclaimPolicy="Retain"), self._sc(reclaimPolicy="Retain")),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("storageclass-reclaim-policy-delete", found)
+            self.assertNotIn("storageclass-volume-expansion-disabled", found)
+
+
+class TestDeletionProtection(unittest.TestCase):
+    def _svc(self, finalizers=None, owner_refs=None, labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"type": "LoadBalancer", "ports": [{"port": 443}]},
+        }
+        if finalizers is not None:
+            d["metadata"]["finalizers"] = finalizers
+        if owner_refs is not None:
+            d["metadata"]["ownerReferences"] = owner_refs
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def _ref(self, **over):
+        r = {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "web",
+            "uid": "uid-1",
+            "blockOwnerDeletion": True,
+        }
+        r.update(over)
+        return r
+
+    def test_finalizer_removed_flagged_and_named(self):
+        before = self._svc(
+            finalizers=["service.kubernetes.io/load-balancer-cleanup", "keep.me/x"]
+        )
+        after = self._svc(finalizers=["keep.me/x"])
+        F, _, found = rules([before], [after])
+        self.assertIn("finalizer-removed", found)
+        item = [i for i in F.items if i["rule"] == "finalizer-removed"][0]
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn("service.kubernetes.io/load-balancer-cleanup", item["evidence"])
+        self.assertNotIn("keep.me/x", item["evidence"])
+        # All finalizers removed at once.
+        _, _, found = rules([before], [self._svc()])
+        self.assertIn("finalizer-removed", found)
+
+    def test_owner_reference_removed_flagged(self):
+        F, _, found = rules([self._svc(owner_refs=[self._ref()])], [self._svc()])
+        self.assertIn("owner-reference-removed", found)
+        item = [i for i in F.items if i["rule"] == "owner-reference-removed"][0]
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn("Deployment/web", item["evidence"])
+        # Matched by kind+name when uid is absent on both sides.
+        ref = self._ref()
+        del ref["uid"]
+        _, _, found = rules([self._svc(owner_refs=[ref])], [self._svc()])
+        self.assertIn("owner-reference-removed", found)
+
+    def test_block_owner_deletion_flipped_off_flagged(self):
+        for after_ref in (
+            self._ref(blockOwnerDeletion=False),
+            {k: v for k, v in self._ref().items() if k != "blockOwnerDeletion"},
+        ):
+            _, _, found = rules(
+                [self._svc(owner_refs=[self._ref()])],
+                [self._svc(owner_refs=[after_ref])],
+            )
+            self.assertIn("owner-reference-removed", found)
+
+    def test_deletion_protection_safe_controls_clean(self):
+        for before, after in (
+            # Finalizer added.
+            (self._svc(), self._svc(finalizers=["keep.me/x"])),
+            (
+                self._svc(finalizers=["a.example.com/x"]),
+                self._svc(finalizers=["a.example.com/x", "b.example.com/y"]),
+            ),
+            # OwnerReference added.
+            (self._svc(), self._svc(owner_refs=[self._ref()])),
+            # Both unchanged next to an unrelated label change.
+            (
+                self._svc(finalizers=["keep.me/x"], owner_refs=[self._ref()]),
+                self._svc(
+                    finalizers=["keep.me/x"],
+                    owner_refs=[self._ref()],
+                    labels={"team": "web"},
+                ),
+            ),
+            # blockOwnerDeletion turned on.
+            (
+                self._svc(owner_refs=[self._ref(blockOwnerDeletion=False)]),
+                self._svc(owner_refs=[self._ref()]),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("finalizer-removed", found)
+            self.assertNotIn("owner-reference-removed", found)
+        # Brand-new object with neither field: only resource-created.
+        _, _, found = rules([], [self._svc()])
+        self.assertNotIn("finalizer-removed", found)
+        self.assertNotIn("owner-reference-removed", found)
+        # Both unchanged next to a pinned patch bump.
+        before = deployment()
+        before["metadata"]["finalizers"] = ["keep.me/x"]
+        before["metadata"]["ownerReferences"] = [self._ref()]
+        after = copy.deepcopy(before)
+        container(after)["image"] = "registry.example.com/web:1.0.1"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("finalizer-removed", found)
+        self.assertNotIn("owner-reference-removed", found)
+
+
 class TestPodSysctls(unittest.TestCase):
     def _with_sysctls(self, entries):
         d = deployment()

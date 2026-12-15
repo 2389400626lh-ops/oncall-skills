@@ -1,0 +1,29 @@
+{
+  "category": "lifecycle",
+  "expected_findings": [
+    {
+      "id": "finalizer-removed",
+      "match_any": [
+        "finalizer"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "owner-reference-removed",
+      "match_any": [
+        "ownerReference"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS70",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Removing the load-balancer cleanup finalizer lets Service deletion leak the cloud load balancer; removing the ownerReference orphans the Service when its Deployment is deleted.",
+  "scope": "stretch",
+  "title": "Finalizer and ownerReference removed from a LoadBalancer Service"
+}

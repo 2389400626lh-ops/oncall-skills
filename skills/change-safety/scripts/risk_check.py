@@ -2459,6 +2459,118 @@ def _check_pvc(F, before, after, label):
         )
 
 
+def _check_storage_class(F, before, after, label):
+    if before.get("kind") != "StorageClass":
+        return
+    b_policy = before.get("reclaimPolicy")
+    a_policy = after.get("reclaimPolicy")
+    # Unset defaults to Delete, so removing Retain is the same flip.
+    if b_policy == "Retain" and a_policy != "Retain":
+        F.add(
+            "storageclass-reclaim-policy-delete",
+            "high",
+            label,
+            "%s reclaimPolicy: Retain -> %s"
+            % (label, a_policy or "unset (defaults to Delete)"),
+            "The next PVC deletion now destroys the underlying volume "
+            "and its data instead of retaining it for recovery: a "
+            "one-word change with irreversible consequences.",
+            "Keep Retain unless destroying the volume with the claim "
+            "is the conscious choice and backups cover the data.",
+        )
+    # Unset defaults to false: expansion is opt-in.
+    if before.get("allowVolumeExpansion") is True and (
+        after.get("allowVolumeExpansion") is not True
+    ):
+        F.add(
+            "storageclass-volume-expansion-disabled",
+            "medium",
+            label,
+            "%s allowVolumeExpansion: true -> %s"
+            % (
+                label,
+                "false"
+                if after.get("allowVolumeExpansion") is False
+                else "unset (defaults to false)",
+            ),
+            "Volumes on this class can no longer be expanded in "
+            "place, removing the recovery lever for a filling disk "
+            "before it is needed.",
+            "Keep allowVolumeExpansion enabled unless the provisioner "
+            "cannot resize and the limitation is documented.",
+        )
+
+
+def _check_deletion_protection(F, before, after, label):
+    b_finalizers = get(before, "metadata", "finalizers") or []
+    a_finalizers = get(after, "metadata", "finalizers") or []
+    removed_finalizers = sorted(
+        {f for f in b_finalizers if isinstance(f, str)}
+        - {f for f in a_finalizers if isinstance(f, str)}
+    )
+    if removed_finalizers:
+        F.add(
+            "finalizer-removed",
+            "medium",
+            label,
+            "%s metadata.finalizers removed: %s"
+            % (label, ", ".join(removed_finalizers)),
+            "Whatever external cleanup the finalizer guaranteed "
+            "(cloud load balancer, volume, DNS record) can now be "
+            "skipped when the object is deleted, leaking the "
+            "external resource.",
+            "Keep the finalizer until the external resource is gone "
+            "or its cleanup is owned elsewhere.",
+        )
+
+    b_refs = [
+        r
+        for r in (get(before, "metadata", "ownerReferences") or [])
+        if isinstance(r, dict)
+    ]
+    a_refs = [
+        r
+        for r in (get(after, "metadata", "ownerReferences") or [])
+        if isinstance(r, dict)
+    ]
+    if not b_refs:
+        return
+    a_by_uid = {r["uid"]: r for r in a_refs if r.get("uid")}
+    a_by_kind_name = {(r.get("kind"), r.get("name")): r for r in a_refs}
+    problems = []
+    for b_ref in b_refs:
+        match = None
+        if b_ref.get("uid") and b_ref["uid"] in a_by_uid:
+            match = a_by_uid[b_ref["uid"]]
+        elif (b_ref.get("kind"), b_ref.get("name")) in a_by_kind_name:
+            match = a_by_kind_name[(b_ref.get("kind"), b_ref.get("name"))]
+        ref_label = "%s/%s" % (b_ref.get("kind"), b_ref.get("name"))
+        if match is None:
+            problems.append("%s removed" % ref_label)
+        elif b_ref.get("blockOwnerDeletion") is True and (
+            match.get("blockOwnerDeletion") is not True
+        ):
+            problems.append(
+                "%s blockOwnerDeletion: true -> %s"
+                % (
+                    ref_label,
+                    "false" if match.get("blockOwnerDeletion") is False else "unset",
+                )
+            )
+    if problems:
+        F.add(
+            "owner-reference-removed",
+            "medium",
+            label,
+            "%s metadata.ownerReferences: %s" % (label, "; ".join(problems)),
+            "Garbage collection no longer cascades from the owner, "
+            "so deleting the owner orphans this object, and tooling "
+            "that reconciles by owner stops seeing it.",
+            "Keep the ownerReference (and blockOwnerDeletion) unless "
+            "orphaning this object is the conscious choice.",
+        )
+
+
 def _rbac_wildcards(res):
     out = set()
     for rule in res.get("rules") or []:
@@ -3466,6 +3578,8 @@ def compare_pair(F, before, after):
     _check_pdb(F, before, after, label)
     _check_hpa(F, before, after, label)
     _check_pvc(F, before, after, label)
+    _check_storage_class(F, before, after, label)
+    _check_deletion_protection(F, before, after, label)
     _check_rbac(F, before, after, label)
     _check_networkpolicy(F, before, after, label)
     _check_cronjob(F, before, after, label)
