@@ -4927,3 +4927,49 @@ class TestCronJobTimeZone(unittest.TestCase):
         # Newly added CronJob stays clean.
         _, _, found = rules([], [self._cronjob("America/New_York")])
         self.assertNotIn("cronjob-timezone-change", found)
+
+
+class TestJobManualSelector(unittest.TestCase):
+    def _job(self, manual=None, labels=None):
+        d = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": "backfill", "namespace": "prod"},
+            "spec": {
+                "template": {
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                    }
+                }
+            },
+        }
+        if manual is not None:
+            d["spec"]["manualSelector"] = manual
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_manual_selector_enabled_flagged(self):
+        for before in (self._job(False), self._job(None)):
+            F, _, found = rules([before], [self._job(True)])
+            self.assertIn("job-manual-selector-enabled", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["job-manual-selector-enabled"], "medium")
+
+    def test_manual_selector_safe_controls_clean(self):
+        for before, after in (
+            # Turning off or removing manualSelector stays clean.
+            (self._job(True), self._job(False)),
+            (self._job(True), self._job(None)),
+            (self._job(None), self._job(False)),
+            (self._job(False), self._job(None)),
+            # Unrelated label changes next to an unchanged value stay clean.
+            (self._job(True), self._job(True, labels={"team": "data"})),
+            (self._job(False), self._job(False, labels={"team": "data"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("job-manual-selector-enabled", found)
+        # Newly added Job stays clean.
+        _, _, found = rules([], [self._job(True)])
+        self.assertNotIn("job-manual-selector-enabled", found)
