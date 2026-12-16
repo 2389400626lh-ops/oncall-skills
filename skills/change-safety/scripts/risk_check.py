@@ -674,6 +674,24 @@ def _check_strategy(F, before, after, label):
 
 def _check_rollout_timing(F, before, after, label):
     kind = before.get("kind")
+    if kind in ("Deployment", "StatefulSet", "DaemonSet"):
+        b_rev = _int_or_none(get(before, "spec", "revisionHistoryLimit"))
+        a_rev = _int_or_none(get(after, "spec", "revisionHistoryLimit"))
+        # Unset defaults to 10; setting 0 discards old revisions and disables
+        # kubectl rollout undo.
+        if a_rev == 0 and (b_rev is None or b_rev > 0):
+            F.add(
+                "revision-history-limit-zero",
+                "medium",
+                label,
+                "%s spec.revisionHistoryLimit: %s -> 0"
+                % (label, "unset (defaults to 10)" if b_rev is None else b_rev),
+                "Setting revisionHistoryLimit to 0 prunes every old "
+                "ReplicaSet/ControllerRevision, so `kubectl rollout undo` "
+                "has no previous revision to roll back to.",
+                "Keep revisionHistoryLimit at 1 or higher (default 10) "
+                "so rollback remains available during an incident.",
+            )
     if kind not in ("Deployment", "StatefulSet"):
         return
     b_min = get(before, "spec", "minReadySeconds")
