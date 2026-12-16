@@ -1,0 +1,12 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS89",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "safe",
+  "max_allowed_finding_severity": "low",
+  "max_risk_level": "low",
+  "planted_issue": "None. HPA scaleTargetRef apiVersion added where unset with replica tuning within thresholds, PDB selector narrowed from {} to matchLabels, label changes only.",
+  "scope": "core",
+  "title": "Safe: HPA target pinned, PDB selector narrowed"
+}

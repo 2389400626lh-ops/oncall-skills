@@ -863,9 +863,28 @@ def _check_statefulset_identity(F, before, after, label):
         )
 
 
+# Kinds whose spec.selector is immutable and must match the pod template.
+# Other spec.selector owners (PodDisruptionBudget, ...) have mutable
+# selectors and no template; their own checks cover them.
+_SELECTOR_WORKLOAD_KINDS = {
+    "Deployment",
+    "StatefulSet",
+    "DaemonSet",
+    "ReplicaSet",
+    "ReplicationController",
+    "Job",
+}
+
+
 def _check_selector_and_labels(F, before, after, label):
     bsel, asel = get(before, "spec", "selector"), get(after, "spec", "selector")
-    if bsel is not None and asel is not None and bsel != asel:
+    kind = before.get("kind")
+    if (
+        bsel is not None
+        and asel is not None
+        and bsel != asel
+        and (kind == "Service" or kind in _SELECTOR_WORKLOAD_KINDS)
+    ):
         if before.get("kind") == "Service":
             F.add(
                 "service-selector-change",
@@ -888,7 +907,7 @@ def _check_selector_and_labels(F, before, after, label):
             )
     # After-state self-consistency: selector must match template labels.
     match = get(after, "spec", "selector", "matchLabels")
-    if isinstance(match, dict) and match:
+    if kind in _SELECTOR_WORKLOAD_KINDS and isinstance(match, dict) and match:
         labels = pod_labels(after)
         missing = {k: v for k, v in match.items() if labels.get(k) != v}
         if missing:
@@ -2379,6 +2398,36 @@ def _check_pdb(F, before, after, label):
             "Keep the PDB at least as strong as your availability target.",
         )
 
+    def _selector_nonempty(sel):
+        if not isinstance(sel, dict):
+            return False
+        return bool(sel.get("matchLabels")) or bool(sel.get("matchExpressions"))
+
+    bsel = get(before, "spec", "selector")
+    asel = get(after, "spec", "selector")
+    if _selector_nonempty(bsel) and not _selector_nonempty(asel):
+        if isinstance(asel, dict):
+            effect = (
+                "An empty selector selects every pod in the namespace: "
+                "node drains then block on, or are governed by, a budget "
+                "meant for one workload."
+            )
+        else:
+            effect = (
+                "A removed/null PDB selector selects no pods at all: the "
+                "budget silently stops protecting the workload it was "
+                "written for."
+            )
+        F.add(
+            "pdb-selector-widened",
+            "high",
+            label,
+            "%s spec.selector emptied/removed (was %s)" % (label, _fmt(bsel)),
+            effect,
+            "Keep the selector scoped to the intended pods, or make the "
+            "namespace-wide (or removed) budget its own reviewed change.",
+        )
+
     b_policy = get(before, "spec", "unhealthyPodEvictionPolicy")
     a_policy = get(after, "spec", "unhealthyPodEvictionPolicy")
     # Unset defaults to IfHealthyBudget.
@@ -2401,6 +2450,35 @@ def _check_pdb(F, before, after, label):
 def _check_hpa(F, before, after, label):
     if before.get("kind") != "HorizontalPodAutoscaler":
         return
+    b_target = get(before, "spec", "scaleTargetRef")
+    a_target = get(after, "spec", "scaleTargetRef")
+    if isinstance(b_target, dict):
+        changed = [
+            "%s %s -> %s"
+            % (
+                field,
+                b_target.get(field),
+                a_target.get(field) if isinstance(a_target, dict) else None,
+            )
+            for field in ("apiVersion", "kind", "name")
+            if b_target.get(field) is not None
+            and (
+                not isinstance(a_target, dict)
+                or a_target.get(field) != b_target.get(field)
+            )
+        ]
+        if changed:
+            F.add(
+                "hpa-scale-target-change",
+                "high",
+                label,
+                "%s spec.scaleTargetRef changed: %s" % (label, ", ".join(changed)),
+                "Autoscaling silently moves to a different workload: the "
+                "old target stops scaling under load and the new one is "
+                "scaled by metrics and bounds tuned for something else.",
+                "Repoint the HPA in its own reviewed change, with bounds "
+                "and metrics re-derived for the new target.",
+            )
     for field in ("minReplicas", "maxReplicas"):
         b, a = get(before, "spec", field), get(after, "spec", field)
         if not isinstance(b, int) or not isinstance(a, int) or b == a:

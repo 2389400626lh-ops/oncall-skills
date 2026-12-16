@@ -1,0 +1,13 @@
+{
+  "category": "availability",
+  "expected_findings": [
+    {"id": "pdb-selector-widened", "match_any": ["selector"], "min_severity": "high"}
+  ],
+  "id": "CS88",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "PDB spec.selector emptied from matchLabels app=web to {}: the budget now selects every pod in the namespace, so drains block on pods it was never written for.",
+  "scope": "stretch",
+  "title": "PDB selector emptied to namespace-wide"
+}

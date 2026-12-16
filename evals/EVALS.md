@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 41 stretch
-danger, 32 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 43 stretch
+danger, 33 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation, NetworkPolicy podSelector widening, Job TTL/CronJob starting deadline, PersistentVolume reclaim policy, Service clusterIP, Ingress TLS secretName, PriorityClass value/preemptionPolicy/globalDefault) | **100/100 expected findings (100%)** |
-| False positives on safe controls | **0/32 (0%)** |
-| Scenarios passed / failed / error / pending | 86 / 0 / 0 / 0 of 86 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation, NetworkPolicy podSelector widening, Job TTL/CronJob starting deadline, PersistentVolume reclaim policy, Service clusterIP, Ingress TLS secretName, PriorityClass value/preemptionPolicy/globalDefault, HPA scaleTargetRef, PDB selector widening) | **102/102 expected findings (100%)** |
+| False positives on safe controls | **0/33 (0%)** |
+| Scenarios passed / failed / error / pending | 89 / 0 / 0 / 0 of 89 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -110,6 +110,9 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS84 | stretch | Ingress TLS secretName changed for a host | 1 | 1 | high | pass |
 | CS85 | stretch | PriorityClass value lowered, preemption off, globalDefault on | 3 | 3 | high | pass |
 | CS86 | core | Safe: TLS secret added, PriorityClass value raised, globalDefault removed | 0 | 0 | low | pass |
+| CS87 | stretch | HPA scaleTargetRef repointed at another workload | 1 | 1 | high | pass |
+| CS88 | stretch | PDB selector emptied to namespace-wide | 1 | 1 | high | pass |
+| CS89 | core | Safe: HPA target pinned, PDB selector narrowed | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 

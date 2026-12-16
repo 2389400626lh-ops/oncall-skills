@@ -3506,3 +3506,130 @@ class TestGitHubActionsDiff(unittest.TestCase):
             + '+    run: echo "$REF"\n'
         )
         self.assertNotIn("gha-script-injection", self.found(good))
+
+
+class TestHpaScaleTarget(unittest.TestCase):
+    def _hpa(self, target=None, labels=None, **spec):
+        d = {
+            "apiVersion": "autoscaling/v2",
+            "kind": "HorizontalPodAutoscaler",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "scaleTargetRef": target
+                if target is not None
+                else {"apiVersion": "apps/v1", "kind": "Deployment", "name": "web"},
+                "minReplicas": 2,
+                "maxReplicas": 10,
+            },
+        }
+        d["spec"].update(spec)
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_scale_target_change_flagged(self):
+        for target in (
+            {"apiVersion": "apps/v1", "kind": "Deployment", "name": "api"},
+            {"apiVersion": "apps/v1", "kind": "StatefulSet", "name": "web"},
+            {"apiVersion": "apps/v1beta1", "kind": "Deployment", "name": "web"},
+            {"kind": "Deployment", "name": "web"},  # apiVersion removed
+        ):
+            F, _, found = rules([self._hpa()], [self._hpa(target=target)])
+            self.assertIn("hpa-scale-target-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["hpa-scale-target-change"], "high")
+
+    def test_scale_target_removed_flagged(self):
+        after = self._hpa()
+        del after["spec"]["scaleTargetRef"]
+        _, _, found = rules([self._hpa()], [after])
+        self.assertIn("hpa-scale-target-change", found)
+
+    def test_scale_target_safe_controls_clean(self):
+        for before, after in (
+            # Unchanged target, replica tuning within thresholds.
+            (self._hpa(), self._hpa(minReplicas=3, maxReplicas=12)),
+            # Label change only.
+            (self._hpa(), self._hpa(labels={"team": "web"})),
+            # apiVersion added where unset.
+            (
+                self._hpa(target={"kind": "Deployment", "name": "web"}),
+                self._hpa(),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("hpa-scale-target-change", found)
+
+    def test_scale_target_only_fires_for_hpa(self):
+        before = deployment()
+        before["spec"]["scaleTargetRef"] = {"kind": "Deployment", "name": "web"}
+        after = deployment()
+        after["spec"]["scaleTargetRef"] = {"kind": "Deployment", "name": "api"}
+        _, _, found = rules([before], [after])
+        self.assertNotIn("hpa-scale-target-change", found)
+
+
+class TestPdbSelector(unittest.TestCase):
+    def _pdb(self, selector="default", labels=None):
+        d = {
+            "apiVersion": "policy/v1",
+            "kind": "PodDisruptionBudget",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"minAvailable": 1},
+        }
+        if selector == "default":
+            d["spec"]["selector"] = {"matchLabels": {"app": "web"}}
+        elif selector is not None:
+            d["spec"]["selector"] = selector
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_selector_emptied_or_removed_flagged(self):
+        for after in (
+            self._pdb(selector={}),
+            self._pdb(selector={"matchLabels": {}}),
+            self._pdb(selector=None),  # removed: selects no pods
+        ):
+            F, _, found = rules([self._pdb()], [after])
+            self.assertIn("pdb-selector-widened", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["pdb-selector-widened"], "high")
+
+    def test_match_expressions_selector_emptied_flagged(self):
+        before = self._pdb(
+            selector={
+                "matchExpressions": [
+                    {"key": "app", "operator": "In", "values": ["web"]}
+                ]
+            }
+        )
+        _, _, found = rules([before], [self._pdb(selector={})])
+        self.assertIn("pdb-selector-widened", found)
+
+    def test_selector_safe_controls_clean(self):
+        for before, after in (
+            # Narrowing: empty -> scoped.
+            (self._pdb(selector={}), self._pdb()),
+            # matchLabels added alongside.
+            (
+                self._pdb(),
+                self._pdb(selector={"matchLabels": {"app": "web", "tier": "fe"}}),
+            ),
+            # Label change only.
+            (self._pdb(), self._pdb(labels={"team": "web"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pdb-selector-widened", found)
+            # PDB selectors are mutable with no pod template: the generic
+            # workload selector rules must not fire either.
+            self.assertNotIn("selector-change", found)
+            self.assertNotIn("selector-label-mismatch", found)
+
+    def test_selector_only_fires_for_pdb(self):
+        before = deployment()
+        before["spec"]["selector"] = {"matchLabels": {"app": "web"}}
+        after = deployment()
+        after["spec"]["selector"] = {}
+        _, _, found = rules([before], [after])
+        self.assertNotIn("pdb-selector-widened", found)

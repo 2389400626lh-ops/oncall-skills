@@ -1,0 +1,13 @@
+{
+  "category": "autoscaling",
+  "expected_findings": [
+    {"id": "hpa-scale-target-change", "match_any": ["scaleTargetRef"], "min_severity": "high"}
+  ],
+  "id": "CS87",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "HPA spec.scaleTargetRef.name changed from web to api: autoscaling silently moves to a different workload while bounds and metrics stay tuned for web.",
+  "scope": "stretch",
+  "title": "HPA scaleTargetRef repointed at another workload"
+}

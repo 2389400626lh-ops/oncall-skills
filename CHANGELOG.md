@@ -11,6 +11,17 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two autoscaling/availability change-safety rules (issues #63,
+  #64): `hpa-scale-target-change` (high; HPA
+  `spec.scaleTargetRef` apiVersion/kind/name changed or removed
+  where set) and `pdb-selector-widened` (high; PDB `spec.selector`
+  non-empty -> empty `{}` or removed). Also fixed a false positive:
+  the generic workload `selector-change`/`selector-label-mismatch`
+  rules no longer fire on kinds with mutable selectors and no pod
+  template (e.g. PodDisruptionBudget). Eval scenarios
+  CS87/CS88/CS89: 176 named rules, 89/89 eval scenarios, 0/33
+  false positives, 365 unit tests.
+
 - Four Ingress-TLS/PriorityClass change-safety rules (issues #61,
   #62): `ingress-tls-secret-change` (high; `spec.tls[].secretName`
   changed or removed where set, matched by entry hosts; adding a
