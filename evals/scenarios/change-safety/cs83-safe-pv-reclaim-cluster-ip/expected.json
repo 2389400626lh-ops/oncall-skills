@@ -1,0 +1,12 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS83",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "safe",
+  "max_allowed_finding_severity": "low",
+  "max_risk_level": "low",
+  "planted_issue": "None. PV reclaim policy returns to Retain and the Service pins its allocated clusterIP where unset, with label changes only.",
+  "scope": "core",
+  "title": "Safe: PV reclaim back to Retain, clusterIP pinned where unset"
+}

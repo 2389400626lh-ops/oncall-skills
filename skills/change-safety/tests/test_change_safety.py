@@ -2854,6 +2854,105 @@ class TestServiceExternalName(unittest.TestCase):
         self.assertNotIn("service-external-name-change", found)
 
 
+class TestPersistentVolumeReclaimPolicy(unittest.TestCase):
+    def _pv(self, policy=None, labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "PersistentVolume",
+            "metadata": {"name": "data-pv"},
+            "spec": {"capacity": {"storage": "500Gi"}},
+        }
+        if policy is not None:
+            d["spec"]["persistentVolumeReclaimPolicy"] = policy
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_retain_to_delete_flagged(self):
+        for after in (
+            self._pv(policy="Delete"),
+            self._pv(),  # removed: unset defaults to Delete
+        ):
+            F, _, found = rules([self._pv(policy="Retain")], [after])
+            self.assertIn("persistent-volume-reclaim-policy-delete", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["persistent-volume-reclaim-policy-delete"], "high")
+
+    def test_pv_reclaim_safe_controls_clean(self):
+        for before, after in (
+            # Returning to Retain is the safe direction.
+            (self._pv(policy="Delete"), self._pv(policy="Retain")),
+            (self._pv(), self._pv(policy="Retain")),
+            # Label change next to an unchanged Retain.
+            (
+                self._pv(policy="Retain"),
+                self._pv(policy="Retain", labels={"team": "data"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("persistent-volume-reclaim-policy-delete", found)
+
+    def test_pv_reclaim_only_fires_for_persistent_volume(self):
+        before = deployment()
+        before["spec"]["persistentVolumeReclaimPolicy"] = "Retain"
+        after = deployment()
+        after["spec"]["persistentVolumeReclaimPolicy"] = "Delete"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("persistent-volume-reclaim-policy-delete", found)
+
+
+class TestServiceClusterIP(unittest.TestCase):
+    def _svc(self, cluster_ip=None, labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"type": "ClusterIP", "ports": [{"port": 80}]},
+        }
+        if cluster_ip is not None:
+            d["spec"]["clusterIP"] = cluster_ip
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_cluster_ip_change_flagged(self):
+        for before, after in (
+            (self._svc("10.0.0.10"), self._svc("10.0.0.11")),
+            (self._svc("10.0.0.10"), self._svc()),  # removal reallocates
+            # Headless transitions both ways change what DNS returns
+            # and whether a virtual IP exists at all.
+            (self._svc("None"), self._svc("10.0.0.10")),
+            (self._svc("10.0.0.10"), self._svc("None")),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-cluster-ip-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-cluster-ip-change"], "high")
+
+    def test_cluster_ip_safe_controls_clean(self):
+        for before, after in (
+            # Pinning the allocated address where unset stays clean.
+            (self._svc(), self._svc("10.0.0.10")),
+            (self._svc(), self._svc("None")),
+            # Label change next to an unchanged clusterIP.
+            (
+                self._svc("10.0.0.10"),
+                self._svc("10.0.0.10", labels={"team": "web"}),
+            ),
+            (self._svc("None"), self._svc("None", labels={"team": "web"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-cluster-ip-change", found)
+
+    def test_cluster_ip_only_fires_for_service(self):
+        before = deployment()
+        before["spec"]["clusterIP"] = "10.0.0.10"
+        after = deployment()
+        after["spec"]["clusterIP"] = "10.0.0.11"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("service-cluster-ip-change", found)
+
+
 class TestAdmissionWebhooks(unittest.TestCase):
     def _config(self, kind="ValidatingWebhookConfiguration", hooks=None, labels=None):
         d = {

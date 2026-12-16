@@ -1,0 +1,17 @@
+{
+  "category": "contract",
+  "expected_findings": [
+    {
+      "id": "service-cluster-ip-change",
+      "match_any": ["clusterIP"],
+      "min_severity": "high"
+    }
+  ],
+  "id": "CS82",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "Service spec.clusterIP 10.0.0.10 -> 10.0.0.11 breaks consumers that pinned the old address; the field is immutable in practice.",
+  "scope": "stretch",
+  "title": "Service clusterIP changed"
+}

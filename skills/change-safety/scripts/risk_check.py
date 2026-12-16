@@ -2075,6 +2075,28 @@ def _check_service(F, before, after, label):
             "Confirm the new host serves the same contract, or point "
             "a new Service name at it and migrate clients explicitly.",
         )
+    b_ip = get(before, "spec", "clusterIP")
+    a_ip = get(after, "spec", "clusterIP")
+    # Setting it where unset (pinning the allocated address) stays
+    # clean. Any change where it was set is flagged, including
+    # headless transitions: "None" -> IP replaces per-pod DNS with a
+    # virtual IP, and IP -> "None" removes the virtual IP consumers
+    # pinned. Removal reallocates a new address.
+    if b_ip and a_ip != b_ip:
+        F.add(
+            "service-cluster-ip-change",
+            "high",
+            label,
+            "%s spec.clusterIP: %s -> %s" % (label, b_ip, a_ip or "removed"),
+            "The cluster IP is baked into kube-proxy rules, "
+            "NetworkPolicies, firewall allowlists, and sometimes "
+            "hard-coded client config; changing it breaks every "
+            "consumer that pinned the old address, and the field is "
+            "immutable in practice so the apply fails or the Service "
+            "is recreated under traffic.",
+            "Keep the allocated clusterIP; create a new Service and "
+            "migrate consumers explicitly if the address must change.",
+        )
 
 
 def _cidr_covered(cidr, ranges):
@@ -2559,6 +2581,29 @@ def _check_storage_class(F, before, after, label):
             "before it is needed.",
             "Keep allowVolumeExpansion enabled unless the provisioner "
             "cannot resize and the limitation is documented.",
+        )
+
+
+def _check_persistent_volume(F, before, after, label):
+    if before.get("kind") != "PersistentVolume":
+        return
+    b_policy = get(before, "spec", "persistentVolumeReclaimPolicy")
+    a_policy = get(after, "spec", "persistentVolumeReclaimPolicy")
+    # Unset defaults to Delete, so removing Retain is the same flip
+    # as on a StorageClass. Returning to Retain stays clean.
+    if b_policy == "Retain" and a_policy != "Retain":
+        F.add(
+            "persistent-volume-reclaim-policy-delete",
+            "high",
+            label,
+            "%s spec.persistentVolumeReclaimPolicy: Retain -> %s"
+            % (label, a_policy or "unset (defaults to Delete)"),
+            "The next PVC deletion now destroys this specific volume "
+            "and its data instead of retaining it for recovery; a "
+            "hand-provisioned volume is often protected with Retain "
+            "precisely because someone already learned that lesson.",
+            "Keep Retain unless destroying this volume with its "
+            "claim is the conscious choice and backups cover the data.",
         )
 
 
@@ -3831,6 +3876,7 @@ def compare_pair(F, before, after):
     _check_hpa(F, before, after, label)
     _check_pvc(F, before, after, label)
     _check_storage_class(F, before, after, label)
+    _check_persistent_volume(F, before, after, label)
     _check_deletion_protection(F, before, after, label)
     _check_admission_webhooks(F, before, after, label)
     _check_apiservice(F, before, after, label)

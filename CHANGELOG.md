@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two storage/Service-identity change-safety rules (issues #59,
+  #60): `persistent-volume-reclaim-policy-delete` (high;
+  PersistentVolume `spec.persistentVolumeReclaimPolicy`
+  `Retain` -> `Delete`, removal counts) and
+  `service-cluster-ip-change` (high; `spec.clusterIP` changed or
+  removed where set, including headless `None` transitions both
+  ways; pinning where unset stays clean). Eval scenarios
+  CS81/CS82/CS83: 170 named rules, 83/83 eval scenarios, 0/31
+  false positives, 347 unit tests.
+
 - Four NetworkPolicy/Job-lifecycle change-safety rules (issues
   #57, #58): `networkpolicy-pod-selector-widened` (high;
   `spec.podSelector` non-empty -> empty/removed, selecting every

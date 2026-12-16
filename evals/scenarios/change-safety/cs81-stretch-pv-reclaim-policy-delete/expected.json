@@ -1,0 +1,17 @@
+{
+  "category": "state",
+  "expected_findings": [
+    {
+      "id": "persistent-volume-reclaim-policy-delete",
+      "match_any": ["persistentVolumeReclaimPolicy"],
+      "min_severity": "high"
+    }
+  ],
+  "id": "CS81",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "PersistentVolume spec.persistentVolumeReclaimPolicy Retain -> Delete: the next PVC deletion destroys this specific volume and its data.",
+  "scope": "stretch",
+  "title": "PersistentVolume reclaim policy Retain -> Delete"
+}
