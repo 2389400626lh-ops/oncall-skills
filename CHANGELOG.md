@@ -11,6 +11,11 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #105, #106):
+  `job-success-policy-weakened` (medium) and `deployment-paused`
+  (medium). Eval scenarios CS120/CS121: 208 named rules, 121/121
+  eval scenarios, 0/47 false positives, 432 unit tests.
+
 - Two change-safety rules (issues #101, #102, external contributions
   by abubokkor-cse): `cronjob-timezone-change` (medium) and
   `job-manual-selector-enabled` (medium). Eval scenarios

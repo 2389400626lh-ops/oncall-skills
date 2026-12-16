@@ -4973,3 +4973,106 @@ class TestJobManualSelector(unittest.TestCase):
         # Newly added Job stays clean.
         _, _, found = rules([], [self._job(True)])
         self.assertNotIn("job-manual-selector-enabled", found)
+
+
+class TestJobSuccessPolicy(unittest.TestCase):
+    def _job(self, policy=None, labels=None, cron=False):
+        spec = {
+            "completions": 10,
+            "parallelism": 2,
+            "completionMode": "Indexed",
+            "template": {
+                "spec": {
+                    "restartPolicy": "Never",
+                    "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                }
+            },
+        }
+        if policy is not None:
+            spec["successPolicy"] = policy
+        if cron:
+            d = {
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "metadata": {"name": "nightly", "namespace": "prod"},
+                "spec": {"schedule": "0 2 * * *", "jobTemplate": {"spec": spec}},
+            }
+        else:
+            d = {
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "metadata": {"name": "backfill", "namespace": "prod"},
+                "spec": spec,
+            }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_success_policy_removed_or_shrunk_flagged(self):
+        two = {"rules": [{"succeededIndexes": "0-4"}, {"succeededCount": 5}]}
+        one = {"rules": [{"succeededIndexes": "0-4"}]}
+        for before, after in (
+            (self._job(two), self._job(None)),
+            (self._job(two), self._job(one)),
+            (self._job(two, cron=True), self._job(None, cron=True)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("job-success-policy-weakened", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["job-success-policy-weakened"], "medium")
+
+    def test_success_policy_safe_controls_clean(self):
+        two = {"rules": [{"succeededIndexes": "0-4"}, {"succeededCount": 5}]}
+        one = {"rules": [{"succeededIndexes": "0-4"}]}
+        for before, after in (
+            (self._job(None), self._job(two)),
+            (self._job(one), self._job(two)),
+            (self._job(two), self._job(two, labels={"team": "data"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("job-success-policy-weakened", found)
+        _, _, found = rules([], [self._job(two)])
+        self.assertNotIn("job-success-policy-weakened", found)
+
+
+class TestDeploymentPaused(unittest.TestCase):
+    def _deploy(self, paused=None, labels=None):
+        d = {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {"name": "api", "namespace": "prod"},
+            "spec": {
+                "replicas": 3,
+                "selector": {"matchLabels": {"app": "api"}},
+                "template": {
+                    "metadata": {"labels": {"app": "api"}},
+                    "spec": {"containers": [{"name": "api", "image": "app:1.0.0"}]},
+                },
+            },
+        }
+        if paused is not None:
+            d["spec"]["paused"] = paused
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_paused_enabled_flagged(self):
+        for before in (self._deploy(False), self._deploy(None)):
+            F, _, found = rules([before], [self._deploy(True)])
+            self.assertIn("deployment-paused", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["deployment-paused"], "medium")
+
+    def test_paused_safe_controls_clean(self):
+        for before, after in (
+            (self._deploy(True), self._deploy(False)),
+            (self._deploy(True), self._deploy(None)),
+            (self._deploy(None), self._deploy(False)),
+            (self._deploy(False), self._deploy(None)),
+            (self._deploy(True), self._deploy(True, labels={"team": "api"})),
+            (self._deploy(False), self._deploy(False, labels={"team": "api"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("deployment-paused", found)
+        _, _, found = rules([], [self._deploy(True)])
+        self.assertNotIn("deployment-paused", found)
