@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T12:40:23Z",
+  "generated_at": "2026-12-16T13:43:35Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 111,
-    "scenarios_ran": 111,
+    "scenarios_total": 113,
+    "scenarios_ran": 113,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 69,
-    "safe_scenarios_ran": 42,
+    "danger_scenarios_ran": 70,
+    "safe_scenarios_ran": 43,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 124,
-      "expected_findings_detected": 124,
+      "expected_findings_total": 126,
+      "expected_findings_detected": 126,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 138,
-      "expected_findings_detected": 138,
+      "expected_findings_total": 140,
+      "expected_findings_detected": 140,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 111,
+    "scenarios_passed": 113,
     "scenarios_failed": 0
   },
   "results": [
@@ -474,6 +474,45 @@
     {
       "id": "CS111",
       "title": "session affinity timeout and appProtocol set where unset with labels",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS112",
+      "title": "Service exposure removed and port protocol changed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "networking",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "service-port-protocol-change",
+          "matched_finding": "service-port-protocol-change"
+        },
+        {
+          "expected_id": "service-exposure-removed",
+          "matched_finding": "service-exposure-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS113",
+      "title": "explicit TCP removed and new port added with labels",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

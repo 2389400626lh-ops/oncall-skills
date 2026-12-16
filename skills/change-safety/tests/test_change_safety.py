@@ -4485,3 +4485,77 @@ class TestServiceSessionAffinityTimeoutAndAppProtocol(unittest.TestCase):
             _, _, found = rules([before], [after])
             self.assertNotIn("service-session-affinity-timeout-cut", found)
             self.assertNotIn("service-port-app-protocol-change", found)
+
+
+class TestServicePortProtocolAndExposureRemoved(unittest.TestCase):
+    def _svc(self, type_=None, proto=None, labels=None, extra_port=False):
+        port = {"name": "dns", "port": 53, "targetPort": 5353}
+        if proto is not None:
+            port["protocol"] = proto
+        ports = [port]
+        if extra_port:
+            ports.append({"name": "metrics", "port": 9090, "protocol": "UDP"})
+        spec = {"ports": ports}
+        if type_ is not None:
+            spec["type"] = type_
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": spec,
+        }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_port_protocol_change(self):
+        for before, after in (
+            (self._svc(proto="TCP"), self._svc(proto="UDP")),
+            (self._svc(proto="UDP"), self._svc()),
+            (self._svc(), self._svc(proto="SCTP")),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-port-protocol-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-port-protocol-change"], "medium")
+
+    def test_exposure_removed(self):
+        for before, after in (
+            (self._svc(type_="LoadBalancer"), self._svc(type_="ClusterIP")),
+            (self._svc(type_="NodePort"), self._svc()),
+            (self._svc(type_="LoadBalancer"), self._svc(type_="ExternalName")),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-exposure-removed", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-exposure-removed"], "medium")
+
+    def test_safe_controls_clean(self):
+        other = deployment()
+        other["spec"]["type"] = "ClusterIP"
+        other_before = deployment()
+        other_before["spec"]["type"] = "LoadBalancer"
+        for before, after in (
+            # Explicit TCP removal / setting TCP where unset is a no-op.
+            (self._svc(proto="TCP"), self._svc()),
+            (self._svc(), self._svc(proto="TCP")),
+            (self._svc(proto="UDP"), self._svc(proto="UDP", extra_port=True)),
+            # Unchanged / upgraded exposure stays clean for this rule.
+            (self._svc(type_="ClusterIP"), self._svc(type_="ClusterIP")),
+            (
+                self._svc(type_="LoadBalancer", proto="UDP"),
+                self._svc(type_="LoadBalancer", proto="UDP", labels={"team": "web"}),
+            ),
+            # Non-Service kinds are ignored.
+            (other_before, other),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-port-protocol-change", found)
+            self.assertNotIn("service-exposure-removed", found)
+
+    def test_lb_nodeport_move_not_double_fired(self):
+        _, _, found = rules(
+            [self._svc(type_="LoadBalancer")], [self._svc(type_="NodePort")]
+        )
+        self.assertIn("service-exposure-change", found)
+        self.assertNotIn("service-exposure-removed", found)

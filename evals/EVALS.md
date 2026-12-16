@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 56 stretch
-danger, 42 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 57 stretch
+danger, 43 safe controls)
 Run date: 2026-12-16 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation, NetworkPolicy podSelector widening, Job TTL/CronJob starting deadline, PersistentVolume reclaim policy, Service clusterIP, Ingress TLS secretName, PriorityClass value/preemptionPolicy/globalDefault, HPA scaleTargetRef, PDB selector widening, revisionHistoryLimit zero, Service externalIPs, StorageClass provisioner, Job completionMode, readinessGates removal, app-config shard/partition counts and autoscaler target, PVC volumeMode, Service loadBalancerClass, PVC dataSource, Service IP family, Service loadBalancerIP, pod hostname/subdomain, Service allocateLoadBalancerNodePorts, pod enableServiceLinks, Service clusterIPs, pod setHostnameAsFQDN, Service internalTrafficPolicy/trafficDistribution, Service sessionAffinity timeout/appProtocol) | **124/124 expected findings (100%)** |
-| False positives on safe controls | **0/42 (0%)** |
-| Scenarios passed / failed / error / pending | 111 / 0 / 0 / 0 of 111 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation, NetworkPolicy podSelector widening, Job TTL/CronJob starting deadline, PersistentVolume reclaim policy, Service clusterIP, Ingress TLS secretName, PriorityClass value/preemptionPolicy/globalDefault, HPA scaleTargetRef, PDB selector widening, revisionHistoryLimit zero, Service externalIPs, StorageClass provisioner, Job completionMode, readinessGates removal, app-config shard/partition counts and autoscaler target, PVC volumeMode, Service loadBalancerClass, PVC dataSource, Service IP family, Service loadBalancerIP, pod hostname/subdomain, Service allocateLoadBalancerNodePorts, pod enableServiceLinks, Service clusterIPs, pod setHostnameAsFQDN, Service internalTrafficPolicy/trafficDistribution, Service sessionAffinity timeout/appProtocol, Service port protocol/exposure removal) | **126/126 expected findings (100%)** |
+| False positives on safe controls | **0/43 (0%)** |
+| Scenarios passed / failed / error / pending | 113 / 0 / 0 / 0 of 113 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
