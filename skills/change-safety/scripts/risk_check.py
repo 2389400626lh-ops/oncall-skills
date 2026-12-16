@@ -2196,8 +2196,7 @@ def _check_service(F, before, after, label):
             "service-load-balancer-class-change",
             "high",
             label,
-            "%s spec.loadBalancerClass: %s -> %s"
-            % (label, b_lbc, a_lbc or "removed"),
+            "%s spec.loadBalancerClass: %s -> %s" % (label, b_lbc, a_lbc or "removed"),
             "loadBalancerClass selects which load-balancer "
             "implementation provisions this Service and is immutable "
             "after creation: changing or removing it fails apply or "
@@ -2756,8 +2755,7 @@ def _check_pvc(F, before, after, label):
                 "pvc-volume-mode-change",
                 "high",
                 label,
-                "%s spec.volumeMode: %s -> %s"
-                % (label, b_mode, a_mode or "removed"),
+                "%s spec.volumeMode: %s -> %s" % (label, b_mode, a_mode or "removed"),
                 "volumeMode is immutable after creation and decides "
                 "whether the volume is presented to pods as a "
                 "filesystem or a raw block device: an in-place edit "
