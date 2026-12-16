@@ -1997,6 +1997,32 @@ def _check_pod_spec(F, before, after, label):
                     "Confirm capacity and failure tolerance at the new "
                     "skew, or raise maxSkew in steps.",
                 )
+            b_min, a_min = bentry.get("minDomains"), aentry.get("minDomains")
+            if (
+                isinstance(b_min, int)
+                and not isinstance(b_min, bool)
+                and (
+                    a_min is None
+                    or (
+                        isinstance(a_min, int)
+                        and not isinstance(a_min, bool)
+                        and a_min < b_min
+                    )
+                )
+            ):
+                F.add(
+                    "topology-spread-min-domains-lowered",
+                    "medium",
+                    label,
+                    "%s topologySpreadConstraints[topologyKey=%s] minDomains: "
+                    "%s -> %s"
+                    % (label, key, b_min, a_min if a_min is not None else "removed"),
+                    "The minimum-domain spread guarantee weakens: pods can "
+                    "concentrate in fewer %s domains than designed, so a "
+                    "single domain failure takes out more replicas." % key,
+                    "Keep minDomains >= %s, or confirm capacity across fewer "
+                    "%s domains before lowering it." % (b_min, key),
+                )
     # terminationGracePeriodSeconds defaults to 30. Only sharp cuts
     # (to a quarter or less) fire; small trims are tuning.
     b_grace = bps.get("terminationGracePeriodSeconds")
