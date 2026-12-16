@@ -3633,3 +3633,42 @@ class TestPdbSelector(unittest.TestCase):
         after["spec"]["selector"] = {}
         _, _, found = rules([before], [after])
         self.assertNotIn("pdb-selector-widened", found)
+
+
+class TestReadinessGates(unittest.TestCase):
+    def _dep(self, gates=None, labels=None):
+        d = deployment()
+        if gates is not None:
+            d["spec"]["template"]["spec"]["readinessGates"] = [
+                {"conditionType": g} for g in gates
+            ]
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_readiness_gate_removed_flagged(self):
+        for before, after in (
+            (self._dep(["target-health.elbv2.k8s.aws/web"]), self._dep(None)),
+            (
+                self._dep(["gate.a/ready", "gate.b/ready"]),
+                self._dep(["gate.a/ready"]),
+            ),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("readiness-gate-removed", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["readiness-gate-removed"], "medium")
+
+    def test_readiness_gate_safe_controls_clean(self):
+        for before, after in (
+            # Gate added.
+            (self._dep(None), self._dep(["gate.a/ready"])),
+            (self._dep(["gate.a/ready"]), self._dep(["gate.a/ready", "gate.b/ready"])),
+            # Unchanged gates with label change.
+            (
+                self._dep(["gate.a/ready"]),
+                self._dep(["gate.a/ready"], labels={"team": "web"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("readiness-gate-removed", found)

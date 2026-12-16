@@ -1680,6 +1680,29 @@ def _check_pod_spec(F, before, after, label):
             "Confirm the controller that removes %s runs in this cluster "
             "before shipping the gate." % ", ".join(added_gates),
         )
+    # readinessGates: removing a conditionType lets pods become Ready
+    # without the external readiness signal (e.g. load-balancer target
+    # group registration). Adding or keeping gates stays clean.
+    def _readiness_gates(ps):
+        return {
+            g.get("conditionType")
+            for g in ps.get("readinessGates") or []
+            if isinstance(g, dict) and g.get("conditionType")
+        }
+
+    removed_rgates = sorted(_readiness_gates(bps) - _readiness_gates(aps))
+    if removed_rgates:
+        F.add(
+            "readiness-gate-removed",
+            "medium",
+            label,
+            "%s readinessGates removed: %s" % (label, ", ".join(removed_rgates)),
+            "Pods can become Ready and receive traffic before the "
+            "external readiness condition (%s) is satisfied."
+            % ", ".join(removed_rgates),
+            "Keep the readinessGate unless the external controller "
+            "owning that condition has been retired.",
+        )
     # preemptionPolicy: unset means PreemptLowerPriority.
     b_preempt = bps.get("preemptionPolicy")
     if aps.get("preemptionPolicy") == "Never" and b_preempt != "Never":
