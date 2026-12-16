@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #80, #81):
+  `service-load-balancer-ip-change` (high) and
+  `pod-hostname-change` (medium). Eval scenarios
+  CS102/CS103: 190 named rules, 103/103 eval scenarios, 0/38 false
+  positives, 398 unit tests.
+
 - Two immutable-field change-safety rules (issues #78, #79):
   `pvc-data-source-change` (high) and
   `service-ip-family-change` (high). Eval scenarios

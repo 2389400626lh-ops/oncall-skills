@@ -1154,6 +1154,93 @@ class TestServiceIpFamily(unittest.TestCase):
         self.assertNotIn("service-ip-family-change", found)
 
 
+class TestServiceLoadBalancerIp(unittest.TestCase):
+    def _svc(self, ip="203.0.113.10", labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "type": "LoadBalancer",
+                "ports": [{"name": "https", "port": 443, "targetPort": 8443}],
+            },
+        }
+        if ip is not None:
+            d["spec"]["loadBalancerIP"] = ip
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_lb_ip_changed_or_removed_flagged(self):
+        for after in (self._svc(ip="203.0.113.11"), self._svc(ip=None)):
+            F, _, found = rules([self._svc()], [after])
+            self.assertIn("service-load-balancer-ip-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-load-balancer-ip-change"], "high")
+
+    def test_lb_ip_safe_controls_clean(self):
+        for before, after in (
+            (self._svc(ip=None), self._svc()),
+            (self._svc(), self._svc(labels={"tier": "gold"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-load-balancer-ip-change", found)
+
+    def test_lb_ip_only_fires_for_service(self):
+        before = self._svc()
+        before["kind"] = "ConfigMap"
+        after = self._svc(ip="203.0.113.11")
+        after["kind"] = "ConfigMap"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("service-load-balancer-ip-change", found)
+
+
+class TestPodHostname(unittest.TestCase):
+    def _sts(self, hostname="db-0", subdomain="db", labels=None):
+        d = {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "metadata": {"name": "db", "namespace": "prod"},
+            "spec": {
+                "replicas": 3,
+                "serviceName": "db",
+                "selector": {"matchLabels": {"app": "db"}},
+                "template": {
+                    "metadata": {"labels": {"app": "db"}},
+                    "spec": {"containers": [{"name": "db", "image": "postgres:16.2"}]},
+                },
+            },
+        }
+        ps = d["spec"]["template"]["spec"]
+        if hostname is not None:
+            ps["hostname"] = hostname
+        if subdomain is not None:
+            ps["subdomain"] = subdomain
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_hostname_or_subdomain_changed_or_removed_flagged(self):
+        for after in (
+            self._sts(hostname="db-9"),
+            self._sts(hostname=None),
+            self._sts(subdomain="db2"),
+            self._sts(subdomain=None),
+        ):
+            F, _, found = rules([self._sts()], [after])
+            self.assertIn("pod-hostname-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["pod-hostname-change"], "medium")
+
+    def test_hostname_safe_controls_clean(self):
+        for before, after in (
+            (self._sts(hostname=None, subdomain=None), self._sts()),
+            (self._sts(), self._sts(labels={"tier": "gold"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pod-hostname-change", found)
+
+
 if __name__ == "__main__":
     unittest.main()
 
