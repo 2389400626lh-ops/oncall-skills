@@ -3644,6 +3644,50 @@ class TestStorageClassProvisioner(unittest.TestCase):
         }
         if provisioner is not None:
             d["provisioner"] = provisioner
+class TestJobCompletionMode(unittest.TestCase):
+    def _job(self, completion_mode=None, labels=None):
+        d = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": "backfill", "namespace": "prod"},
+            "spec": {
+                "template": {
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                    }
+                }
+            },
+        }
+        if completion_mode is not None:
+            d["spec"]["completionMode"] = completion_mode
+class TestReadinessGates(unittest.TestCase):
+    def _dep(self, gates=None, labels=None):
+        d = deployment()
+        if gates is not None:
+            d["spec"]["template"]["spec"]["readinessGates"] = [
+                {"conditionType": g} for g in gates
+            ]
+class TestServiceExternalIPs(unittest.TestCase):
+    def _svc(self, external_ips=None, labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "api", "namespace": "prod"},
+            "spec": {"selector": {"app": "api"}, "ports": [{"port": 80}]},
+        }
+        if external_ips is not None:
+            d["spec"]["externalIPs"] = external_ips
+class TestRevisionHistoryLimit(unittest.TestCase):
+    def _workload(self, kind="Deployment", rev_limit=None, labels=None):
+        d = deployment()
+        d["kind"] = kind
+        if kind == "StatefulSet":
+            d["spec"]["serviceName"] = "web"
+        elif kind == "DaemonSet":
+            d["spec"].pop("replicas", None)
+        if rev_limit is not None:
+            d["spec"]["revisionHistoryLimit"] = rev_limit
         if labels is not None:
             d["metadata"]["labels"] = labels
         return d
@@ -3667,3 +3711,136 @@ class TestStorageClassProvisioner(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("storageclass-provisioner-change", found)
+    def _cronjob(self, completion_mode=None):
+        job_spec = {
+            "template": {
+                "spec": {
+                    "restartPolicy": "Never",
+                    "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                }
+            }
+        }
+        if completion_mode is not None:
+            job_spec["completionMode"] = completion_mode
+        return {
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "metadata": {"name": "nightly", "namespace": "prod"},
+            "spec": {
+                "schedule": "0 2 * * *",
+                "jobTemplate": {"spec": job_spec},
+            },
+        }
+
+    def test_completion_mode_switched_flagged(self):
+        for before, after in (
+            (self._job("Indexed"), self._job("NonIndexed")),
+            (self._job("Indexed"), self._job(None)),
+            (self._job("NonIndexed"), self._job("Indexed")),
+            (self._job(None), self._job("Indexed")),
+            (self._cronjob(None), self._cronjob("Indexed")),
+            (self._cronjob("Indexed"), self._cronjob(None)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("job-completion-mode-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["job-completion-mode-change"], "medium")
+
+    def test_completion_mode_safe_controls_clean(self):
+        for before, after in (
+            # Explicit NonIndexed where unset (same default).
+            (self._job(None), self._job("NonIndexed")),
+            (self._job("NonIndexed"), self._job(None)),
+            # Unrelated label change with unchanged mode.
+            (self._job("Indexed"), self._job("Indexed", labels={"team": "data"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("job-completion-mode-change", found)
+    def test_readiness_gate_removed_flagged(self):
+        for before, after in (
+            (self._dep(["target-health.elbv2.k8s.aws/web"]), self._dep(None)),
+            (
+                self._dep(["gate.a/ready", "gate.b/ready"]),
+                self._dep(["gate.a/ready"]),
+            ),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("readiness-gate-removed", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["readiness-gate-removed"], "medium")
+
+    def test_readiness_gate_safe_controls_clean(self):
+        for before, after in (
+            # Gate added.
+            (self._dep(None), self._dep(["gate.a/ready"])),
+            (self._dep(["gate.a/ready"]), self._dep(["gate.a/ready", "gate.b/ready"])),
+            # Unchanged gates with label change.
+            (
+                self._dep(["gate.a/ready"]),
+                self._dep(["gate.a/ready"], labels={"team": "web"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("readiness-gate-removed", found)
+    def test_external_ips_added_flagged(self):
+        for before, after in (
+            (self._svc(None), self._svc(["203.0.113.10"])),
+            (self._svc(["203.0.113.10"]), self._svc(["203.0.113.10", "203.0.113.11"])),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-external-ips-added", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-external-ips-added"], "high")
+
+    def test_external_ips_safe_controls_clean(self):
+        for before, after in (
+            # Removing entries stays clean.
+            (self._svc(["203.0.113.10", "203.0.113.11"]), self._svc(["203.0.113.10"])),
+            (self._svc(["203.0.113.10"]), self._svc(None)),
+            # Unrelated label change next to unchanged externalIPs.
+            (
+                self._svc(["203.0.113.10"]),
+                self._svc(["203.0.113.10"], labels={"team": "platform"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-external-ips-added", found)
+
+    def test_external_ips_only_fires_for_service(self):
+        before = deployment()
+        after = deployment()
+        after["spec"]["externalIPs"] = ["203.0.113.10"]
+        _, _, found = rules([before], [after])
+        self.assertNotIn("service-external-ips-added", found)
+    def test_revision_history_limit_zero_flagged(self):
+        for kind in ("Deployment", "StatefulSet", "DaemonSet"):
+            for before in (self._workload(kind, None), self._workload(kind, 10)):
+                F, _, found = rules([before], [self._workload(kind, 0)])
+                self.assertIn("revision-history-limit-zero", found)
+                sev = {i["rule"]: i["severity"] for i in F.items}
+                self.assertEqual(sev["revision-history-limit-zero"], "medium")
+
+    def test_revision_history_limit_safe_controls_clean(self):
+        for before, after in (
+            # Setting a positive limit from unset.
+            (self._workload("Deployment", None), self._workload("Deployment", 5)),
+            # Raising from 0 to positive.
+            (self._workload("Deployment", 0), self._workload("Deployment", 5)),
+            # Unchanged limit with label change (including 0 -> 0).
+            (
+                self._workload("Deployment", 5),
+                self._workload("Deployment", 5, labels={"team": "web"}),
+            ),
+            (
+                self._workload("Deployment", 0),
+                self._workload("Deployment", 0, labels={"team": "web"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("revision-history-limit-zero", found)
+
+    def test_revision_history_limit_ignores_other_kinds(self):
+        before = {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": "j", "namespace": "prod"}, "spec": {}}
+        after = {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": "j", "namespace": "prod"}, "spec": {"revisionHistoryLimit": 0}}
+        _, _, found = rules([before], [after])
+        self.assertNotIn("revision-history-limit-zero", found)

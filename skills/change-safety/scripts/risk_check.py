@@ -674,6 +674,24 @@ def _check_strategy(F, before, after, label):
 
 def _check_rollout_timing(F, before, after, label):
     kind = before.get("kind")
+    if kind in ("Deployment", "StatefulSet", "DaemonSet"):
+        b_rev = _int_or_none(get(before, "spec", "revisionHistoryLimit"))
+        a_rev = _int_or_none(get(after, "spec", "revisionHistoryLimit"))
+        # Unset defaults to 10; setting 0 discards old revisions and disables
+        # kubectl rollout undo.
+        if a_rev == 0 and (b_rev is None or b_rev > 0):
+            F.add(
+                "revision-history-limit-zero",
+                "medium",
+                label,
+                "%s spec.revisionHistoryLimit: %s -> 0"
+                % (label, "unset (defaults to 10)" if b_rev is None else b_rev),
+                "Setting revisionHistoryLimit to 0 prunes every old "
+                "ReplicaSet/ControllerRevision, so `kubectl rollout undo` "
+                "has no previous revision to roll back to.",
+                "Keep revisionHistoryLimit at 1 or higher (default 10) "
+                "so rollback remains available during an incident.",
+            )
     if kind not in ("Deployment", "StatefulSet"):
         return
     b_min = get(before, "spec", "minReadySeconds")
@@ -1680,6 +1698,29 @@ def _check_pod_spec(F, before, after, label):
             "Confirm the controller that removes %s runs in this cluster "
             "before shipping the gate." % ", ".join(added_gates),
         )
+    # readinessGates: removing a conditionType lets pods become Ready
+    # without the external readiness signal (e.g. load-balancer target
+    # group registration). Adding or keeping gates stays clean.
+    def _readiness_gates(ps):
+        return {
+            g.get("conditionType")
+            for g in ps.get("readinessGates") or []
+            if isinstance(g, dict) and g.get("conditionType")
+        }
+
+    removed_rgates = sorted(_readiness_gates(bps) - _readiness_gates(aps))
+    if removed_rgates:
+        F.add(
+            "readiness-gate-removed",
+            "medium",
+            label,
+            "%s readinessGates removed: %s" % (label, ", ".join(removed_rgates)),
+            "Pods can become Ready and receive traffic before the "
+            "external readiness condition (%s) is satisfied."
+            % ", ".join(removed_rgates),
+            "Keep the readinessGate unless the external controller "
+            "owning that condition has been retired.",
+        )
     # preemptionPolicy: unset means PreemptLowerPriority.
     b_preempt = bps.get("preemptionPolicy")
     if aps.get("preemptionPolicy") == "Never" and b_preempt != "Never":
@@ -2043,6 +2084,28 @@ def _check_service(F, before, after, label):
             "The load balancer's source allowlist is opened up: clients "
             "outside the old ranges can now reach the Service.",
             "Keep the allowlist; add only the specific ranges that need access.",
+        )
+    # externalIPs: adding any new external IP exposes the Service on that
+    # address. Removing entries or leaving externalIPs unchanged stays clean.
+    b_ext_ips = {
+        str(ip) for ip in (get(before, "spec", "externalIPs", default=[]) or []) if ip
+    }
+    a_ext_ips = {
+        str(ip) for ip in (get(after, "spec", "externalIPs", default=[]) or []) if ip
+    }
+    added_ext_ips = sorted(a_ext_ips - b_ext_ips)
+    if added_ext_ips:
+        F.add(
+            "service-external-ips-added",
+            "high",
+            label,
+            "%s spec.externalIPs added: %s" % (label, ", ".join(added_ext_ips)),
+            "Adding externalIPs routes traffic destined for %s straight to "
+            "this Service, bypassing LoadBalancer/Ingress controls and "
+            "risking traffic interception if the IP is not owned."
+            % ", ".join(added_ext_ips),
+            "Expose the Service via LoadBalancer or Ingress instead, or "
+            "confirm every added IP is owned and intended for this Service.",
         )
     # externalTrafficPolicy: unset means Cluster, so removing an explicit
     # Cluster is a no-op. Either real change is flagged.
@@ -3558,6 +3621,30 @@ def _check_job(F, before, after, label):
             "logs and status with them before anyone debugs a failure.",
             "Keep the TTL long enough to debug a failed run, or ship "
             "job logs somewhere durable before shortening it.",
+        )
+    # completionMode defaults to NonIndexed when unset.
+    b_cm_raw = bspec.get("completionMode")
+    a_cm_raw = aspec.get("completionMode")
+    b_cm = b_cm_raw or "NonIndexed"
+    a_cm = a_cm_raw or "NonIndexed"
+    if b_cm != a_cm and {b_cm, a_cm} == {"Indexed", "NonIndexed"}:
+        F.add(
+            "job-completion-mode-change",
+            "medium",
+            label,
+            "%s %s.completionMode: %s -> %s"
+            % (
+                label,
+                path,
+                b_cm_raw or "unset (defaults to NonIndexed)",
+                a_cm_raw or "unset (defaults to NonIndexed)",
+            ),
+            "Switching completionMode between Indexed and NonIndexed "
+            "changes how completions are tracked; the field is immutable "
+            "on an existing Job, so apply fails or recreates the Job "
+            "and re-runs or loses in-flight work.",
+            "Keep completionMode unchanged on an existing Job, or create "
+            "a new Job/CronJob name to migrate completion tracking.",
         )
 
 
