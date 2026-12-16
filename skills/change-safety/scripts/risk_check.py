@@ -3753,6 +3753,29 @@ def _check_cronjob(F, before, after, label):
             "Confirm work that old is still worth running, or keep "
             "the tighter deadline and alert on missed runs.",
         )
+    b_tz = get(before, "spec", "timeZone")
+    a_tz = get(after, "spec", "timeZone")
+    b_tz_str = b_tz.strip() if isinstance(b_tz, str) else ""
+    a_tz_str = a_tz.strip() if isinstance(a_tz, str) else ""
+    if b_tz_str and a_tz_str != b_tz_str:
+        F.add(
+            "cronjob-timezone-change",
+            "medium",
+            label,
+            "%s spec.timeZone: %s -> %s"
+            % (
+                label,
+                b_tz_str,
+                a_tz_str or "removed (falls back to kube-controller-manager timezone)",
+            ),
+            "Changing or removing spec.timeZone shifts when the schedule "
+            "fires in wall-clock terms: a nightly job can silently move "
+            "hours, land in peak traffic, or change behavior across DST "
+            "transitions with no change to the cron expression itself.",
+            "Verify the new wall-clock firing times (including DST "
+            "transitions) against downstream batch windows and traffic "
+            "peaks.",
+        )
 
 
 _FLOATING_REVISIONS = {

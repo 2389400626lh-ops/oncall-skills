@@ -4862,3 +4862,68 @@ class TestTopologySpreadMinDomainsLowered(unittest.TestCase):
         self.assertEqual(found, set())
         _, _, found = rules([self._with_spread(None)], [self._with_spread(c2)])
         self.assertEqual(found, set())
+
+
+class TestCronJobTimeZone(unittest.TestCase):
+    def _cronjob(self, tz=None, labels=None):
+        d = {
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "metadata": {"name": "nightly-report", "namespace": "prod"},
+            "spec": {
+                "schedule": "0 2 * * *",
+                "jobTemplate": {
+                    "spec": {
+                        "template": {
+                            "spec": {
+                                "restartPolicy": "OnFailure",
+                                "containers": [
+                                    {"name": "worker", "image": "app:1.0.0"}
+                                ],
+                            }
+                        }
+                    }
+                },
+            },
+        }
+        if tz is not None:
+            d["spec"]["timeZone"] = tz
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_timezone_changed_or_removed_flagged(self):
+        F1, _, found = rules(
+            [self._cronjob("UTC")], [self._cronjob("America/New_York")]
+        )
+        self.assertIn("cronjob-timezone-change", found)
+        sev1 = {i["rule"]: i["severity"] for i in F1.items}
+        self.assertEqual(sev1["cronjob-timezone-change"], "medium")
+        self.assertIn("UTC -> America/New_York", F1.items[0]["evidence"])
+
+        F2, _, found = rules([self._cronjob("UTC")], [self._cronjob(None)])
+        self.assertIn("cronjob-timezone-change", found)
+        sev2 = {i["rule"]: i["severity"] for i in F2.items}
+        self.assertEqual(sev2["cronjob-timezone-change"], "medium")
+        self.assertIn("UTC -> removed", F2.items[0]["evidence"])
+
+    def test_timezone_safe_controls_clean(self):
+        for before, after in (
+            # Setting timeZone where unset stays clean.
+            (self._cronjob(None), self._cronjob("UTC")),
+            # Unrelated label change with unchanged timeZone stays clean.
+            (
+                self._cronjob("UTC"),
+                self._cronjob("UTC", labels={"team": "analytics"}),
+            ),
+            # Unchanged unset timeZone with label change stays clean.
+            (
+                self._cronjob(None),
+                self._cronjob(None, labels={"team": "analytics"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("cronjob-timezone-change", found)
+        # Newly added CronJob stays clean.
+        _, _, found = rules([], [self._cronjob("America/New_York")])
+        self.assertNotIn("cronjob-timezone-change", found)
