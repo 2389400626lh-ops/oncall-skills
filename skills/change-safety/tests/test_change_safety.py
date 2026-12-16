@@ -3633,3 +3633,37 @@ class TestPdbSelector(unittest.TestCase):
         after["spec"]["selector"] = {}
         _, _, found = rules([before], [after])
         self.assertNotIn("pdb-selector-widened", found)
+
+
+class TestStorageClassProvisioner(unittest.TestCase):
+    def _sc(self, provisioner="ebs.csi.aws.com", labels=None):
+        d = {
+            "apiVersion": "storage.k8s.io/v1",
+            "kind": "StorageClass",
+            "metadata": {"name": "fast-ssd"},
+        }
+        if provisioner is not None:
+            d["provisioner"] = provisioner
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_provisioner_changed_or_removed_flagged(self):
+        for after in (
+            self._sc(provisioner="efs.csi.aws.com"),
+            self._sc(provisioner=None),
+        ):
+            F, _, found = rules([self._sc()], [after])
+            self.assertIn("storageclass-provisioner-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["storageclass-provisioner-change"], "high")
+
+    def test_provisioner_safe_controls_clean(self):
+        for before, after in (
+            # Setting provisioner where previously unset.
+            (self._sc(provisioner=None), self._sc()),
+            # Unrelated label change with unchanged provisioner.
+            (self._sc(), self._sc(labels={"tier": "gold"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("storageclass-provisioner-change", found)

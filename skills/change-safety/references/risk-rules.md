@@ -85,6 +85,7 @@ one level — several mediums landing together is not a medium change.
 | `statefulset-service-name-change` | high | StatefulSet `spec.serviceName` changed or removed where it was set: the headless Service behind the pods' stable DNS names is swapped, so the apply fails (immutable in practice) or every peer-discovery address changes at once on recreate. Setting it where unset stays clean. |
 | `pvc-retention-policy-delete` | high | StatefulSet `persistentVolumeClaimRetentionPolicy.whenDeleted`/`whenScaled` -> `Delete` from `Retain`/unset (unset defaults to `Retain`): PVCs that used to survive now get deleted with the StatefulSet or on scale-down, taking the data with them. Returning to `Retain` stays clean. |
 | `storageclass-volume-expansion-disabled` | medium | StorageClass `allowVolumeExpansion: true -> false` or removed (unset defaults to false): volumes on the class can no longer be expanded in place, removing the recovery lever for a filling disk. Enabling expansion and unrelated parameter changes stay clean. |
+| `storageclass-provisioner-change` | high | StorageClass `provisioner` changed or removed where previously set: `provisioner` is immutable in Kubernetes, so editing it fails apply or forces recreating the class with a different storage driver. Setting it where unset and unrelated label changes stay clean. |
 
 ## Access widening
 
