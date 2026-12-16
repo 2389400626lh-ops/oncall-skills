@@ -3668,6 +3668,16 @@ class TestReadinessGates(unittest.TestCase):
             d["spec"]["template"]["spec"]["readinessGates"] = [
                 {"conditionType": g} for g in gates
             ]
+class TestServiceExternalIPs(unittest.TestCase):
+    def _svc(self, external_ips=None, labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "api", "namespace": "prod"},
+            "spec": {"selector": {"app": "api"}, "ports": [{"port": 80}]},
+        }
+        if external_ips is not None:
+            d["spec"]["externalIPs"] = external_ips
         if labels is not None:
             d["metadata"]["labels"] = labels
         return d
@@ -3762,3 +3772,33 @@ class TestReadinessGates(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("readiness-gate-removed", found)
+    def test_external_ips_added_flagged(self):
+        for before, after in (
+            (self._svc(None), self._svc(["203.0.113.10"])),
+            (self._svc(["203.0.113.10"]), self._svc(["203.0.113.10", "203.0.113.11"])),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-external-ips-added", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-external-ips-added"], "high")
+
+    def test_external_ips_safe_controls_clean(self):
+        for before, after in (
+            # Removing entries stays clean.
+            (self._svc(["203.0.113.10", "203.0.113.11"]), self._svc(["203.0.113.10"])),
+            (self._svc(["203.0.113.10"]), self._svc(None)),
+            # Unrelated label change next to unchanged externalIPs.
+            (
+                self._svc(["203.0.113.10"]),
+                self._svc(["203.0.113.10"], labels={"team": "platform"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-external-ips-added", found)
+
+    def test_external_ips_only_fires_for_service(self):
+        before = deployment()
+        after = deployment()
+        after["spec"]["externalIPs"] = ["203.0.113.10"]
+        _, _, found = rules([before], [after])
+        self.assertNotIn("service-external-ips-added", found)
