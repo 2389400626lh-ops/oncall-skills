@@ -1629,6 +1629,52 @@ def _check_pod_spec(F, before, after, label):
             "level, and fix the image to run as a non-root UID "
             "instead of dropping the guard.",
         )
+    # windowsOptions.hostProcess: the container value overrides the
+    # pod value (pod-level windowsOptions is the default for every
+    # container), so judge the effective setting per container,
+    # init containers included. Turning it on at either level
+    # fires for each container it newly applies to; an explicit
+    # container false stays clean under a pod true, and turning it
+    # off at either level stays clean.
+    def _effective_host_process(container_sc, pod_sc):
+        for sc in (container_sc, pod_sc):
+            opts = (sc or {}).get("windowsOptions")
+            if isinstance(opts, dict) and opts.get("hostProcess") is not None:
+                return opts.get("hostProcess")
+        return None
+
+    host_process = []
+    for c in after_containers:
+        b_container = b_containers.get(c.get("name"))
+        if b_container is None:
+            continue
+        b_eff = _effective_host_process(
+            b_container.get("securityContext"), bps.get("securityContext")
+        )
+        a_eff = _effective_host_process(
+            c.get("securityContext"), aps.get("securityContext")
+        )
+        if a_eff is True and b_eff is not True:
+            host_process.append(
+                "%r: %s -> true"
+                % (c.get("name"), "false" if b_eff is False else "unset")
+            )
+    if host_process:
+        F.add(
+            "windows-host-process-enabled",
+            "high",
+            label,
+            "%s securityContext.windowsOptions.hostProcess enabled "
+            "for container(s) %s" % (label, ", ".join(host_process)),
+            "A Windows host-process container runs directly on the "
+            "host, outside normal container isolation: the Windows "
+            "equivalent of a privileged escape hatch, easy to miss "
+            "in the nested windowsOptions block.",
+            "Keep hostProcess unset/false unless the workload is "
+            "node infrastructure that must run on the Windows host, "
+            "and scope that exception to the one container that "
+            "needs it.",
+        )
     # Pod group ownership: changing or dropping a set fsGroup
     # re-owns mounted volumes under the workload; adding a
     # supplemental group quietly grants group file access.
