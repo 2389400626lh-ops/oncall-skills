@@ -11,16 +11,16 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (13 core danger, 48 stretch
-danger, 34 safe controls)
+Scenario set: `scenarios/change-safety/` (13 core danger, 49 stretch
+danger, 35 safe controls)
 Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
 | Core detection (manifest pairs + manifest diff) | **14/14 expected findings (100%)** |
-| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation, NetworkPolicy podSelector widening, Job TTL/CronJob starting deadline, PersistentVolume reclaim policy, Service clusterIP, Ingress TLS secretName, PriorityClass value/preemptionPolicy/globalDefault, HPA scaleTargetRef, PDB selector widening, revisionHistoryLimit zero, Service externalIPs, StorageClass provisioner, Job completionMode, readinessGates removal) | **107/107 expected findings (100%)** |
-| False positives on safe controls | **0/34 (0%)** |
-| Scenarios passed / failed / error / pending | 95 / 0 / 0 / 0 of 95 |
+| Stretch detection (migration/Terraform plans, app config, CronJob/Argo CD/Job/ServiceAccount/confinement/ResourceQuota/host namespaces/LimitRange/pod-spec fields/topology spread/graceful shutdown/pull policy/DNS overrides/filesystem confinement/pull secrets/host ports/non-root/group ownership/proc mount/sysctls/host users/Service traffic policy and readiness/Ingress class and default backend/scheduling gates and preemption, rollout timing, StatefulSet/DaemonSet rollout semantics, PDB unhealthy-pod eviction, HPA behavior, StorageClass reclaim/expansion, finalizer/ownerReference removal, StatefulSet serviceName/PVC retention, Service externalName, admission webhook failurePolicy/selectors, APIService backend/caBundle/group-version, GitHub Actions workflow privilege escalation, NetworkPolicy podSelector widening, Job TTL/CronJob starting deadline, PersistentVolume reclaim policy, Service clusterIP, Ingress TLS secretName, PriorityClass value/preemptionPolicy/globalDefault, HPA scaleTargetRef, PDB selector widening, revisionHistoryLimit zero, Service externalIPs, StorageClass provisioner, Job completionMode, readinessGates removal, app-config shard/partition counts and autoscaler target) | **110/110 expected findings (100%)** |
+| False positives on safe controls | **0/35 (0%)** |
+| Scenarios passed / failed / error / pending | 97 / 0 / 0 / 0 of 97 |
 
 | ID | Scope | Scenario | Expected | Detected | Risk level | Status |
 |---|---|---|---|---|---|---|
@@ -119,14 +119,17 @@ Run date: 2026-12-15 (results JSON: `results/deterministic-latest.json`)
 | CS93 | stretch | Job completionMode switched | 1 | 1 | medium | pass |
 | CS94 | stretch | readinessGates condition removed | 1 | 1 | medium | pass |
 | CS95 | core | Safe: revision history raised, gate added, external IP removed | 0 | 0 | low | pass |
+| CS96 | stretch | Shard count 16 -> 32, partitions 12 -> 6, autoscaler target 50% -> 90% | 3 | 3 | high | pass |
+| CS97 | stretch | Safe: shard size and modest autoscaler tuning, counts unchanged | 0 | 0 | low | pass |
 
 ### Known gaps (published, not hidden)
 
 - App-config coverage is pattern-based: retry/timeout/circuit-breaker/
   backoff, connection-pool, queue-depth, concurrency, rate-limit,
-  feature-flag flips and rollout percentages, cache TTL/enabled, and
-  batch sizes. Other config semantics (e.g. shard counts, autoscaler
-  targets in app config) are not judged.
+  feature-flag flips and rollout percentages, cache TTL/enabled,
+  batch sizes, shard/partition counts, and autoscaler utilization
+  targets. Other config semantics (e.g. keyspace/TTL policies per
+  table, compaction strategy) are not judged.
 - Detection is measured on scenarios we wrote. That is a floor test,
   not proof against unseen change shapes; the scenario set is open for
   contributions precisely so it stops being only our imagination.

@@ -1,0 +1,7 @@
+service: checkout-api
+store:
+  shard_count: 32
+events:
+  partition_count: 6
+autoscaling:
+  target_cpu_percent: 90

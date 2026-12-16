@@ -9,7 +9,17 @@ measured values at each release, reproducible with
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-15
+
 ### Added
+
+- Three app-config change-safety rules closing the published known
+  gap: `shard-count-change` (high), `partition-count-change`
+  (medium, high when lowered), and `autoscaler-target-raised`
+  (medium/high at +20/+40 utilization points, percent or fraction
+  scale). Eval scenarios CS96/CS97: 184 named rules, 97/97 eval
+  scenarios, 0/35 false positives, 381 unit tests.
+
 
 - Five change-safety rules from external contributions
   (issues #65-#69, PRs #71-#75): `revision-history-limit-zero`

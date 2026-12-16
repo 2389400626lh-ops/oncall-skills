@@ -1,0 +1,9 @@
+service: checkout-api
+store:
+  shard_count: 16
+  shard_size_gb: 100
+events:
+  partition_count: 12
+autoscaling:
+  target_cpu_percent: 60
+  target_replicas: 12

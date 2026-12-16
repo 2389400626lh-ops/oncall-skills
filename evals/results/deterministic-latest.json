@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T07:23:18Z",
+  "generated_at": "2026-12-16T07:42:30Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 95,
-    "scenarios_ran": 95,
+    "scenarios_total": 97,
+    "scenarios_ran": 97,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 61,
-    "safe_scenarios_ran": 34,
+    "danger_scenarios_ran": 62,
+    "safe_scenarios_ran": 35,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 107,
-      "expected_findings_detected": 107,
+      "expected_findings_total": 110,
+      "expected_findings_detected": 110,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 121,
-      "expected_findings_detected": 121,
+      "expected_findings_total": 124,
+      "expected_findings_detected": 124,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 95,
+    "scenarios_passed": 97,
     "scenarios_failed": 0
   },
   "results": [
@@ -2016,6 +2016,49 @@
       "title": "Safe: revision history raised, gate added, external IP removed",
       "kind": "safe",
       "scope": "core",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS96",
+      "title": "Shard count 16 -> 32, partitions 12 -> 6, autoscaler target 50% -> 90%",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "data-migration",
+      "status": "pass",
+      "risk_level": "critical",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "shard-count-change",
+          "matched_finding": "shard-count-change"
+        },
+        {
+          "expected_id": "partition-count-change",
+          "matched_finding": "partition-count-change"
+        },
+        {
+          "expected_id": "autoscaler-target-raised",
+          "matched_finding": "autoscaler-target-raised"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS97",
+      "title": "Shard size and modest autoscaler tuning, counts unchanged",
+      "kind": "safe",
+      "scope": "stretch",
       "category": "safe-control",
       "status": "pass",
       "risk_level": "low",

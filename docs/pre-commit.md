@@ -13,7 +13,7 @@ Add to your `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/aniketatgithub/oncall-skills
-    rev: v0.5.0
+    rev: v0.5.1
     hooks:
       - id: change-safety
         # args: [--fail-on, critical]   # default: high

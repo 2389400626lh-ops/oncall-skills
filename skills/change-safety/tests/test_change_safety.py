@@ -1129,6 +1129,62 @@ class AppConfigCapacityTest(unittest.TestCase):
         self.assertEqual(self._rules(before, after), set())
 
 
+class AppConfigShardAutoscalerTest(unittest.TestCase):
+    def _rules(self, before, after):
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            b, a = os.path.join(td, "b.yaml"), os.path.join(td, "a.yaml")
+            open(b, "w").write(before)
+            open(a, "w").write(after)
+            out = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(SKILL, "scripts", "risk_check.py"),
+                    "--before",
+                    b,
+                    "--after",
+                    a,
+                ],
+                capture_output=True,
+                text=True,
+            )
+        return {f["rule"] for f in json.loads(out.stdout)["findings"]}
+
+    def test_shard_and_partition_count_changes_flagged(self):
+        before = (
+            "service: api\nstore:\n  shard_count: 16\nevents:\n  partition_count: 12\n"
+        )
+        after = before.replace("shard_count: 16", "shard_count: 32").replace(
+            "partition_count: 12", "partition_count: 24"
+        )
+        self.assertTrue(
+            {"shard-count-change", "partition-count-change"}
+            <= self._rules(before, after)
+        )
+
+    def test_autoscaler_target_jump_flagged_percent_and_fraction(self):
+        before = "service: api\nautoscaling:\n  target_cpu_percent: 50\n"
+        after = before.replace(": 50", ": 90")
+        self.assertIn("autoscaler-target-raised", self._rules(before, after))
+        before = "service: api\nautoscaling:\n  target_utilization: 0.5\n"
+        after = before.replace("0.5", "0.85")
+        self.assertIn("autoscaler-target-raised", self._rules(before, after))
+
+    def test_modest_tuning_and_shard_size_are_clean(self):
+        before = (
+            "service: api\nstore:\n  shard_count: 16\n  shard_size_gb: 50\n"
+            "autoscaling:\n  target_cpu_percent: 50\n  target_replicas: 4\n"
+        )
+        after = (
+            before.replace("shard_size_gb: 50", "shard_size_gb: 100")
+            .replace("target_cpu_percent: 50", "target_cpu_percent: 60")
+            .replace("target_replicas: 4", "target_replicas: 12")
+        )
+        self.assertEqual(self._rules(before, after), set())
+
+
 class AppConfigCacheBatchRolloutTest(unittest.TestCase):
     def _rules(self, before, after):
         import os

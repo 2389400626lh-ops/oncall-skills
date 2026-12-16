@@ -197,6 +197,9 @@ enough to change system behaviour, not on tuning noise (a pool going
 | `feature-flag-flip` | medium | A flag flip is a launch: full-traffic exposure of a new code path, and flipping back may not undo data it wrote. |
 | `cache-ttl-cut` / `cache-ttl-blowup` / `cache-disabled` | medium/high | Cutting TTL (or disabling the cache) sends absorbed traffic to the origin and can synchronise expiries into a stampede; a much longer TTL serves stale data rollback cannot purge. Token/session TTLs are not cache TTLs and are not flagged. |
 | `batch-size-blowup` / `batch-size-cut` | medium/high | A much larger batch multiplies memory, downstream payload, and poison-record blast radius; a much smaller one multiplies flush overhead and can cap throughput below arrival rate. |
+| `shard-count-change` | high | Shard count is baked into key hashing/data placement; changing it rehashes keys and moves data unless online resharding is already running. Shard size changes stay clean. |
+| `partition-count-change` | medium/high | Raising partitions rehashes keys and breaks per-key ordering; lowering is unsupported in most log/queue systems and can strand data. |
+| `autoscaler-target-raised` | medium/high | A 20+ point utilization-target raise runs the same traffic on far fewer replicas with far less headroom; queueing climbs before saturation. Percent and fraction scales both judged; target replica counts stay clean. |
 | `flag-rollout-blowup` | medium/high | Jumping a rollout cohort (e.g. 5% -> 100%) skips every intermediate signal; the new path meets full traffic, data variety, and load simultaneously. |
 
 ## Plan-text rules (SQL migrations and Terraform plans, `--diff`)

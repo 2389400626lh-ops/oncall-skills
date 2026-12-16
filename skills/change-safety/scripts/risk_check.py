@@ -4100,6 +4100,76 @@ def _check_app_config(F, before, after, label):
                 )
         if (
             numeric
+            and bv > 0
+            and av > 0
+            and av != bv
+            and leaf
+            in ("shard_count", "num_shards", "total_shards", "shards", "shard_total")
+        ):
+            F.add(
+                "shard-count-change",
+                "high",
+                label,
+                "%s %s: %s -> %s" % (label, key, bv, av),
+                "Shard count is usually baked into key hashing and data "
+                "placement: changing it rehashes keys, moves data, and "
+                "can strand or duplicate records unless the store "
+                "supports online resharding and the migration is "
+                "already running.",
+                "Treat as a data migration with dual-write/backfill and "
+                "a read cutover, not a config tweak.",
+            )
+        if (
+            numeric
+            and bv > 0
+            and av > 0
+            and av != bv
+            and leaf
+            in (
+                "partition_count",
+                "num_partitions",
+                "total_partitions",
+                "partitions",
+            )
+        ):
+            F.add(
+                "partition-count-change",
+                "high" if av < bv else "medium",
+                label,
+                "%s %s: %s -> %s" % (label, key, bv, av),
+                "Partition count drives key-to-partition hashing and "
+                "consumer parallelism: raising it rehashes keys and "
+                "breaks per-key ordering for existing keys; lowering "
+                "it is unsupported in most log/queue systems and can "
+                "strand data.",
+                "Confirm the system supports the change online, plan "
+                "for ordering/rebalance effects, and stage it.",
+            )
+        if (
+            numeric
+            and bv > 0
+            and ("autoscal" in key_l or "scaling" in key_l)
+            and "target" in leaf
+            and "replica" not in leaf
+            and "count" not in leaf
+        ):
+            points = (av - bv) * 100 if bv <= 1 and av <= 1 else av - bv
+            if points >= 20:
+                F.add(
+                    "autoscaler-target-raised",
+                    "high" if points >= 40 else "medium",
+                    label,
+                    "%s %s: %s -> %s" % (label, key, bv, av),
+                    "Raising the autoscaler utilization target by 20+ "
+                    "points runs the same traffic on far fewer "
+                    "replicas with far less headroom: queueing delay "
+                    "climbs long before saturation, and scale-out "
+                    "starts only once latency is already hurt.",
+                    "Raise in small steps while watching p95/p99 "
+                    "latency and saturation, not just replica count.",
+                )
+        if (
+            numeric
             and 0 <= bv <= 100
             and 0 <= av <= 100
             and (
