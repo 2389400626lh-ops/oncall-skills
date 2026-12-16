@@ -2555,6 +2555,121 @@ class TestHostUsersWeakened(unittest.TestCase):
         self.assertNotIn("host-users-weakened", found)
 
 
+class TestWindowsHostProcess(unittest.TestCase):
+    def _with_host_process(
+        self, container_value="unset", pod_value="unset", init=False
+    ):
+        d = deployment()
+        if pod_value != "unset":
+            pod_sc(d)["windowsOptions"] = {"hostProcess": pod_value}
+        target = container(d)
+        if init:
+            target = copy.deepcopy(target)
+            target["name"] = "setup"
+            d["spec"]["template"]["spec"]["initContainers"] = [target]
+        if container_value != "unset":
+            target["securityContext"] = {
+                "windowsOptions": {"hostProcess": container_value}
+            }
+        return d
+
+    def test_container_host_process_enabled_flagged(self):
+        F, _, found = rules(
+            [deployment()], [self._with_host_process(container_value=True)]
+        )
+        self.assertIn("windows-host-process-enabled", found)
+        self.assertEqual(F.items[0]["severity"], "high")
+        self.assertIn("'web': unset -> true", F.items[0]["evidence"])
+        _, _, found = rules(
+            [self._with_host_process(container_value=False)],
+            [self._with_host_process(container_value=True)],
+        )
+        self.assertIn("windows-host-process-enabled", found)
+
+    def test_init_container_host_process_enabled_flagged(self):
+        _, _, found = rules(
+            [self._with_host_process(init=True)],
+            [self._with_host_process(container_value=True, init=True)],
+        )
+        self.assertIn("windows-host-process-enabled", found)
+
+    def test_pod_host_process_enabled_flagged(self):
+        # Pod-level windowsOptions is the default for every
+        # container, so turning it on there fires too.
+        F, _, found = rules(
+            [deployment()], [self._with_host_process(pod_value=True)]
+        )
+        self.assertIn("windows-host-process-enabled", found)
+        self.assertIn("'web': unset -> true", F.items[0]["evidence"])
+        # Removing a container-level false under a pod-level true
+        # turns it on for that container.
+        _, _, found = rules(
+            [self._with_host_process(container_value=False, pod_value=True)],
+            [self._with_host_process(pod_value=True)],
+        )
+        self.assertIn("windows-host-process-enabled", found)
+
+    def test_new_sidecar_and_init_host_process_flagged(self):
+        # A container added to an existing workload has no before
+        # entry; hostProcess on it is newly enabled, not invisible.
+        sidecar = deployment()
+        sidecar["spec"]["template"]["spec"]["containers"].append(
+            {
+                "name": "agent",
+                "image": "registry.example.com/agent:1.0.0",
+                "securityContext": {
+                    "windowsOptions": {"hostProcess": True}
+                },
+            }
+        )
+        F, _, found = rules([deployment()], [sidecar])
+        self.assertIn("windows-host-process-enabled", found)
+        self.assertIn("'agent': unset -> true", F.items[0]["evidence"])
+        # Same for a newly added init container.
+        _, _, found = rules(
+            [deployment()],
+            [self._with_host_process(container_value=True, init=True)],
+        )
+        self.assertIn("windows-host-process-enabled", found)
+        # A new sidecar without hostProcess stays clean.
+        plain = deployment()
+        plain["spec"]["template"]["spec"]["containers"].append(
+            {"name": "agent", "image": "registry.example.com/agent:1.0.0"}
+        )
+        _, _, found = rules([deployment()], [plain])
+        self.assertNotIn("windows-host-process-enabled", found)
+
+    def test_host_process_safe_controls_clean(self):
+        # Turning it off, at either level.
+        _, _, found = rules(
+            [self._with_host_process(container_value=True)],
+            [self._with_host_process(container_value=False)],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_host_process(pod_value=True)], [deployment()]
+        )
+        self.assertEqual(found, set())
+        # Unchanged true, with a label change next to it.
+        relabelled = self._with_host_process(container_value=True)
+        relabelled["spec"]["template"]["metadata"]["labels"]["tier"] = "api"
+        _, _, found = rules(
+            [self._with_host_process(container_value=True)], [relabelled]
+        )
+        self.assertNotIn("windows-host-process-enabled", found)
+        # An explicit container false overrides a pod-level true.
+        _, _, found = rules(
+            [deployment()],
+            [self._with_host_process(container_value=False, pod_value=True)],
+        )
+        self.assertEqual(found, set())
+        # A newly added workload stays clean.
+        _, _, found = rules(
+            [], [self._with_host_process(container_value=True)]
+        )
+        self.assertNotIn("windows-host-process-enabled", found)
+
+
 class TestSchedulingGatesAndPreemption(unittest.TestCase):
     def _pod(self, gates=None, preemption=None):
         d = deployment()
