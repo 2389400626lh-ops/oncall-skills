@@ -1220,6 +1220,26 @@ class TestPodHostname(unittest.TestCase):
             d["metadata"]["labels"] = labels
         return d
 
+    def test_hostname_fqdn_changes(self):
+        for old, new, expected in (
+            (False, True, "medium"),
+            (True, False, "medium"),
+            (True, None, "medium"),
+            (False, None, None),
+            (None, True, None),
+            (None, False, None),
+            (True, True, None),
+        ):
+            with self.subTest(old=old, new=new):
+                before, after = self._sts(), self._sts(labels={"tier": "gold"})
+                if old is not None:
+                    before["spec"]["template"]["spec"]["setHostnameAsFQDN"] = old
+                if new is not None:
+                    after["spec"]["template"]["spec"]["setHostnameAsFQDN"] = new
+                F, _, _ = rules([before], [after])
+                severity = {item["rule"]: item["severity"] for item in F.items}
+                self.assertEqual(severity.get("pod-hostname-fqdn-change"), expected)
+
     def test_hostname_or_subdomain_changed_or_removed_flagged(self):
         for after in (
             self._sts(hostname="db-9"),

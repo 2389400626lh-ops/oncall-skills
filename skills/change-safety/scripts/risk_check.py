@@ -1871,6 +1871,20 @@ def _check_pod_spec(F, before, after, label):
             "workloads, or confirm the demotion is intended.",
         )
 
+    old_fqdn = bps.get("setHostnameAsFQDN")
+    # Removing the field restores the default short hostname.
+    new_fqdn = aps.get("setHostnameAsFQDN", False)
+    if old_fqdn is not None and old_fqdn != new_fqdn:
+        F.add(
+            "pod-hostname-fqdn-change",
+            "medium",
+            label,
+            "%s setHostnameAsFQDN: %s -> %s" % (label, old_fqdn, new_fqdn),
+            "Peers and scripts may rely on the current short or fully qualified "
+            "hostname returned inside the pod.",
+            "Check hostname consumers before rolling out the new format.",
+        )
+
     b_host = bps.get("hostname")
     a_host = aps.get("hostname")
     b_sub = bps.get("subdomain")
