@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #125, #126): `volume-mount-writable`
+  (medium; `readOnly: true` dropped on an existing mount, a wholly new
+  writable mount stays clean) and `container-port-protocol-change`
+  (medium; protocol switched on an existing containerPort, unset means
+  TCP, dual TCP+UDP pairs stay clean).
+  Eval scenarios CS136/CS137: 225 named rules, 137/137 eval scenarios,
+  0/55 false positives, 469 unit tests.
+
 - Two change-safety rules (issues #123, #124): `stop-signal-change`
   (medium; changed, removed, or added where unset, since adding
   overrides the image default) and `volume-subpath-change` (medium;

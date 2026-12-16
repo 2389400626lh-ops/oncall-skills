@@ -5878,3 +5878,95 @@ class TestStopSignalAndVolumeSubpath(unittest.TestCase):
         self.assertNotIn("volume-subpath-change", new_mount)
         _, _, new = rules([], [self._with(fields)])
         self.assertNotIn("volume-subpath-change", new)
+
+
+class TestVolumeMountWritableAndPortProtocol(unittest.TestCase):
+    def _with(self, container_fields=None, init_fields=None, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        if container_fields:
+            container(d).update(container_fields)
+        if init_fields is not None:
+            init = {"name": "init", "image": "registry.example.com/init:1.0.0"}
+            init.update(init_fields)
+            d["spec"]["template"]["spec"]["initContainers"] = [init]
+        return d
+
+    def _mount(self, read_only="unset"):
+        m = {"name": "config", "mountPath": "/etc/config"}
+        if read_only != "unset":
+            m["readOnly"] = read_only
+        return {"volumeMounts": [m]}
+
+    def _ports(self, *specs):
+        ports = []
+        for number, protocol in specs:
+            p = {"containerPort": number}
+            if protocol is not None:
+                p["protocol"] = protocol
+            ports.append(p)
+        return {"ports": ports}
+
+    def test_readonly_dropped_flagged(self):
+        for after in (self._mount(False), self._mount()):
+            _, _, found = rules([self._with(self._mount(True))], [self._with(after)])
+            self.assertIn("volume-mount-writable", found)
+        _, _, init_found = rules(
+            [self._with(init_fields=self._mount(True))],
+            [self._with(init_fields=self._mount(False))],
+        )
+        self.assertIn("volume-mount-writable", init_found)
+
+    def test_readonly_safe_controls_clean(self):
+        fields = self._mount(True)
+        _, _, unchanged = rules(
+            [self._with(fields)],
+            [self._with(fields, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        # Tightening to readOnly, and a wholly new writable mount,
+        # are deliberate and stay clean.
+        _, _, tightened = rules([self._with(self._mount(False))], [self._with(fields)])
+        self.assertNotIn("volume-mount-writable", tightened)
+        _, _, new_mount = rules([deployment()], [self._with(self._mount(False))])
+        self.assertNotIn("volume-mount-writable", new_mount)
+        _, _, new = rules([], [self._with(self._mount(False))])
+        self.assertNotIn("volume-mount-writable", new)
+
+    def test_port_protocol_switched_flagged(self):
+        cases = (
+            (self._ports((8080, None)), self._ports((8080, "UDP"))),
+            (self._ports((53, "UDP")), self._ports((53, "TCP"))),
+            (self._ports((53, "TCP")), self._ports((53, "SCTP"))),
+        )
+        for before_fields, after_fields in cases:
+            _, _, found = rules([self._with(before_fields)], [self._with(after_fields)])
+            self.assertIn("container-port-protocol-change", found)
+        _, _, init_found = rules(
+            [self._with(init_fields=self._ports((8080, "TCP")))],
+            [self._with(init_fields=self._ports((8080, "UDP")))],
+        )
+        self.assertIn("container-port-protocol-change", init_found)
+
+    def test_port_protocol_safe_controls_clean(self):
+        fields = self._ports((8080, "TCP"))
+        _, _, unchanged = rules(
+            [self._with(fields)],
+            [self._with(fields, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        # Explicit TCP replacing unset is the same protocol.
+        _, _, explicit = rules(
+            [self._with(self._ports((8080, None)))], [self._with(fields)]
+        )
+        self.assertNotIn("container-port-protocol-change", explicit)
+        # Dual TCP+UDP on one number, and adding a UDP entry next
+        # to TCP, are not protocol switches.
+        dual = self._ports((53, "TCP"), (53, "UDP"))
+        _, _, dual_unchanged = rules([self._with(dual)], [self._with(dual)])
+        self.assertNotIn("container-port-protocol-change", dual_unchanged)
+        _, _, added = rules([self._with(self._ports((53, "TCP")))], [self._with(dual)])
+        self.assertNotIn("container-port-protocol-change", added)
+        _, _, new = rules([], [self._with(self._ports((53, "UDP")))])
+        self.assertNotIn("container-port-protocol-change", new)
