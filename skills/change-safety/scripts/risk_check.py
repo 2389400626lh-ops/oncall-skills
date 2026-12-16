@@ -3545,6 +3545,30 @@ def _check_job(F, before, after, label):
             "Keep the TTL long enough to debug a failed run, or ship "
             "job logs somewhere durable before shortening it.",
         )
+    # completionMode defaults to NonIndexed when unset.
+    b_cm_raw = bspec.get("completionMode")
+    a_cm_raw = aspec.get("completionMode")
+    b_cm = b_cm_raw or "NonIndexed"
+    a_cm = a_cm_raw or "NonIndexed"
+    if b_cm != a_cm and {b_cm, a_cm} == {"Indexed", "NonIndexed"}:
+        F.add(
+            "job-completion-mode-change",
+            "medium",
+            label,
+            "%s %s.completionMode: %s -> %s"
+            % (
+                label,
+                path,
+                b_cm_raw or "unset (defaults to NonIndexed)",
+                a_cm_raw or "unset (defaults to NonIndexed)",
+            ),
+            "Switching completionMode between Indexed and NonIndexed "
+            "changes how completions are tracked; the field is immutable "
+            "on an existing Job, so apply fails or recreates the Job "
+            "and re-runs or loses in-flight work.",
+            "Keep completionMode unchanged on an existing Job, or create "
+            "a new Job/CronJob name to migrate completion tracking.",
+        )
 
 
 def _check_service_account(F, before, after, label):
