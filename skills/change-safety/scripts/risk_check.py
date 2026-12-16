@@ -1698,6 +1698,7 @@ def _check_pod_spec(F, before, after, label):
             "Confirm the controller that removes %s runs in this cluster "
             "before shipping the gate." % ", ".join(added_gates),
         )
+
     # readinessGates: removing a conditionType lets pods become Ready
     # without the external readiness signal (e.g. load-balancer target
     # group registration). Adding or keeping gates stays clean.
