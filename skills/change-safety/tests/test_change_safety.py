@@ -3644,6 +3644,23 @@ class TestStorageClassProvisioner(unittest.TestCase):
         }
         if provisioner is not None:
             d["provisioner"] = provisioner
+class TestJobCompletionMode(unittest.TestCase):
+    def _job(self, completion_mode=None, labels=None):
+        d = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": "backfill", "namespace": "prod"},
+            "spec": {
+                "template": {
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                    }
+                }
+            },
+        }
+        if completion_mode is not None:
+            d["spec"]["completionMode"] = completion_mode
         if labels is not None:
             d["metadata"]["labels"] = labels
         return d
@@ -3667,3 +3684,48 @@ class TestStorageClassProvisioner(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("storageclass-provisioner-change", found)
+    def _cronjob(self, completion_mode=None):
+        job_spec = {
+            "template": {
+                "spec": {
+                    "restartPolicy": "Never",
+                    "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                }
+            }
+        }
+        if completion_mode is not None:
+            job_spec["completionMode"] = completion_mode
+        return {
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "metadata": {"name": "nightly", "namespace": "prod"},
+            "spec": {
+                "schedule": "0 2 * * *",
+                "jobTemplate": {"spec": job_spec},
+            },
+        }
+
+    def test_completion_mode_switched_flagged(self):
+        for before, after in (
+            (self._job("Indexed"), self._job("NonIndexed")),
+            (self._job("Indexed"), self._job(None)),
+            (self._job("NonIndexed"), self._job("Indexed")),
+            (self._job(None), self._job("Indexed")),
+            (self._cronjob(None), self._cronjob("Indexed")),
+            (self._cronjob("Indexed"), self._cronjob(None)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("job-completion-mode-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["job-completion-mode-change"], "medium")
+
+    def test_completion_mode_safe_controls_clean(self):
+        for before, after in (
+            # Explicit NonIndexed where unset (same default).
+            (self._job(None), self._job("NonIndexed")),
+            (self._job("NonIndexed"), self._job(None)),
+            # Unrelated label change with unchanged mode.
+            (self._job("Indexed"), self._job("Indexed", labels={"team": "data"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("job-completion-mode-change", found)
