@@ -5717,6 +5717,7 @@ class TestPostStartAndInteractiveTerminal(unittest.TestCase):
         _, _, new = rules([], [self._with({"stdin": True, "tty": True})])
         self.assertNotIn("interactive-terminal-enabled", new)
 
+
 class TestWorkingDirAndMountPropagation(unittest.TestCase):
     def _with(self, container_fields=None, init_fields=None, labels=None):
         d = deployment()
