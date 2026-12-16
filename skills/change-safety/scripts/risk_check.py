@@ -4102,6 +4102,28 @@ def _check_job(F, before, after, label):
             "Keep podReplacementPolicy: Failed unless overlapping "
             "pods are safe for this job's writes.",
         )
+    # manualSelector defaults to false when unset; turning it on makes the
+    # Job controller stop managing the pod selector.
+    b_ms = bspec.get("manualSelector")
+    a_ms = aspec.get("manualSelector")
+    if b_ms is not True and a_ms is True:
+        F.add(
+            "job-manual-selector-enabled",
+            "medium",
+            label,
+            "%s %s.manualSelector: %s -> true"
+            % (
+                label,
+                path,
+                "false" if b_ms is False else "unset (defaults to false)",
+            ),
+            "The Job controller stops managing the pod selector: pods "
+            "that do not match the hand-written selector are not counted "
+            "toward completions, so the job can hang or over-run while "
+            "looking correctly configured.",
+            "Keep manualSelector false unless you are explicitly managing "
+            "the Job selector and matching pod template labels by hand.",
+        )
 
 
 def _check_service_account(F, before, after, label):
