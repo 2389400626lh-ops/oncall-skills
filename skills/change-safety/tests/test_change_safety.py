@@ -5716,3 +5716,83 @@ class TestPostStartAndInteractiveTerminal(unittest.TestCase):
         self.assertEqual(unchanged, set())
         _, _, new = rules([], [self._with({"stdin": True, "tty": True})])
         self.assertNotIn("interactive-terminal-enabled", new)
+
+class TestWorkingDirAndMountPropagation(unittest.TestCase):
+    def _with(self, container_fields=None, init_fields=None, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        if container_fields:
+            container(d).update(container_fields)
+        if init_fields is not None:
+            init = {"name": "init", "image": "registry.example.com/init:1.0.0"}
+            init.update(init_fields)
+            d["spec"]["template"]["spec"]["initContainers"] = [init]
+        return d
+
+    def _mount(self, prop=None, name="data", path="/data"):
+        m = {"name": name, "mountPath": path}
+        if prop is not None:
+            m["mountPropagation"] = prop
+        return {"volumeMounts": [m]}
+
+    def test_workingdir_changed_removed_added_flagged(self):
+        before = self._with({"workingDir": "/app"})
+        for after in (
+            self._with({"workingDir": "/srv"}),
+            deployment(),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertIn("working-dir-change", found)
+        # Adding one where unset moves the start directory too.
+        _, _, added = rules([deployment()], [before])
+        self.assertIn("working-dir-change", added)
+        _, _, init_found = rules(
+            [self._with(init_fields={"workingDir": "/app"})],
+            [self._with(init_fields={"workingDir": "/srv"})],
+        )
+        self.assertIn("working-dir-change", init_found)
+
+    def test_workingdir_safe_controls_clean(self):
+        fields = {"workingDir": "/app"}
+        _, _, unchanged = rules(
+            [self._with(fields)],
+            [self._with(fields, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        _, _, new = rules([], [self._with(fields)])
+        self.assertNotIn("working-dir-change", new)
+
+    def test_mount_propagation_bidirectional_flagged(self):
+        for before_fields in (
+            self._mount(),
+            self._mount("None"),
+            self._mount("HostToContainer"),
+            {},
+        ):
+            _, _, found = rules(
+                [self._with(before_fields)],
+                [self._with(self._mount("Bidirectional"))],
+            )
+            self.assertIn("mount-propagation-bidirectional", found)
+        _, _, init_found = rules(
+            [self._with(init_fields=self._mount("HostToContainer"))],
+            [self._with(init_fields=self._mount("Bidirectional"))],
+        )
+        self.assertIn("mount-propagation-bidirectional", init_found)
+
+    def test_mount_propagation_safe_controls_clean(self):
+        # Switching away from Bidirectional, and unchanged, stay clean.
+        _, _, away = rules(
+            [self._with(self._mount("Bidirectional"))],
+            [self._with(self._mount("HostToContainer"))],
+        )
+        self.assertNotIn("mount-propagation-bidirectional", away)
+        fields = self._mount("Bidirectional")
+        _, _, unchanged = rules(
+            [self._with(fields)],
+            [self._with(fields, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        _, _, new = rules([], [self._with(fields)])
+        self.assertNotIn("mount-propagation-bidirectional", new)

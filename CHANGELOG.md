@@ -11,6 +11,13 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #121, #122): `working-dir-change`
+  (medium; changed, removed, or added where unset) and
+  `mount-propagation-bidirectional` (medium; unset/`None`/
+  `HostToContainer` -> `Bidirectional`, switching away stays clean).
+  Eval scenarios CS132/CS133: 221 named rules, 133/133 eval scenarios,
+  0/53 false positives, 461 unit tests.
+
 - Three change-safety rules (issues #119, #120):
   `poststart-hook-removed`/`poststart-hook-changed` (medium; adding a
   hook where unset stays clean) and `interactive-terminal-enabled`
