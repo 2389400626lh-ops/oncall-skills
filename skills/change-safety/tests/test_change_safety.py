@@ -4673,6 +4673,7 @@ class TestContainerResizePolicyRestart(unittest.TestCase):
             ],
         )
 
+
 class TestTopologySpreadMinDomainsLowered(unittest.TestCase):
     def _with_spread(self, constraints, labels=None):
         d = deployment()
