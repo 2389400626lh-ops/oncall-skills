@@ -2609,6 +2609,36 @@ class TestWindowsHostProcess(unittest.TestCase):
         )
         self.assertIn("windows-host-process-enabled", found)
 
+    def test_new_sidecar_and_init_host_process_flagged(self):
+        # A container added to an existing workload has no before
+        # entry; hostProcess on it is newly enabled, not invisible.
+        sidecar = deployment()
+        sidecar["spec"]["template"]["spec"]["containers"].append(
+            {
+                "name": "agent",
+                "image": "registry.example.com/agent:1.0.0",
+                "securityContext": {
+                    "windowsOptions": {"hostProcess": True}
+                },
+            }
+        )
+        F, _, found = rules([deployment()], [sidecar])
+        self.assertIn("windows-host-process-enabled", found)
+        self.assertIn("'agent': unset -> true", F.items[0]["evidence"])
+        # Same for a newly added init container.
+        _, _, found = rules(
+            [deployment()],
+            [self._with_host_process(container_value=True, init=True)],
+        )
+        self.assertIn("windows-host-process-enabled", found)
+        # A new sidecar without hostProcess stays clean.
+        plain = deployment()
+        plain["spec"]["template"]["spec"]["containers"].append(
+            {"name": "agent", "image": "registry.example.com/agent:1.0.0"}
+        )
+        _, _, found = rules([deployment()], [plain])
+        self.assertNotIn("windows-host-process-enabled", found)
+
     def test_host_process_safe_controls_clean(self):
         # Turning it off, at either level.
         _, _, found = rules(
