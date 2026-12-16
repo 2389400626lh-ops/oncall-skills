@@ -5797,3 +5797,84 @@ class TestWorkingDirAndMountPropagation(unittest.TestCase):
         self.assertEqual(unchanged, set())
         _, _, new = rules([], [self._with(fields)])
         self.assertNotIn("mount-propagation-bidirectional", new)
+
+
+class TestStopSignalAndVolumeSubpath(unittest.TestCase):
+    def _with(self, container_fields=None, init_fields=None, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        if container_fields:
+            container(d).update(container_fields)
+        if init_fields is not None:
+            init = {"name": "init", "image": "registry.example.com/init:1.0.0"}
+            init.update(init_fields)
+            d["spec"]["template"]["spec"]["initContainers"] = [init]
+        return d
+
+    def _stop(self, signal=None):
+        if signal is None:
+            return {}
+        return {"lifecycle": {"stopSignal": signal}}
+
+    def _mount(self, sub=None, expr=None, name="data", path="/data"):
+        m = {"name": name, "mountPath": path}
+        if sub is not None:
+            m["subPath"] = sub
+        if expr is not None:
+            m["subPathExpr"] = expr
+        return {"volumeMounts": [m]}
+
+    def test_stop_signal_changed_removed_added_flagged(self):
+        before = self._with(self._stop("SIGTERM"))
+        for after in (self._with(self._stop("SIGQUIT")), deployment()):
+            _, _, found = rules([before], [after])
+            self.assertIn("stop-signal-change", found)
+        # Adding one where unset overrides the image default too.
+        _, _, added = rules([deployment()], [before])
+        self.assertIn("stop-signal-change", added)
+        _, _, init_found = rules(
+            [self._with(init_fields=self._stop("SIGTERM"))],
+            [self._with(init_fields=self._stop("SIGINT"))],
+        )
+        self.assertIn("stop-signal-change", init_found)
+
+    def test_stop_signal_safe_controls_clean(self):
+        fields = self._stop("SIGTERM")
+        _, _, unchanged = rules(
+            [self._with(fields)],
+            [self._with(fields, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        _, _, new = rules([], [self._with(fields)])
+        self.assertNotIn("stop-signal-change", new)
+
+    def test_volume_subpath_changed_added_removed_flagged(self):
+        cases = (
+            (self._mount(sub="v1"), self._mount(sub="v2")),
+            (self._mount(), self._mount(sub="v1")),
+            (self._mount(sub="v1"), self._mount()),
+            (self._mount(expr="$(POD_NAME)"), self._mount(expr="$(NODE_NAME)")),
+            (self._mount(), self._mount(expr="$(POD_NAME)")),
+        )
+        for before_fields, after_fields in cases:
+            _, _, found = rules([self._with(before_fields)], [self._with(after_fields)])
+            self.assertIn("volume-subpath-change", found)
+        _, _, init_found = rules(
+            [self._with(init_fields=self._mount(sub="v1"))],
+            [self._with(init_fields=self._mount(sub="v2"))],
+        )
+        self.assertIn("volume-subpath-change", init_found)
+
+    def test_volume_subpath_safe_controls_clean(self):
+        fields = self._mount(sub="v1")
+        _, _, unchanged = rules(
+            [self._with(fields)],
+            [self._with(fields, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        # A wholly new mount with a subPath is a deliberate new mount.
+        _, _, new_mount = rules([deployment()], [self._with(fields)])
+        self.assertNotIn("volume-subpath-change", new_mount)
+        _, _, new = rules([], [self._with(fields)])
+        self.assertNotIn("volume-subpath-change", new)

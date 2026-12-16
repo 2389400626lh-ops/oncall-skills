@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #123, #124): `stop-signal-change`
+  (medium; changed, removed, or added where unset, since adding
+  overrides the image default) and `volume-subpath-change` (medium;
+  `subPath`/`subPathExpr` changed, added, or removed on an existing
+  mount, a wholly new mount stays clean).
+  Eval scenarios CS134/CS135: 223 named rules, 135/135 eval scenarios,
+  0/54 false positives, 465 unit tests.
+
 - Two change-safety rules (issues #121, #122): `working-dir-change`
   (medium; changed, removed, or added where unset) and
   `mount-propagation-bidirectional` (medium; unset/`None`/

@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T22:41:02Z",
+  "generated_at": "2026-12-16T23:40:35Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 133,
-    "scenarios_ran": 133,
+    "scenarios_total": 135,
+    "scenarios_ran": 135,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 80,
-    "safe_scenarios_ran": 53,
+    "danger_scenarios_ran": 81,
+    "safe_scenarios_ran": 54,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 146,
-      "expected_findings_detected": 146,
+      "expected_findings_total": 148,
+      "expected_findings_detected": 148,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 160,
-      "expected_findings_detected": 160,
+      "expected_findings_total": 162,
+      "expected_findings_detected": 162,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 133,
+    "scenarios_passed": 135,
     "scenarios_failed": 0
   },
   "results": [
@@ -953,6 +953,45 @@
     {
       "id": "CS133",
       "title": "Unchanged workingDir, propagation switched away, label change only",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS134",
+      "title": "stopSignal changed and volumeMount subPath changed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "reliability",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "stop-signal-change",
+          "matched_finding": "stop-signal-change"
+        },
+        {
+          "expected_id": "volume-subpath-change",
+          "matched_finding": "volume-subpath-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS135",
+      "title": "Unchanged stopSignal and subPath, label change only",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",
