@@ -3644,50 +3644,6 @@ class TestStorageClassProvisioner(unittest.TestCase):
         }
         if provisioner is not None:
             d["provisioner"] = provisioner
-class TestJobCompletionMode(unittest.TestCase):
-    def _job(self, completion_mode=None, labels=None):
-        d = {
-            "apiVersion": "batch/v1",
-            "kind": "Job",
-            "metadata": {"name": "backfill", "namespace": "prod"},
-            "spec": {
-                "template": {
-                    "spec": {
-                        "restartPolicy": "Never",
-                        "containers": [{"name": "worker", "image": "app:1.0.0"}],
-                    }
-                }
-            },
-        }
-        if completion_mode is not None:
-            d["spec"]["completionMode"] = completion_mode
-class TestReadinessGates(unittest.TestCase):
-    def _dep(self, gates=None, labels=None):
-        d = deployment()
-        if gates is not None:
-            d["spec"]["template"]["spec"]["readinessGates"] = [
-                {"conditionType": g} for g in gates
-            ]
-class TestServiceExternalIPs(unittest.TestCase):
-    def _svc(self, external_ips=None, labels=None):
-        d = {
-            "apiVersion": "v1",
-            "kind": "Service",
-            "metadata": {"name": "api", "namespace": "prod"},
-            "spec": {"selector": {"app": "api"}, "ports": [{"port": 80}]},
-        }
-        if external_ips is not None:
-            d["spec"]["externalIPs"] = external_ips
-class TestRevisionHistoryLimit(unittest.TestCase):
-    def _workload(self, kind="Deployment", rev_limit=None, labels=None):
-        d = deployment()
-        d["kind"] = kind
-        if kind == "StatefulSet":
-            d["spec"]["serviceName"] = "web"
-        elif kind == "DaemonSet":
-            d["spec"].pop("replicas", None)
-        if rev_limit is not None:
-            d["spec"]["revisionHistoryLimit"] = rev_limit
         if labels is not None:
             d["metadata"]["labels"] = labels
         return d
@@ -3711,6 +3667,29 @@ class TestRevisionHistoryLimit(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("storageclass-provisioner-change", found)
+
+
+class TestJobCompletionMode(unittest.TestCase):
+    def _job(self, completion_mode=None, labels=None):
+        d = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": "backfill", "namespace": "prod"},
+            "spec": {
+                "template": {
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                    }
+                }
+            },
+        }
+        if completion_mode is not None:
+            d["spec"]["completionMode"] = completion_mode
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
     def _cronjob(self, completion_mode=None):
         job_spec = {
             "template": {
@@ -3756,6 +3735,19 @@ class TestRevisionHistoryLimit(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("job-completion-mode-change", found)
+
+
+class TestReadinessGates(unittest.TestCase):
+    def _dep(self, gates=None, labels=None):
+        d = deployment()
+        if gates is not None:
+            d["spec"]["template"]["spec"]["readinessGates"] = [
+                {"conditionType": g} for g in gates
+            ]
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
     def test_readiness_gate_removed_flagged(self):
         for before, after in (
             (self._dep(["target-health.elbv2.k8s.aws/web"]), self._dep(None)),
@@ -3782,6 +3774,22 @@ class TestRevisionHistoryLimit(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("readiness-gate-removed", found)
+
+
+class TestServiceExternalIPs(unittest.TestCase):
+    def _svc(self, external_ips=None, labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "api", "namespace": "prod"},
+            "spec": {"selector": {"app": "api"}, "ports": [{"port": 80}]},
+        }
+        if external_ips is not None:
+            d["spec"]["externalIPs"] = external_ips
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
     def test_external_ips_added_flagged(self):
         for before, after in (
             (self._svc(None), self._svc(["203.0.113.10"])),
@@ -3812,6 +3820,22 @@ class TestRevisionHistoryLimit(unittest.TestCase):
         after["spec"]["externalIPs"] = ["203.0.113.10"]
         _, _, found = rules([before], [after])
         self.assertNotIn("service-external-ips-added", found)
+
+
+class TestRevisionHistoryLimit(unittest.TestCase):
+    def _workload(self, kind="Deployment", rev_limit=None, labels=None):
+        d = deployment()
+        d["kind"] = kind
+        if kind == "StatefulSet":
+            d["spec"]["serviceName"] = "web"
+        elif kind == "DaemonSet":
+            d["spec"].pop("replicas", None)
+        if rev_limit is not None:
+            d["spec"]["revisionHistoryLimit"] = rev_limit
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
     def test_revision_history_limit_zero_flagged(self):
         for kind in ("Deployment", "StatefulSet", "DaemonSet"):
             for before in (self._workload(kind, None), self._workload(kind, 10)):
@@ -3840,7 +3864,17 @@ class TestRevisionHistoryLimit(unittest.TestCase):
             self.assertNotIn("revision-history-limit-zero", found)
 
     def test_revision_history_limit_ignores_other_kinds(self):
-        before = {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": "j", "namespace": "prod"}, "spec": {}}
-        after = {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": "j", "namespace": "prod"}, "spec": {"revisionHistoryLimit": 0}}
+        before = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": "j", "namespace": "prod"},
+            "spec": {},
+        }
+        after = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": "j", "namespace": "prod"},
+            "spec": {"revisionHistoryLimit": 0},
+        }
         _, _, found = rules([before], [after])
         self.assertNotIn("revision-history-limit-zero", found)
