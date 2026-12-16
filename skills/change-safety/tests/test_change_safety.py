@@ -1044,6 +1044,116 @@ class TestServiceLoadBalancerClass(unittest.TestCase):
         self.assertNotIn("service-load-balancer-class-change", found)
 
 
+class TestPvcDataSource(unittest.TestCase):
+    def _pvc(self, source="snap-1", field="dataSource", labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {"name": "data", "namespace": "prod"},
+            "spec": {
+                "accessModes": ["ReadWriteOnce"],
+                "storageClassName": "fast-ssd",
+                "resources": {"requests": {"storage": "10Gi"}},
+            },
+        }
+        if source is not None:
+            d["spec"][field] = {
+                "kind": "VolumeSnapshot",
+                "name": source,
+                "apiGroup": "snapshot.storage.k8s.io",
+            }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_data_source_changed_or_removed_flagged(self):
+        for after in (
+            self._pvc(source="snap-2"),
+            self._pvc(source=None),
+            self._pvc(source="snap-2", field="dataSourceRef"),
+        ):
+            before = (
+                self._pvc(field="dataSourceRef")
+                if "dataSourceRef" in after["spec"]
+                else self._pvc()
+            )
+            F, _, found = rules([before], [after])
+            self.assertIn("pvc-data-source-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["pvc-data-source-change"], "high")
+
+    def test_data_source_safe_controls_clean(self):
+        for before, after in (
+            (self._pvc(source=None), self._pvc()),
+            (self._pvc(), self._pvc(labels={"tier": "gold"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pvc-data-source-change", found)
+
+    def test_data_source_only_fires_for_pvc(self):
+        before = self._pvc()
+        before["kind"] = "ConfigMap"
+        after = self._pvc(source="snap-2")
+        after["kind"] = "ConfigMap"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("pvc-data-source-change", found)
+
+
+class TestServiceIpFamily(unittest.TestCase):
+    def _svc(self, policy="SingleStack", families=None, labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "type": "ClusterIP",
+                "ports": [{"name": "https", "port": 443, "targetPort": 8443}],
+            },
+        }
+        if policy is not None:
+            d["spec"]["ipFamilyPolicy"] = policy
+        if families is not None:
+            d["spec"]["ipFamilies"] = families
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_ip_family_changed_or_removed_flagged(self):
+        for before, after in (
+            (self._svc(), self._svc(policy="PreferDualStack")),
+            (self._svc(), self._svc(policy=None)),
+            (
+                self._svc(families=["IPv4"]),
+                self._svc(families=["IPv4", "IPv6"]),
+            ),
+            (self._svc(families=["IPv4"]), self._svc(families=None)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-ip-family-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-ip-family-change"], "high")
+
+    def test_ip_family_safe_controls_clean(self):
+        for before, after in (
+            (self._svc(policy=None), self._svc()),
+            (
+                self._svc(policy=None),
+                self._svc(policy=None, families=["IPv4"]),
+            ),
+            (self._svc(), self._svc(labels={"tier": "gold"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-ip-family-change", found)
+
+    def test_ip_family_only_fires_for_service(self):
+        before = self._svc()
+        before["kind"] = "ConfigMap"
+        after = self._svc(policy="PreferDualStack")
+        after["kind"] = "ConfigMap"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("service-ip-family-change", found)
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two immutable-field change-safety rules (issues #78, #79):
+  `pvc-data-source-change` (high) and
+  `service-ip-family-change` (high). Eval scenarios
+  CS100/CS101: 188 named rules, 101/101 eval scenarios, 0/37 false
+  positives, 393 unit tests.
+
 - Two immutable-field change-safety rules (issues #76, #77):
   `pvc-volume-mode-change` (high) and
   `service-load-balancer-class-change` (high). Eval scenarios
