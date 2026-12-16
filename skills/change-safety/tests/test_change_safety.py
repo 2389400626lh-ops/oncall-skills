@@ -3678,6 +3678,16 @@ class TestServiceExternalIPs(unittest.TestCase):
         }
         if external_ips is not None:
             d["spec"]["externalIPs"] = external_ips
+class TestRevisionHistoryLimit(unittest.TestCase):
+    def _workload(self, kind="Deployment", rev_limit=None, labels=None):
+        d = deployment()
+        d["kind"] = kind
+        if kind == "StatefulSet":
+            d["spec"]["serviceName"] = "web"
+        elif kind == "DaemonSet":
+            d["spec"].pop("replicas", None)
+        if rev_limit is not None:
+            d["spec"]["revisionHistoryLimit"] = rev_limit
         if labels is not None:
             d["metadata"]["labels"] = labels
         return d
@@ -3802,3 +3812,35 @@ class TestServiceExternalIPs(unittest.TestCase):
         after["spec"]["externalIPs"] = ["203.0.113.10"]
         _, _, found = rules([before], [after])
         self.assertNotIn("service-external-ips-added", found)
+    def test_revision_history_limit_zero_flagged(self):
+        for kind in ("Deployment", "StatefulSet", "DaemonSet"):
+            for before in (self._workload(kind, None), self._workload(kind, 10)):
+                F, _, found = rules([before], [self._workload(kind, 0)])
+                self.assertIn("revision-history-limit-zero", found)
+                sev = {i["rule"]: i["severity"] for i in F.items}
+                self.assertEqual(sev["revision-history-limit-zero"], "medium")
+
+    def test_revision_history_limit_safe_controls_clean(self):
+        for before, after in (
+            # Setting a positive limit from unset.
+            (self._workload("Deployment", None), self._workload("Deployment", 5)),
+            # Raising from 0 to positive.
+            (self._workload("Deployment", 0), self._workload("Deployment", 5)),
+            # Unchanged limit with label change (including 0 -> 0).
+            (
+                self._workload("Deployment", 5),
+                self._workload("Deployment", 5, labels={"team": "web"}),
+            ),
+            (
+                self._workload("Deployment", 0),
+                self._workload("Deployment", 0, labels={"team": "web"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("revision-history-limit-zero", found)
+
+    def test_revision_history_limit_ignores_other_kinds(self):
+        before = {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": "j", "namespace": "prod"}, "spec": {}}
+        after = {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": "j", "namespace": "prod"}, "spec": {"revisionHistoryLimit": 0}}
+        _, _, found = rules([before], [after])
+        self.assertNotIn("revision-history-limit-zero", found)
