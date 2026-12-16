@@ -27,10 +27,10 @@ files change (manifests, app config, GitHub Actions workflows).
 The hook diffs what you are about to commit (staged changes; if
 nothing is staged, e.g. `pre-commit run --all-files`, the working
 tree against `HEAD`) and runs the change-safety checker over it:
-208 named rules over Kubernetes manifests, plan text (destructive
+210 named rules over Kubernetes manifests, plan text (destructive
 DDL, Terraform destroys), app-config diffs, and GitHub Actions
-workflow diffs. Accuracy is published, not promised: 121/121 eval
-scenarios, 0/47 false positives on safe controls — see
+workflow diffs. Accuracy is published, not promised: 123/123 eval
+scenarios, 0/48 false positives on safe controls — see
 [evals/EVALS.md](../evals/EVALS.md).
 
 Example failure output:

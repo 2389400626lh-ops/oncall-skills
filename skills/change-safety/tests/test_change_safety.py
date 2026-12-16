@@ -5076,3 +5076,127 @@ class TestDeploymentPaused(unittest.TestCase):
             self.assertNotIn("deployment-paused", found)
         _, _, found = rules([], [self._deploy(True)])
         self.assertNotIn("deployment-paused", found)
+
+class TestJobSuspended(unittest.TestCase):
+    def _job(self, suspend=None, labels=None, cron=False):
+        spec = {
+            "completions": 10,
+            "parallelism": 2,
+            "template": {
+                "spec": {
+                    "restartPolicy": "Never",
+                    "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                }
+            },
+        }
+        if suspend is not None:
+            spec["suspend"] = suspend
+        if cron:
+            d = {
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "metadata": {"name": "nightly", "namespace": "prod"},
+                "spec": {"schedule": "0 2 * * *", "jobTemplate": {"spec": spec}},
+            }
+        else:
+            d = {
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "metadata": {"name": "backfill", "namespace": "prod"},
+                "spec": spec,
+            }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_suspend_enabled_flagged(self):
+        for before, after in (
+            (self._job(False), self._job(True)),
+            (self._job(None), self._job(True)),
+            (self._job(False, cron=True), self._job(True, cron=True)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("job-suspended", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["job-suspended"], "medium")
+
+    def test_suspend_safe_controls_clean(self):
+        for before, after in (
+            (self._job(True), self._job(False)),
+            (self._job(True), self._job(None)),
+            (self._job(None), self._job(False)),
+            (self._job(False), self._job(None)),
+            (self._job(True), self._job(True, labels={"team": "data"})),
+            (self._job(False), self._job(False, labels={"team": "data"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("job-suspended", found)
+        _, _, found = rules([], [self._job(True)])
+        self.assertNotIn("job-suspended", found)
+
+
+class TestJobIndexFailureLimits(unittest.TestCase):
+    def _job(self, per_index=None, max_failed=None, labels=None, cron=False):
+        spec = {
+            "completions": 10,
+            "parallelism": 2,
+            "completionMode": "Indexed",
+            "template": {
+                "spec": {
+                    "restartPolicy": "Never",
+                    "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                }
+            },
+        }
+        if per_index is not None:
+            spec["backoffLimitPerIndex"] = per_index
+        if max_failed is not None:
+            spec["maxFailedIndexes"] = max_failed
+        if cron:
+            d = {
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "metadata": {"name": "nightly", "namespace": "prod"},
+                "spec": {"schedule": "0 2 * * *", "jobTemplate": {"spec": spec}},
+            }
+        else:
+            d = {
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "metadata": {"name": "backfill", "namespace": "prod"},
+                "spec": spec,
+            }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_index_failure_limit_raised_or_removed_flagged(self):
+        for before, after in (
+            (self._job(per_index=2), self._job(per_index=8)),
+            (self._job(max_failed=1), self._job(max_failed=6)),
+            (self._job(per_index=2), self._job()),
+            (self._job(max_failed=3), self._job()),
+            (self._job(per_index=2, cron=True), self._job(per_index=10, cron=True)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("job-index-failure-limit-raised", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["job-index-failure-limit-raised"], "medium")
+
+    def test_index_failure_limit_safe_controls_clean(self):
+        for before, after in (
+            (self._job(), self._job(per_index=2, max_failed=1)),
+            (
+                self._job(per_index=8, max_failed=6),
+                self._job(per_index=2, max_failed=1),
+            ),
+            (self._job(per_index=2), self._job(per_index=7)),
+            (
+                self._job(per_index=2, max_failed=1),
+                self._job(per_index=2, max_failed=1, labels={"team": "data"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("job-index-failure-limit-raised", found)
+        _, _, found = rules([], [self._job(per_index=8, max_failed=6)])
+        self.assertNotIn("job-index-failure-limit-raised", found)

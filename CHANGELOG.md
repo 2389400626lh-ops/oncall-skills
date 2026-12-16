@@ -11,6 +11,11 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #107, #108):
+  `job-suspended` (medium) and `job-index-failure-limit-raised`
+  (medium). Eval scenarios CS122/CS123: 210 named rules, 123/123
+  eval scenarios, 0/48 false positives, 436 unit tests.
+
 - Two change-safety rules (issues #105, #106):
   `job-success-policy-weakened` (medium) and `deployment-paused`
   (medium). Eval scenarios CS120/CS121: 208 named rules, 121/121
