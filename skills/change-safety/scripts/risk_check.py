@@ -1646,10 +1646,15 @@ def _check_pod_spec(F, before, after, label):
     host_process = []
     for c in after_containers:
         b_container = b_containers.get(c.get("name"))
-        if b_container is None:
+        if b_container is None and not b_containers:
+            # A wholly new workload has no before state to weaken.
             continue
+        # A container added to an existing workload starts from an
+        # unset container baseline; only the pod-level before value
+        # can already have applied to it.
         b_eff = _effective_host_process(
-            b_container.get("securityContext"), bps.get("securityContext")
+            b_container.get("securityContext") if b_container else None,
+            bps.get("securityContext"),
         )
         a_eff = _effective_host_process(
             c.get("securityContext"), aps.get("securityContext")
