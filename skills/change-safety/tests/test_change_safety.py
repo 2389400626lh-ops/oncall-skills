@@ -958,6 +958,92 @@ class TestCliAndExamples(unittest.TestCase):
             self.assertEqual(json.loads(p.stdout)["risk_level"], "low")
 
 
+class TestPvcVolumeMode(unittest.TestCase):
+    def _pvc(self, mode="Filesystem", labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "PersistentVolumeClaim",
+            "metadata": {"name": "data", "namespace": "prod"},
+            "spec": {
+                "accessModes": ["ReadWriteOnce"],
+                "storageClassName": "fast-ssd",
+                "resources": {"requests": {"storage": "10Gi"}},
+            },
+        }
+        if mode is not None:
+            d["spec"]["volumeMode"] = mode
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_volume_mode_changed_or_removed_flagged(self):
+        for after in (self._pvc(mode="Block"), self._pvc(mode=None)):
+            F, _, found = rules([self._pvc()], [after])
+            self.assertIn("pvc-volume-mode-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["pvc-volume-mode-change"], "high")
+
+    def test_volume_mode_safe_controls_clean(self):
+        for before, after in (
+            (self._pvc(mode=None), self._pvc(mode="Filesystem")),
+            (self._pvc(), self._pvc(labels={"tier": "gold"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pvc-volume-mode-change", found)
+
+    def test_volume_mode_only_fires_for_pvc(self):
+        before = self._pvc()
+        before["kind"] = "ConfigMap"
+        after = self._pvc(mode="Block")
+        after["kind"] = "ConfigMap"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("pvc-volume-mode-change", found)
+
+
+class TestServiceLoadBalancerClass(unittest.TestCase):
+    def _svc(self, lb_class="service.k8s.aws/nlb", labels=None):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "type": "LoadBalancer",
+                "ports": [{"name": "https", "port": 443, "targetPort": 8443}],
+            },
+        }
+        if lb_class is not None:
+            d["spec"]["loadBalancerClass"] = lb_class
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_load_balancer_class_changed_or_removed_flagged(self):
+        for after in (
+            self._svc(lb_class="service.k8s.aws/alb"),
+            self._svc(lb_class=None),
+        ):
+            F, _, found = rules([self._svc()], [after])
+            self.assertIn("service-load-balancer-class-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-load-balancer-class-change"], "high")
+
+    def test_load_balancer_class_safe_controls_clean(self):
+        for before, after in (
+            (self._svc(lb_class=None), self._svc()),
+            (self._svc(), self._svc(labels={"tier": "gold"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-load-balancer-class-change", found)
+
+    def test_load_balancer_class_only_fires_for_service(self):
+        before = self._svc()
+        before["kind"] = "ConfigMap"
+        after = self._svc(lb_class=None)
+        after["kind"] = "ConfigMap"
+        _, _, found = rules([before], [after])
+        self.assertNotIn("service-load-balancer-class-change", found)
+
+
 if __name__ == "__main__":
     unittest.main()
 

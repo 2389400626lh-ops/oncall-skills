@@ -9,6 +9,14 @@ measured values at each release, reproducible with
 
 ## [Unreleased]
 
+### Added
+
+- Two immutable-field change-safety rules (issues #76, #77):
+  `pvc-volume-mode-change` (high) and
+  `service-load-balancer-class-change` (high). Eval scenarios
+  CS98/CS99: 186 named rules, 99/99 eval scenarios, 0/36 false
+  positives, 387 unit tests.
+
 ## [0.5.1] - 2026-12-15
 
 ### Added

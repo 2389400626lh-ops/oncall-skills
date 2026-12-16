@@ -2187,6 +2187,26 @@ def _check_service(F, before, after, label):
             "Keep the allocated clusterIP; create a new Service and "
             "migrate consumers explicitly if the address must change.",
         )
+    b_lbc = get(before, "spec", "loadBalancerClass")
+    a_lbc = get(after, "spec", "loadBalancerClass")
+    # Setting it where unset stays clean; changing or removing it
+    # swaps the provisioning implementation under a live Service.
+    if b_lbc and a_lbc != b_lbc:
+        F.add(
+            "service-load-balancer-class-change",
+            "high",
+            label,
+            "%s spec.loadBalancerClass: %s -> %s"
+            % (label, b_lbc, a_lbc or "removed"),
+            "loadBalancerClass selects which load-balancer "
+            "implementation provisions this Service and is immutable "
+            "after creation: changing or removing it fails apply or "
+            "forces recreating the Service, dropping the existing "
+            "load balancer and its address.",
+            "Create a new Service with the target loadBalancerClass "
+            "and migrate clients/DNS explicitly instead of editing "
+            "it in place.",
+        )
 
 
 def _cidr_covered(cidr, ranges):
@@ -2726,6 +2746,25 @@ def _check_pvc(F, before, after, label):
                 "Access mode change can make the volume unmountable where "
                 "it is needed (e.g. ReadWriteMany -> ReadWriteOnce).",
                 "Confirm every consumer's mount mode still works.",
+            )
+        b_mode = get(before, "spec", "volumeMode")
+        a_mode = get(after, "spec", "volumeMode")
+        # Setting it where unset (explicit Filesystem, the default)
+        # stays clean; changing or removing it where set is flagged.
+        if b_mode and a_mode != b_mode:
+            F.add(
+                "pvc-volume-mode-change",
+                "high",
+                label,
+                "%s spec.volumeMode: %s -> %s"
+                % (label, b_mode, a_mode or "removed"),
+                "volumeMode is immutable after creation and decides "
+                "whether the volume is presented to pods as a "
+                "filesystem or a raw block device: an in-place edit "
+                "fails apply or forces recreating the claim, which "
+                "can mean data loss if the old claim is deleted first.",
+                "Create a new PVC with the target volumeMode and "
+                "migrate the data explicitly; do not edit in place.",
             )
     if get(before, "spec", "volumeClaimTemplates") and get(
         before, "spec", "volumeClaimTemplates"
