@@ -1629,6 +1629,7 @@ def _check_pod_spec(F, before, after, label):
             "level, and fix the image to run as a non-root UID "
             "instead of dropping the guard.",
         )
+
     # windowsOptions.hostProcess: the container value overrides the
     # pod value (pod-level windowsOptions is the default for every
     # container), so judge the effective setting per container,
@@ -1703,6 +1704,28 @@ def _check_pod_spec(F, before, after, label):
             "Confirm the volume contents and permissions work "
             "under the new group, and expect a slow first mount "
             "while ownership is rewritten.",
+        )
+    # fsGroupChangePolicy: switching to Always makes the kubelet
+    # recursively chown/chmod every file on mounted volumes at
+    # pod start. Unset defaults to OnRootMismatch, so removal and
+    # switching back stay clean; only landing on Always from
+    # OnRootMismatch/unset fires.
+    b_policy = b_pod_sc.get("fsGroupChangePolicy")
+    a_policy = a_pod_sc.get("fsGroupChangePolicy")
+    if a_policy == "Always" and b_policy != "Always":
+        F.add(
+            "fsgroup-change-policy-always",
+            "medium",
+            label,
+            "%s pod securityContext.fsGroupChangePolicy: %s -> Always"
+            % (label, b_policy if b_policy is not None else "unset"),
+            "The kubelet will recursively chown/chmod every file "
+            "on mounted volumes at pod start: on a large volume "
+            "that stalls startup for minutes and rewrites "
+            "permissions under the workload's data.",
+            "Keep OnRootMismatch (the default) unless volume "
+            "ownership is actually drifting, and expect a slow "
+            "first start on large volumes if Always is intended.",
         )
     b_groups = set(b_pod_sc.get("supplementalGroups") or [])
     a_groups = set(a_pod_sc.get("supplementalGroups") or [])

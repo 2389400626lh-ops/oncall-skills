@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #114, #115):
+  `windows-host-process-enabled` (high, contributed in PR #116) and
+  `fsgroup-change-policy-always` (medium). Eval scenarios CS126/CS127:
+  214 named rules, 127/127 eval scenarios, 0/50 false positives, 447
+  unit tests.
+
 - Two change-safety rules (issues #112, #113):
   `selinux-options-weakened` (medium) and
   `ephemeral-container-added` (medium). Eval scenarios CS124/CS125:

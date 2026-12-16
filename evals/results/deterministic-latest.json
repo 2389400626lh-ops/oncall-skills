@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T19:40:58Z",
+  "generated_at": "2026-12-16T20:41:29Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 125,
-    "scenarios_ran": 125,
+    "scenarios_total": 127,
+    "scenarios_ran": 127,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 76,
-    "safe_scenarios_ran": 49,
+    "danger_scenarios_ran": 77,
+    "safe_scenarios_ran": 50,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 138,
-      "expected_findings_detected": 138,
+      "expected_findings_total": 140,
+      "expected_findings_detected": 140,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 152,
-      "expected_findings_detected": 152,
+      "expected_findings_total": 154,
+      "expected_findings_detected": 154,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 125,
+    "scenarios_passed": 127,
     "scenarios_failed": 0
   },
   "results": [
@@ -767,6 +767,45 @@
     {
       "id": "CS125",
       "title": "SELinux options added and ephemeral container removed with labels",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS126",
+      "title": "Windows hostProcess enabled and fsGroupChangePolicy Always",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "security",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "windows-host-process-enabled",
+          "matched_finding": "windows-host-process-enabled"
+        },
+        {
+          "expected_id": "fsgroup-change-policy-always",
+          "matched_finding": "fsgroup-change-policy-always"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS127",
+      "title": "Windows hostProcess off and fsGroupChangePolicy back to OnRootMismatch",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

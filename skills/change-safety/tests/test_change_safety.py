@@ -2596,9 +2596,7 @@ class TestWindowsHostProcess(unittest.TestCase):
     def test_pod_host_process_enabled_flagged(self):
         # Pod-level windowsOptions is the default for every
         # container, so turning it on there fires too.
-        F, _, found = rules(
-            [deployment()], [self._with_host_process(pod_value=True)]
-        )
+        F, _, found = rules([deployment()], [self._with_host_process(pod_value=True)])
         self.assertIn("windows-host-process-enabled", found)
         self.assertIn("'web': unset -> true", F.items[0]["evidence"])
         # Removing a container-level false under a pod-level true
@@ -2617,9 +2615,7 @@ class TestWindowsHostProcess(unittest.TestCase):
             {
                 "name": "agent",
                 "image": "registry.example.com/agent:1.0.0",
-                "securityContext": {
-                    "windowsOptions": {"hostProcess": True}
-                },
+                "securityContext": {"windowsOptions": {"hostProcess": True}},
             }
         )
         F, _, found = rules([deployment()], [sidecar])
@@ -2646,9 +2642,7 @@ class TestWindowsHostProcess(unittest.TestCase):
             [self._with_host_process(container_value=False)],
         )
         self.assertEqual(found, set())
-        _, _, found = rules(
-            [self._with_host_process(pod_value=True)], [deployment()]
-        )
+        _, _, found = rules([self._with_host_process(pod_value=True)], [deployment()])
         self.assertEqual(found, set())
         # Unchanged true, with a label change next to it.
         relabelled = self._with_host_process(container_value=True)
@@ -2664,9 +2658,7 @@ class TestWindowsHostProcess(unittest.TestCase):
         )
         self.assertEqual(found, set())
         # A newly added workload stays clean.
-        _, _, found = rules(
-            [], [self._with_host_process(container_value=True)]
-        )
+        _, _, found = rules([], [self._with_host_process(container_value=True)])
         self.assertNotIn("windows-host-process-enabled", found)
 
 
@@ -5455,3 +5447,46 @@ class TestEphemeralContainers(unittest.TestCase):
             self.assertNotIn("ephemeral-container-added", found)
         _, _, found = rules([], [self._deploy(ephemeral=["debugger"])])
         self.assertNotIn("ephemeral-container-added", found)
+
+
+class TestFsGroupChangePolicy(unittest.TestCase):
+    def _deploy(self, policy=None, labels=None):
+        spec = {"containers": [{"name": "api", "image": "app:1.0.0"}]}
+        if policy is not None:
+            spec["securityContext"] = {"fsGroup": 2000, "fsGroupChangePolicy": policy}
+        d = {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {"name": "api", "namespace": "prod"},
+            "spec": {
+                "replicas": 3,
+                "selector": {"matchLabels": {"app": "api"}},
+                "template": {"metadata": {"labels": {"app": "api"}}, "spec": spec},
+            },
+        }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_policy_always_flagged(self):
+        for before, after in (
+            (self._deploy("OnRootMismatch"), self._deploy("Always")),
+            (self._deploy(), self._deploy("Always")),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("fsgroup-change-policy-always", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["fsgroup-change-policy-always"], "medium")
+
+    def test_policy_safe_controls_clean(self):
+        for before, after in (
+            (self._deploy("Always"), self._deploy("OnRootMismatch")),
+            (self._deploy("Always"), self._deploy()),
+            (self._deploy("OnRootMismatch"), self._deploy()),
+            (self._deploy("Always"), self._deploy("Always", labels={"team": "api"})),
+            (self._deploy(), self._deploy(labels={"team": "api"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("fsgroup-change-policy-always", found)
+        _, _, found = rules([], [self._deploy("Always")])
+        self.assertNotIn("fsgroup-change-policy-always", found)
