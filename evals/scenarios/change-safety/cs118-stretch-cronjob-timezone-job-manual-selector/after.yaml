@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-report
+  namespace: prod
+spec:
+  schedule: "0 2 * * *"
+  timeZone: America/New_York
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: worker
+              image: registry.example.com/worker:1.0.0
+              resources:
+                requests: {cpu: "250m", memory: "256Mi"}
+                limits: {cpu: "500m", memory: "512Mi"}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: backfill
+  namespace: prod
+spec:
+  completions: 10
+  parallelism: 2
+  manualSelector: true
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: worker
+          image: registry.example.com/worker:1.0.0
+          resources:
+            requests: {cpu: "250m", memory: "256Mi"}
+            limits: {cpu: "500m", memory: "512Mi"}
