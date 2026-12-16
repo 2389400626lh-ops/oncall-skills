@@ -2251,6 +2251,18 @@ def _check_service(F, before, after, label):
             "Keep the allocated clusterIP; create a new Service and "
             "migrate consumers explicitly if the address must change.",
         )
+    b_ips = get(before, "spec", "clusterIPs")
+    a_ips = get(after, "spec", "clusterIPs")
+    if b_ips and b_ips != a_ips:
+        F.add(
+            "service-cluster-ips-change",
+            "high",
+            label,
+            "%s spec.clusterIPs: %s -> %s" % (label, b_ips, a_ips or "removed"),
+            "A Service address change can fail to apply or leave clients "
+            "using the previous IPv4 or IPv6 address.",
+            "Keep the allocated addresses or migrate clients to a new Service first.",
+        )
     b_lbc = get(before, "spec", "loadBalancerClass")
     a_lbc = get(after, "spec", "loadBalancerClass")
     # Setting it where unset stays clean; changing or removing it
