@@ -5490,3 +5490,161 @@ class TestFsGroupChangePolicy(unittest.TestCase):
             self.assertNotIn("fsgroup-change-policy-always", found)
         _, _, found = rules([], [self._deploy("Always")])
         self.assertNotIn("fsgroup-change-policy-always", found)
+
+
+class TestTolerationAdded(unittest.TestCase):
+    def _deploy(self, tolerations=None, labels=None):
+        d = deployment()
+        if tolerations is not None:
+            d["spec"]["template"]["spec"]["tolerations"] = tolerations
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_toleration_added_flagged(self):
+        tol = [
+            {
+                "key": "dedicated",
+                "operator": "Equal",
+                "value": "gpu",
+                "effect": "NoSchedule",
+            }
+        ]
+        F, _, found = rules([self._deploy()], [self._deploy(tol)])
+        self.assertIn("toleration-added", found)
+        sev = {i["rule"]: i["severity"] for i in F.items}
+        self.assertEqual(sev["toleration-added"], "medium")
+        # A second entry next to an unchanged one fires for the new one.
+        tol2 = tol + [{"key": "team", "operator": "Exists", "effect": "NoExecute"}]
+        _, _, found = rules([self._deploy(tol)], [self._deploy(tol2)])
+        self.assertIn("toleration-added", found)
+        # Same key with a different value is a new toleration.
+        tol3 = [
+            {
+                "key": "dedicated",
+                "operator": "Equal",
+                "value": "cpu",
+                "effect": "NoSchedule",
+            }
+        ]
+        _, _, found = rules([self._deploy(tol)], [self._deploy(tol3)])
+        self.assertIn("toleration-added", found)
+
+    def test_wildcard_toleration_flagged(self):
+        # Empty key + Exists tolerates every taint; named as wildcard.
+        tol = [{"operator": "Exists"}]
+        F, _, found = rules([self._deploy()], [self._deploy(tol)])
+        self.assertIn("toleration-added", found)
+        evidence = [i["evidence"] for i in F.items if i["rule"] == "toleration-added"][
+            0
+        ]
+        self.assertIn("wildcard", evidence)
+
+    def test_toleration_safe_controls_clean(self):
+        tol = [{"key": "dedicated", "effect": "NoSchedule"}]
+        for before, after in (
+            # Removing one of two tolerations.
+            (
+                self._deploy(tol + [{"key": "team", "effect": "NoExecute"}]),
+                self._deploy(tol),
+            ),
+            # Unchanged tolerations, label change next to them.
+            (self._deploy(tol), self._deploy(tol, labels={"team": "api"})),
+            (self._deploy(), self._deploy(labels={"team": "api"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("toleration-added", found)
+        # A newly added workload stays clean.
+        _, _, found = rules([], [self._deploy(tol)])
+        self.assertNotIn("toleration-added", found)
+
+
+class TestWindowsIdentityChange(unittest.TestCase):
+    def _deploy(self, container_opts=None, pod_opts=None, labels=None, init=False):
+        d = deployment()
+        if pod_opts is not None:
+            pod_sc(d)["windowsOptions"] = pod_opts
+        target = container(d)
+        if init:
+            target = copy.deepcopy(target)
+            target["name"] = "setup"
+            d["spec"]["template"]["spec"]["initContainers"] = [target]
+        if container_opts is not None:
+            target["securityContext"] = {"windowsOptions": container_opts}
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_identity_added_changed_removed_flagged(self):
+        cases = (
+            (
+                self._deploy(),
+                self._deploy(container_opts={"runAsUserName": "ContainerUser"}),
+            ),
+            (
+                self._deploy(container_opts={"runAsUserName": "ContainerUser"}),
+                self._deploy(container_opts={"runAsUserName": "ContainerAdmin"}),
+            ),
+            (
+                self._deploy(container_opts={"runAsUserName": "ContainerUser"}),
+                self._deploy(),
+            ),
+            (
+                self._deploy(),
+                self._deploy(pod_opts={"gmsaCredentialSpecName": "web-gmsa"}),
+            ),
+            (
+                self._deploy(pod_opts={"gmsaCredentialSpecName": "web-gmsa"}),
+                self._deploy(pod_opts={"gmsaCredentialSpecName": "api-gmsa"}),
+            ),
+            (
+                self._deploy(container_opts={"gmsaCredentialSpec": {"a": 1}}),
+                self._deploy(container_opts={"gmsaCredentialSpec": {"a": 2}}),
+            ),
+        )
+        for before, after in cases:
+            F, _, found = rules([before], [after])
+            self.assertIn("windows-identity-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["windows-identity-change"], "medium")
+
+    def test_init_container_identity_flagged(self):
+        _, _, found = rules(
+            [self._deploy(init=True)],
+            [
+                self._deploy(
+                    container_opts={"runAsUserName": "ContainerUser"}, init=True
+                )
+            ],
+        )
+        self.assertIn("windows-identity-change", found)
+
+    def test_identity_safe_controls_clean(self):
+        opts = {"runAsUserName": "ContainerUser"}
+        for before, after in (
+            # Unchanged values, label change next to them.
+            (
+                self._deploy(container_opts=opts),
+                self._deploy(container_opts=opts, labels={"team": "api"}),
+            ),
+            (
+                self._deploy(pod_opts=opts),
+                self._deploy(pod_opts=opts, labels={"team": "api"}),
+            ),
+            # Pod value changes under an unchanged container override:
+            # the effective identity did not move.
+            (
+                self._deploy(
+                    container_opts=opts, pod_opts={"runAsUserName": "PodUser"}
+                ),
+                self._deploy(
+                    container_opts=opts, pod_opts={"runAsUserName": "OtherPodUser"}
+                ),
+            ),
+            (self._deploy(), self._deploy(labels={"team": "api"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("windows-identity-change", found)
+        # A newly added workload stays clean.
+        _, _, found = rules([], [self._deploy(container_opts=opts)])
+        self.assertNotIn("windows-identity-change", found)

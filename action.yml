@@ -1,7 +1,7 @@
 name: "oncall-skills change-safety gate"
 description: >-
   Deterministic pre-merge risk check for Kubernetes manifests, plan text,
-  and app-config diffs. 214 named rules, no dependencies, read-only.
+  and app-config diffs. 216 named rules, no dependencies, read-only.
 author: "Aniket Kumar Tikariha"
 branding:
   icon: "shield"

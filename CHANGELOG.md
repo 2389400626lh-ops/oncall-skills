@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #117, #118): `toleration-added`
+  (medium; wildcard empty-key `Exists` tolerations fire too, named
+  as wildcard) and `windows-identity-change` (medium; effective
+  `windowsOptions.runAsUserName`/gMSA spec/name added, changed, or
+  removed, container value overriding pod value per field). Eval
+  scenarios CS128/CS129: 216 named rules, 129/129 eval scenarios,
+  0/51 false positives, 453 unit tests.
+
 - Two change-safety rules (issues #114, #115):
   `windows-host-process-enabled` (high, contributed in PR #116) and
   `fsgroup-change-policy-always` (medium). Eval scenarios CS126/CS127:
