@@ -4194,6 +4194,117 @@ class TestJobCompletionMode(unittest.TestCase):
             self.assertNotIn("job-completion-mode-change", found)
 
 
+class TestJobPodFailurePolicy(unittest.TestCase):
+    _FAIL = {"action": "FailJob", "onExitCodes": {"operator": "In", "values": [42]}}
+    _COUNT = {"action": "Count", "onPodConditions": [{"type": "DisruptionTarget"}]}
+
+    def _job(self, policy=None, labels=None):
+        d = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": "backfill", "namespace": "prod"},
+            "spec": {
+                "template": {
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                    }
+                }
+            },
+        }
+        if policy is not None:
+            d["spec"]["podFailurePolicy"] = policy
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_policy_removed_or_failjob_rule_dropped_flagged(self):
+        for before, after in (
+            (self._job({"rules": [self._FAIL]}), self._job(None)),
+            (
+                self._job({"rules": [self._FAIL, self._COUNT]}),
+                self._job({"rules": [self._COUNT]}),
+            ),
+            (
+                self._job({"rules": [self._FAIL, self._FAIL]}),
+                self._job({"rules": [self._FAIL]}),
+            ),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("job-pod-failure-policy-weakened", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["job-pod-failure-policy-weakened"], "medium")
+
+    def test_policy_safe_controls_clean(self):
+        for before, after in (
+            # Adding a policy where unset, and adding rules.
+            (self._job(None), self._job({"rules": [self._FAIL]})),
+            (
+                self._job({"rules": [self._FAIL]}),
+                self._job({"rules": [self._FAIL, self._COUNT]}),
+            ),
+            # Dropping a non-FailJob rule only.
+            (
+                self._job({"rules": [self._FAIL, self._COUNT]}),
+                self._job({"rules": [self._FAIL]}),
+            ),
+            # Unrelated label change with unchanged policy.
+            (
+                self._job({"rules": [self._FAIL]}),
+                self._job({"rules": [self._FAIL]}, labels={"team": "data"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("job-pod-failure-policy-weakened", found)
+        # Newly added Job.
+        _, _, found = rules([], [self._job({"rules": [self._FAIL]})])
+        self.assertNotIn("job-pod-failure-policy-weakened", found)
+
+
+class TestJobPodReplacementPolicy(unittest.TestCase):
+    def _job(self, policy=None, labels=None):
+        d = {
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "metadata": {"name": "backfill", "namespace": "prod"},
+            "spec": {
+                "template": {
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "containers": [{"name": "worker", "image": "app:1.0.0"}],
+                    }
+                }
+            },
+        }
+        if policy is not None:
+            d["spec"]["podReplacementPolicy"] = policy
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_failed_weakened_flagged(self):
+        for after in (self._job("TerminatingOrFailed"), self._job(None)):
+            F, _, found = rules([self._job("Failed")], [after])
+            self.assertIn("job-pod-replacement-policy-weakened", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["job-pod-replacement-policy-weakened"], "medium")
+
+    def test_replacement_policy_safe_controls_clean(self):
+        for before, after in (
+            # Moving to Failed, and setting it where unset.
+            (self._job("TerminatingOrFailed"), self._job("Failed")),
+            (self._job(None), self._job("Failed")),
+            (self._job(None), self._job("TerminatingOrFailed")),
+            # Unrelated label change with unchanged value.
+            (self._job("Failed"), self._job("Failed", labels={"team": "data"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("job-pod-replacement-policy-weakened", found)
+        # Newly added Job.
+        _, _, found = rules([], [self._job("TerminatingOrFailed")])
+        self.assertNotIn("job-pod-replacement-policy-weakened", found)
+
+
 class TestReadinessGates(unittest.TestCase):
     def _dep(self, gates=None, labels=None):
         d = deployment()

@@ -4036,6 +4036,72 @@ def _check_job(F, before, after, label):
             "Keep completionMode unchanged on an existing Job, or create "
             "a new Job/CronJob name to migrate completion tracking.",
         )
+    # podFailurePolicy: dropping the policy, or a FailJob rule in it,
+    # sends known-fatal pod failures back to plain backoffLimit retries.
+    b_pfp = bspec.get("podFailurePolicy")
+    a_pfp = aspec.get("podFailurePolicy")
+    if isinstance(b_pfp, dict) and b_pfp:
+
+        def _failjob_rules(policy):
+            if not isinstance(policy, dict):
+                return 0
+            rules = policy.get("rules")
+            if not isinstance(rules, list):
+                return 0
+            return sum(
+                1 for r in rules if isinstance(r, dict) and r.get("action") == "FailJob"
+            )
+
+        b_fail = _failjob_rules(b_pfp)
+        a_fail = _failjob_rules(a_pfp)
+        if not isinstance(a_pfp, dict) or not a_pfp:
+            F.add(
+                "job-pod-failure-policy-weakened",
+                "medium",
+                label,
+                "%s %s.podFailurePolicy: set -> removed" % (label, path),
+                "Pods that fail for a known-fatal reason (bad image, "
+                "OOM, fatal exit code) no longer fail the job fast; "
+                "they retry until backoffLimit, burning time and "
+                "masking the real failure.",
+                "Keep podFailurePolicy, or name what else fails the "
+                "job fast on a fatal pod failure.",
+            )
+        elif a_fail < b_fail:
+            F.add(
+                "job-pod-failure-policy-weakened",
+                "medium",
+                label,
+                "%s %s.podFailurePolicy.rules: FailJob rules %d -> %d"
+                % (label, path, b_fail, a_fail),
+                "A FailJob rule was dropped: pods matching it now "
+                "retry until backoffLimit instead of failing the job "
+                "fast, burning time and masking the real failure.",
+                "Keep the FailJob rule, or confirm those failures are "
+                "genuinely transient enough to retry.",
+            )
+    # podReplacementPolicy defaults to TerminatingOrFailed when unset;
+    # leaving Failed lets a replacement start while the old pod is
+    # still terminating.
+    b_prp = bspec.get("podReplacementPolicy")
+    a_prp = aspec.get("podReplacementPolicy")
+    if b_prp == "Failed" and a_prp in (None, "TerminatingOrFailed"):
+        F.add(
+            "job-pod-replacement-policy-weakened",
+            "medium",
+            label,
+            "%s %s.podReplacementPolicy: Failed -> %s"
+            % (
+                label,
+                path,
+                a_prp or "removed (defaults to TerminatingOrFailed)",
+            ),
+            "A replacement pod now starts while the old one is still "
+            "terminating; for indexed Jobs two pods can write the "
+            "same shard or output at once.",
+            "Keep podReplacementPolicy: Failed unless overlapping "
+            "pods are safe for this job's writes.",
+        )
 
 
 def _check_service_account(F, before, after, label):

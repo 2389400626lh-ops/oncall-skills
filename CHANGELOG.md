@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #99, #100):
+  `job-pod-failure-policy-weakened` (medium) and
+  `job-pod-replacement-policy-weakened` (medium). Eval scenarios
+  CS116/CS117: 204 named rules, 117/117 eval scenarios, 0/45 false
+  positives, 424 unit tests.
+
 - Two change-safety rules (issues #94, #95, external contributions
   by dheerajc8073): `topology-spread-min-domains-lowered` (medium)
   and `container-resize-policy-restart` (medium). Eval scenarios
