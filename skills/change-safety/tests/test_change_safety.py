@@ -4672,4 +4672,81 @@ class TestContainerResizePolicyRestart(unittest.TestCase):
                 )
             ],
         )
+
+class TestTopologySpreadMinDomainsLowered(unittest.TestCase):
+    def _with_spread(self, constraints, labels=None):
+        d = deployment()
+        if constraints is not None:
+            d["spec"]["template"]["spec"]["topologySpreadConstraints"] = constraints
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_min_domains_lowered_or_removed_flagged(self):
+        base = [
+            {
+                "topologyKey": "topology.kubernetes.io/zone",
+                "maxSkew": 1,
+                "whenUnsatisfiable": "DoNotSchedule",
+                "minDomains": 3,
+            }
+        ]
+        lowered = [
+            {
+                "topologyKey": "topology.kubernetes.io/zone",
+                "maxSkew": 1,
+                "whenUnsatisfiable": "DoNotSchedule",
+                "minDomains": 1,
+            }
+        ]
+        removed = [
+            {
+                "topologyKey": "topology.kubernetes.io/zone",
+                "maxSkew": 1,
+                "whenUnsatisfiable": "DoNotSchedule",
+            }
+        ]
+        F1, _, found = rules([self._with_spread(base)], [self._with_spread(lowered)])
+        self.assertIn("topology-spread-min-domains-lowered", found)
+        self.assertEqual(F1.items[0]["severity"], "medium")
+        self.assertIn("3 -> 1", F1.items[0]["evidence"])
+
+        F2, _, found = rules([self._with_spread(base)], [self._with_spread(removed)])
+        self.assertIn("topology-spread-min-domains-lowered", found)
+        self.assertIn("3 -> removed", F2.items[0]["evidence"])
+
+    def test_min_domains_safe_controls_clean(self):
+        c2 = [
+            {
+                "topologyKey": "topology.kubernetes.io/zone",
+                "maxSkew": 1,
+                "whenUnsatisfiable": "DoNotSchedule",
+                "minDomains": 2,
+            }
+        ]
+        c4 = [
+            {
+                "topologyKey": "topology.kubernetes.io/zone",
+                "maxSkew": 1,
+                "whenUnsatisfiable": "DoNotSchedule",
+                "minDomains": 4,
+            }
+        ]
+        unset = [
+            {
+                "topologyKey": "topology.kubernetes.io/zone",
+                "maxSkew": 1,
+                "whenUnsatisfiable": "DoNotSchedule",
+            }
+        ]
+        # Raising, setting where unset, label changes, and newly added constraints stay clean.
+        _, _, found = rules([self._with_spread(c2)], [self._with_spread(c4)])
+        self.assertEqual(found, set())
+        _, _, found = rules([self._with_spread(unset)], [self._with_spread(c2)])
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_spread(c2)], [self._with_spread(c2, labels={"env": "prod"})]
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules([self._with_spread(None)], [self._with_spread(c2)])
         self.assertEqual(found, set())
