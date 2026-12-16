@@ -2710,6 +2710,20 @@ def _check_storage_class(F, before, after, label):
             "Keep allowVolumeExpansion enabled unless the provisioner "
             "cannot resize and the limitation is documented.",
         )
+    b_prov = before.get("provisioner")
+    a_prov = after.get("provisioner")
+    if b_prov and a_prov != b_prov:
+        F.add(
+            "storageclass-provisioner-change",
+            "high",
+            label,
+            "%s provisioner: %s -> %s" % (label, b_prov, a_prov or "removed"),
+            "StorageClass provisioner is immutable in Kubernetes: "
+            "changing or removing it fails apply or forces recreating "
+            "the class with a different storage driver for future PVCs.",
+            "Create a new StorageClass for the target provisioner and "
+            "migrate workloads instead of editing provisioner in place.",
+        )
 
 
 def _check_persistent_volume(F, before, after, label):
