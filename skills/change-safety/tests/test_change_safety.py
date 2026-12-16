@@ -5201,3 +5201,142 @@ class TestJobIndexFailureLimits(unittest.TestCase):
             self.assertNotIn("job-index-failure-limit-raised", found)
         _, _, found = rules([], [self._job(per_index=8, max_failed=6)])
         self.assertNotIn("job-index-failure-limit-raised", found)
+
+
+class TestSelinuxOptions(unittest.TestCase):
+    def _deploy(self, pod_opts=None, container_opts=None, labels=None, init=False):
+        container = {"name": "api", "image": "app:1.0.0"}
+        if container_opts is not None:
+            container["securityContext"] = {"seLinuxOptions": container_opts}
+        spec = {"containers": [container]}
+        if init:
+            spec["initContainers"] = [dict(container, name="init")]
+        if pod_opts is not None:
+            spec["securityContext"] = {"seLinuxOptions": pod_opts}
+        d = {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "metadata": {"name": "api", "namespace": "prod"},
+            "spec": {
+                "replicas": 3,
+                "selector": {"matchLabels": {"app": "api"}},
+                "template": {
+                    "metadata": {"labels": {"app": "api"}},
+                    "spec": spec,
+                },
+            },
+        }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_selinux_weakened_flagged(self):
+        opts = {"type": "container_t", "level": "s0:c123,c456"}
+        for before, after in (
+            (self._deploy(pod_opts=opts), self._deploy()),
+            (self._deploy(container_opts=opts), self._deploy()),
+            (
+                self._deploy(pod_opts=opts),
+                self._deploy(pod_opts=dict(opts, type="spc_t")),
+            ),
+            (
+                self._deploy(container_opts=opts),
+                self._deploy(container_opts=dict(opts, level="s0")),
+            ),
+            (
+                self._deploy(container_opts=opts, init=True),
+                self._deploy(init=True),
+            ),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("selinux-options-weakened", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["selinux-options-weakened"], "medium")
+
+    def test_selinux_safe_controls_clean(self):
+        opts = {"type": "container_t", "level": "s0:c123,c456"}
+        for before, after in (
+            (self._deploy(), self._deploy(pod_opts=opts)),
+            (self._deploy(), self._deploy(container_opts=opts)),
+            # Removal at one level while the other still sets options.
+            (
+                self._deploy(pod_opts=opts, container_opts=opts),
+                self._deploy(container_opts=opts),
+            ),
+            (
+                self._deploy(pod_opts=opts, container_opts=opts),
+                self._deploy(pod_opts=opts),
+            ),
+            (
+                self._deploy(pod_opts=opts),
+                self._deploy(pod_opts=opts, labels={"team": "api"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("selinux-options-weakened", found)
+        _, _, found = rules([], [self._deploy(pod_opts=opts)])
+        self.assertNotIn("selinux-options-weakened", found)
+
+
+class TestEphemeralContainers(unittest.TestCase):
+    def _deploy(self, ephemeral=None, labels=None, bare_pod=False):
+        spec = {"containers": [{"name": "api", "image": "app:1.0.0"}]}
+        if ephemeral is not None:
+            spec["ephemeralContainers"] = [
+                {"name": n, "image": "busybox:1.36"} for n in ephemeral
+            ]
+        if bare_pod:
+            d = {
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "metadata": {"name": "api", "namespace": "prod"},
+                "spec": spec,
+            }
+        else:
+            d = {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "metadata": {"name": "api", "namespace": "prod"},
+                "spec": {
+                    "replicas": 3,
+                    "selector": {"matchLabels": {"app": "api"}},
+                    "template": {
+                        "metadata": {"labels": {"app": "api"}},
+                        "spec": spec,
+                    },
+                },
+            }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_ephemeral_added_flagged(self):
+        for before, after in (
+            (self._deploy(), self._deploy(ephemeral=["debugger"])),
+            (
+                self._deploy(ephemeral=["debugger"]),
+                self._deploy(ephemeral=["debugger", "shell"]),
+            ),
+            (
+                self._deploy(bare_pod=True),
+                self._deploy(ephemeral=["debugger"], bare_pod=True),
+            ),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("ephemeral-container-added", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["ephemeral-container-added"], "medium")
+
+    def test_ephemeral_safe_controls_clean(self):
+        for before, after in (
+            (self._deploy(ephemeral=["debugger"]), self._deploy()),
+            (
+                self._deploy(ephemeral=["debugger"]),
+                self._deploy(ephemeral=["debugger"], labels={"team": "api"}),
+            ),
+            (self._deploy(), self._deploy(labels={"team": "api"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("ephemeral-container-added", found)
+        _, _, found = rules([], [self._deploy(ephemeral=["debugger"])])
+        self.assertNotIn("ephemeral-container-added", found)

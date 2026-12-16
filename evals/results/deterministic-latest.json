@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T17:49:51Z",
+  "generated_at": "2026-12-16T19:40:58Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 123,
-    "scenarios_ran": 123,
+    "scenarios_total": 125,
+    "scenarios_ran": 125,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 75,
-    "safe_scenarios_ran": 48,
+    "danger_scenarios_ran": 76,
+    "safe_scenarios_ran": 49,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 136,
-      "expected_findings_detected": 136,
+      "expected_findings_total": 138,
+      "expected_findings_detected": 138,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 150,
-      "expected_findings_detected": 150,
+      "expected_findings_total": 152,
+      "expected_findings_detected": 152,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 123,
+    "scenarios_passed": 125,
     "scenarios_failed": 0
   },
   "results": [
@@ -728,6 +728,45 @@
     {
       "id": "CS123",
       "title": "Job unsuspended and indexed failure limits lowered with labels",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS124",
+      "title": "SELinux options removed and ephemeral container added",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "security",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "selinux-options-weakened",
+          "matched_finding": "selinux-options-weakened"
+        },
+        {
+          "expected_id": "ephemeral-container-added",
+          "matched_finding": "ephemeral-container-added"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS125",
+      "title": "SELinux options added and ephemeral container removed with labels",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",
