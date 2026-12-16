@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #84, #85, external contribution
+  by atom2558): `service-cluster-ips-change` (high) and
+  `pod-hostname-fqdn-change` (medium). Eval scenarios
+  CS106/CS107: 194 named rules, 107/107 eval scenarios, 0/40 false
+  positives, 406 unit tests.
+
 - Two change-safety rules (issues #82, #83):
   `service-lb-node-ports-disabled` (medium) and
   `service-links-disabled` (medium). Eval scenarios

@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T10:40:43Z",
+  "generated_at": "2026-12-16T11:40:38Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 105,
-    "scenarios_ran": 105,
+    "scenarios_total": 107,
+    "scenarios_ran": 107,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 66,
-    "safe_scenarios_ran": 39,
+    "danger_scenarios_ran": 67,
+    "safe_scenarios_ran": 40,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 118,
-      "expected_findings_detected": 118,
+      "expected_findings_total": 120,
+      "expected_findings_detected": 120,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 132,
-      "expected_findings_detected": 132,
+      "expected_findings_total": 134,
+      "expected_findings_detected": 134,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 105,
+    "scenarios_passed": 107,
     "scenarios_failed": 0
   },
   "results": [
@@ -337,6 +337,45 @@
     {
       "id": "CS105",
       "title": "NodePorts and service links restored with labels",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS106",
+      "title": "clusterIPs replaced and hostname FQDN flipped",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "networking",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "service-cluster-ips-change",
+          "matched_finding": "service-cluster-ips-change"
+        },
+        {
+          "expected_id": "pod-hostname-fqdn-change",
+          "matched_finding": "pod-hostname-fqdn-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS107",
+      "title": "clusterIPs pinned and FQDN default restored with labels",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",
