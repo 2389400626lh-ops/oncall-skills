@@ -3268,6 +3268,29 @@ class TestServiceClusterIP(unittest.TestCase):
             sev = {i["rule"]: i["severity"] for i in F.items}
             self.assertEqual(sev["service-cluster-ip-change"], "high")
 
+    def test_cluster_ips_change(self):
+        before = self._svc()
+        before["spec"]["clusterIPs"] = ["10.0.0.10", "2001:db8::1"]
+        for new in (["10.0.0.10", "2001:db8::2"], ["10.0.0.10"], None):
+            with self.subTest(new=new):
+                after = self._svc()
+                if new is not None:
+                    after["spec"]["clusterIPs"] = new
+                F, _, _ = rules([before], [after])
+                severity = {item["rule"]: item["severity"] for item in F.items}
+                self.assertEqual(severity.get("service-cluster-ips-change"), "high")
+
+    def test_cluster_ips_safe_controls(self):
+        pinned = self._svc()
+        pinned["spec"]["clusterIPs"] = ["10.0.0.10", "2001:db8::1"]
+        labeled = copy.deepcopy(pinned)
+        labeled["metadata"]["labels"] = {"team": "web"}
+        other = deployment()
+        other["spec"]["clusterIPs"] = ["10.0.0.10"]
+        for before, after in ((self._svc(), pinned), (pinned, labeled), (other, deployment())):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-cluster-ips-change", found)
+
     def test_cluster_ip_safe_controls_clean(self):
         for before, after in (
             # Pinning the allocated address where unset stays clean.
