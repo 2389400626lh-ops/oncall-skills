@@ -3339,6 +3339,77 @@ class TestServiceClusterIP(unittest.TestCase):
         self.assertNotIn("service-cluster-ip-change", found)
 
 
+class TestServiceInternalTraffic(unittest.TestCase):
+    def _svc(self, labels=None, **spec):
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"type": "ClusterIP", "ports": [{"port": 80}]},
+        }
+        d["spec"].update(spec)
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_internal_traffic_policy_change(self):
+        for before, after in (
+            (
+                self._svc(internalTrafficPolicy="Cluster"),
+                self._svc(internalTrafficPolicy="Local"),
+            ),
+            (
+                self._svc(internalTrafficPolicy="Local"),
+                self._svc(internalTrafficPolicy="Cluster"),
+            ),
+            (self._svc(internalTrafficPolicy="Local"), self._svc()),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-internal-traffic-policy-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-internal-traffic-policy-change"], "medium")
+
+    def test_traffic_distribution_change(self):
+        for before, after in (
+            (
+                self._svc(trafficDistribution="PreferClose"),
+                self._svc(trafficDistribution="PreferSameZone"),
+            ),
+            (self._svc(trafficDistribution="PreferClose"), self._svc()),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-traffic-distribution-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-traffic-distribution-change"], "medium")
+
+    def test_safe_controls_clean(self):
+        other = deployment()
+        other["spec"]["internalTrafficPolicy"] = "Local"
+        other["spec"]["trafficDistribution"] = "PreferClose"
+        for before, after in (
+            # Setting either field where unset stays clean.
+            (self._svc(), self._svc(internalTrafficPolicy="Local")),
+            (self._svc(), self._svc(trafficDistribution="PreferClose")),
+            # Label change next to unchanged values.
+            (
+                self._svc(
+                    internalTrafficPolicy="Local",
+                    trafficDistribution="PreferClose",
+                ),
+                self._svc(
+                    labels={"team": "web"},
+                    internalTrafficPolicy="Local",
+                    trafficDistribution="PreferClose",
+                ),
+            ),
+            # Non-Service kinds are ignored.
+            (other, deployment()),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-internal-traffic-policy-change", found)
+            self.assertNotIn("service-traffic-distribution-change", found)
+
+
 class TestIngressTlsSecret(unittest.TestCase):
     def _ingress(self, tls=None, labels=None):
         d = {

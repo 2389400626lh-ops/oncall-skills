@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T11:40:38Z",
+  "generated_at": "2026-12-16T11:51:40Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 107,
-    "scenarios_ran": 107,
+    "scenarios_total": 109,
+    "scenarios_ran": 109,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 67,
-    "safe_scenarios_ran": 40,
+    "danger_scenarios_ran": 68,
+    "safe_scenarios_ran": 41,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 120,
-      "expected_findings_detected": 120,
+      "expected_findings_total": 122,
+      "expected_findings_detected": 122,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 134,
-      "expected_findings_detected": 134,
+      "expected_findings_total": 136,
+      "expected_findings_detected": 136,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 107,
+    "scenarios_passed": 109,
     "scenarios_failed": 0
   },
   "results": [
@@ -376,6 +376,45 @@
     {
       "id": "CS107",
       "title": "clusterIPs pinned and FQDN default restored with labels",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS108",
+      "title": "internalTrafficPolicy and trafficDistribution flipped",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "networking",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "service-internal-traffic-policy-change",
+          "matched_finding": "service-internal-traffic-policy-change"
+        },
+        {
+          "expected_id": "service-traffic-distribution-change",
+          "matched_finding": "service-traffic-distribution-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS109",
+      "title": "internal traffic fields set where unset with labels",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

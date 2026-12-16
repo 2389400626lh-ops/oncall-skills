@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: prod
+  labels:
+    tier: gold
+spec:
+  type: ClusterIP
+  internalTrafficPolicy: Local
+  trafficDistribution: PreferClose
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8443

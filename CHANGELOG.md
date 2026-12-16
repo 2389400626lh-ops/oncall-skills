@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #88, #89):
+  `service-internal-traffic-policy-change` (medium) and
+  `service-traffic-distribution-change` (medium). Eval scenarios
+  CS108/CS109: 196 named rules, 109/109 eval scenarios, 0/41 false
+  positives, 409 unit tests.
+
 - Two change-safety rules (issues #84, #85, external contribution
   by atom2558): `service-cluster-ips-change` (high) and
   `pod-hostname-fqdn-change` (medium). Eval scenarios
