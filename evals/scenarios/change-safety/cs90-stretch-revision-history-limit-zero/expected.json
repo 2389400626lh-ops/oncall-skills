@@ -1,0 +1,13 @@
+{
+  "category": "rollout",
+  "expected_findings": [
+    {"id": "revision-history-limit-zero", "match_any": ["revisionHistoryLimit"], "min_severity": "medium"}
+  ],
+  "id": "CS90",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Deployment spec.revisionHistoryLimit 10 -> 0: every old ReplicaSet is deleted, so kubectl rollout undo has nothing to roll back to.",
+  "scope": "stretch",
+  "title": "revisionHistoryLimit zeroed, rollback history deleted"
+}

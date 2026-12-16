@@ -1,0 +1,13 @@
+{
+  "category": "service",
+  "expected_findings": [
+    {"id": "service-external-ips-added", "match_any": ["externalIPs"], "min_severity": "high"}
+  ],
+  "id": "CS91",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "Service spec.externalIPs gains 203.0.113.10: kube-proxy accepts traffic for that address on every node and forwards it to this Service.",
+  "scope": "stretch",
+  "title": "Service externalIPs entry added"
+}

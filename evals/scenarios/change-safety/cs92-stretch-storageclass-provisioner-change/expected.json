@@ -1,0 +1,13 @@
+{
+  "category": "storage",
+  "expected_findings": [
+    {"id": "storageclass-provisioner-change", "match_any": ["provisioner"], "min_severity": "high"}
+  ],
+  "id": "CS92",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "StorageClass provisioner changed ebs.csi.aws.com -> pd.csi.storage.gke.io: provisioner is immutable, so apply fails or the class is recreated under a different storage driver.",
+  "scope": "stretch",
+  "title": "StorageClass provisioner changed"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "rollout",
+  "expected_findings": [
+    {"id": "readiness-gate-removed", "match_any": ["readinessGates"], "min_severity": "medium"}
+  ],
+  "id": "CS94",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Pod readinessGates target-health condition removed: pods can become Ready and receive traffic before load-balancer target registration completes.",
+  "scope": "stretch",
+  "title": "readinessGates condition removed"
+}

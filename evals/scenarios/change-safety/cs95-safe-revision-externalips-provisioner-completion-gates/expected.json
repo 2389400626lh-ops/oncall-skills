@@ -1,0 +1,12 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS95",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "safe",
+  "max_allowed_finding_severity": "low",
+  "max_risk_level": "low",
+  "planted_issue": "None. revisionHistoryLimit raised 3 -> 10, readiness gate added, one externalIPs entry removed, provisioner unchanged, completionMode explicitly NonIndexed where unset, label changes only.",
+  "scope": "core",
+  "title": "Safe: revision history raised, gate added, external IP removed"
+}

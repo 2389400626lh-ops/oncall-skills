@@ -1,0 +1,13 @@
+{
+  "category": "job",
+  "expected_findings": [
+    {"id": "job-completion-mode-change", "match_any": ["completionMode"], "min_severity": "medium"}
+  ],
+  "id": "CS93",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "Job spec.completionMode Indexed -> NonIndexed: completion tracking changes and the field is immutable on an existing Job, so apply fails or recreates the Job mid-run.",
+  "scope": "stretch",
+  "title": "Job completionMode switched"
+}

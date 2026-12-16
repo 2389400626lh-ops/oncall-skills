@@ -1,0 +1,8 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast
+provisioner: pd.csi.storage.gke.io
+parameters: {type: gp3}
+reclaimPolicy: Delete
+allowVolumeExpansion: true

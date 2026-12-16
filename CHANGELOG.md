@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Five change-safety rules from external contributions
+  (issues #65-#69, PRs #71-#75): `revision-history-limit-zero`
+  (medium), `service-external-ips-added` (high),
+  `storageclass-provisioner-change` (high),
+  `job-completion-mode-change` (medium), and
+  `readiness-gate-removed` (medium). Eval scenarios
+  CS90-CS95 cover all five plus a combined safe control:
+  181 named rules, 95/95 eval scenarios, 0/34 false positives,
+  377 unit tests.
+
 - Two autoscaling/availability change-safety rules (issues #63,
   #64): `hpa-scale-target-change` (high; HPA
   `spec.scaleTargetRef` apiVersion/kind/name changed or removed

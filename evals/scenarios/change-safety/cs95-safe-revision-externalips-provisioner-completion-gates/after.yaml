@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: prod
+  labels: {team: web}
+spec:
+  replicas: 4
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      readinessGates:
+        - conditionType: target-health.elbv2.k8s.aws/web
+      containers:
+        - name: web
+          image: registry.example.com/web:1.0.0
+          ports: [{containerPort: 8080}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: prod
+  labels: {team: web}
+spec:
+  selector: {app: web}
+  externalIPs: ["203.0.113.10"]
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast
+  labels: {team: web}
+provisioner: ebs.csi.aws.com
+parameters: {type: gp3}
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: prod
+  labels: {team: web}
+spec:
+  completions: 10
+  parallelism: 5
+  completionMode: NonIndexed
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: registry.example.com/migrate:1.0.0
