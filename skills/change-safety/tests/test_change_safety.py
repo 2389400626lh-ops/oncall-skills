@@ -5077,6 +5077,7 @@ class TestDeploymentPaused(unittest.TestCase):
         _, _, found = rules([], [self._deploy(True)])
         self.assertNotIn("deployment-paused", found)
 
+
 class TestJobSuspended(unittest.TestCase):
     def _job(self, suspend=None, labels=None, cron=False):
         spec = {
