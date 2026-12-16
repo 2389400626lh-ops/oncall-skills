@@ -47,6 +47,7 @@ one level — several mediums landing together is not a medium change.
 | `hpa-scale-up-disabled` | medium | HPA `spec.behavior.scaleUp.selectPolicy` set to `Disabled` (unset defaults to `Max`): scale-up is off entirely, so the next traffic spike queues or sheds load at the current replica count. Re-enabling stays clean. |
 | `hpa-scale-up-policy-cut` | medium | HPA `spec.behavior.scaleUp.policies` entry (matched by type and `periodSeconds`) `value` cut by 4x or more: scale-up is capped at a quarter or less of its previous rate, so a spike outruns the autoscaler. Raising the value, smaller cuts, and label changes stay clean. |
 | `container-removed`, `container-port-removed` | high | Sidecars (proxy, auth, log shipping) and declared ports have consumers that fail only after the change. |
+| `container-resize-policy-restart` | medium | Container `resizePolicy` entry for a resource moves to `RestartContainer` from `NotRequired`/unset: the next in-place resize restarts the container instead of resizing live, dropping in-flight work. Moving back to `NotRequired` and new containers stay clean. |
 | `affinity-removed`, `tolerations-removed`, `node-selector-change` | medium | Placement guarantees vanish silently: replicas pile onto one node/AZ, or pods sit Pending on tainted/wrong nodes. |
 
 ## Config and contract breaks

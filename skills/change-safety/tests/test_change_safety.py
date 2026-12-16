@@ -4559,3 +4559,117 @@ class TestServicePortProtocolAndExposureRemoved(unittest.TestCase):
         )
         self.assertIn("service-exposure-change", found)
         self.assertNotIn("service-exposure-removed", found)
+
+
+class TestContainerResizePolicyRestart(unittest.TestCase):
+    def _with_resize(self, policies, labels=None, extra_container=None):
+        d = deployment()
+        if policies is not None:
+            container(d)["resizePolicy"] = policies
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        if extra_container is not None:
+            d["spec"]["template"]["spec"]["containers"].append(extra_container)
+        return d
+
+    def test_resize_policy_restart_flagged(self):
+        # NotRequired -> RestartContainer
+        F1, _, found = rules(
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "NotRequired"}]
+                )
+            ],
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "RestartContainer"}]
+                )
+            ],
+        )
+        self.assertIn("container-resize-policy-restart", found)
+        self.assertEqual(F1.items[0]["severity"], "medium")
+        self.assertIn("NotRequired -> RestartContainer", F1.items[0]["evidence"])
+
+        # unset -> RestartContainer
+        F2, _, found = rules(
+            [self._with_resize(None)],
+            [
+                self._with_resize(
+                    [{"resourceName": "memory", "restartPolicy": "RestartContainer"}]
+                )
+            ],
+        )
+        self.assertIn("container-resize-policy-restart", found)
+        self.assertIn("(unset) -> RestartContainer", F2.items[0]["evidence"])
+
+    def test_resize_policy_safe_controls_clean(self):
+        # Moving back to NotRequired or removing policy stays clean.
+        _, _, found = rules(
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "RestartContainer"}]
+                )
+            ],
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "NotRequired"}]
+                )
+            ],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "RestartContainer"}]
+                )
+            ],
+            [self._with_resize(None)],
+        )
+        self.assertEqual(found, set())
+
+        # Staying NotRequired or RestartContainer, and label changes stay clean.
+        _, _, found = rules(
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "NotRequired"}]
+                )
+            ],
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "NotRequired"}],
+                    labels={"env": "prod"},
+                )
+            ],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "RestartContainer"}]
+                )
+            ],
+            [
+                self._with_resize(
+                    [{"resourceName": "cpu", "restartPolicy": "RestartContainer"}]
+                )
+            ],
+        )
+        self.assertEqual(found, set())
+
+        # Newly added container with RestartContainer stays clean.
+        _, _, found = rules(
+            [self._with_resize(None)],
+            [
+                self._with_resize(
+                    None,
+                    extra_container={
+                        "name": "sidecar",
+                        "image": "registry.example.com/sidecar:1.0.0",
+                        "resizePolicy": [
+                            {"resourceName": "cpu", "restartPolicy": "RestartContainer"}
+                        ],
+                    },
+                )
+            ],
+        )
+        self.assertEqual(found, set())
