@@ -3307,7 +3307,11 @@ class TestServiceClusterIP(unittest.TestCase):
         labeled["metadata"]["labels"] = {"team": "web"}
         other = deployment()
         other["spec"]["clusterIPs"] = ["10.0.0.10"]
-        for before, after in ((self._svc(), pinned), (pinned, labeled), (other, deployment())):
+        for before, after in (
+            (self._svc(), pinned),
+            (pinned, labeled),
+            (other, deployment()),
+        ):
             _, _, found = rules([before], [after])
             self.assertNotIn("service-cluster-ips-change", found)
 
