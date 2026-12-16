@@ -4414,3 +4414,74 @@ class TestServiceLbNodePortsAndServiceLinks(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("service-links-disabled", found)
+
+
+class TestServiceSessionAffinityTimeoutAndAppProtocol(unittest.TestCase):
+    def _svc(self, timeout=None, proto=None, labels=None, extra_port=False):
+        port = {"name": "https", "port": 443, "targetPort": 8443}
+        if proto is not None:
+            port["appProtocol"] = proto
+        ports = [port]
+        if extra_port:
+            ports.append({"name": "grpc", "port": 50051, "appProtocol": "grpc"})
+        d = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {"type": "ClusterIP", "ports": ports},
+        }
+        if timeout is not None:
+            d["spec"]["sessionAffinity"] = "ClientIP"
+            d["spec"]["sessionAffinityConfig"] = {
+                "clientIP": {"timeoutSeconds": timeout}
+            }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_session_affinity_timeout_cut(self):
+        for before, after in (
+            (self._svc(timeout=10800), self._svc(timeout=60)),
+            (self._svc(timeout=10800), self._svc(timeout=2700)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-session-affinity-timeout-cut", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-session-affinity-timeout-cut"], "medium")
+
+    def test_port_app_protocol_change(self):
+        for before, after in (
+            (self._svc(proto="https"), self._svc(proto="http")),
+            (self._svc(proto="grpc"), self._svc()),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("service-port-app-protocol-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-port-app-protocol-change"], "medium")
+
+    def test_safe_controls_clean(self):
+        other = deployment()
+        other["spec"]["sessionAffinityConfig"] = {"clientIP": {"timeoutSeconds": 60}}
+        other_before = deployment()
+        other_before["spec"]["sessionAffinityConfig"] = {
+            "clientIP": {"timeoutSeconds": 10800}
+        }
+        for before, after in (
+            # Raising, smaller cuts, and setting where unset stay clean.
+            (self._svc(timeout=60), self._svc(timeout=10800)),
+            (self._svc(timeout=10800), self._svc(timeout=5400)),
+            (self._svc(), self._svc(timeout=60)),
+            # Setting appProtocol where unset and new ports stay clean.
+            (self._svc(), self._svc(proto="https")),
+            (self._svc(proto="https"), self._svc(proto="https", extra_port=True)),
+            # Label change next to unchanged values.
+            (
+                self._svc(timeout=10800, proto="https"),
+                self._svc(timeout=10800, proto="https", labels={"team": "web"}),
+            ),
+            # Non-Service kinds are ignored.
+            (other_before, other),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-session-affinity-timeout-cut", found)
+            self.assertNotIn("service-port-app-protocol-change", found)

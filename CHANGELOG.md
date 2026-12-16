@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #90, #91):
+  `service-session-affinity-timeout-cut` (medium) and
+  `service-port-app-protocol-change` (medium). Eval scenarios
+  CS110/CS111: 198 named rules, 111/111 eval scenarios, 0/42 false
+  positives, 412 unit tests.
+
 - Two change-safety rules (issues #88, #89):
   `service-internal-traffic-policy-change` (medium) and
   `service-traffic-distribution-change` (medium). Eval scenarios
