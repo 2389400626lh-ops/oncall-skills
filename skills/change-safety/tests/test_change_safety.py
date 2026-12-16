@@ -3814,6 +3814,17 @@ class TestServiceExternalIPs(unittest.TestCase):
             _, _, found = rules([before], [after])
             self.assertNotIn("service-external-ips-added", found)
 
+    def test_external_ips_bare_string_names_one_address(self):
+        # Malformed scalar instead of a list: the finding must name the
+        # address itself, not its individual characters.
+        F, _, found = rules([self._svc(None)], [self._svc("203.0.113.10")])
+        self.assertIn("service-external-ips-added", found)
+        evidence = [
+            f["evidence"] for f in F.items if f["rule"] == "service-external-ips-added"
+        ]
+        self.assertEqual(len(evidence), 1)
+        self.assertIn("203.0.113.10", evidence[0])
+
     def test_external_ips_only_fires_for_service(self):
         before = deployment()
         after = deployment()

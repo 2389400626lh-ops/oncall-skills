@@ -2086,14 +2086,21 @@ def _check_service(F, before, after, label):
             "outside the old ranges can now reach the Service.",
             "Keep the allowlist; add only the specific ranges that need access.",
         )
+
     # externalIPs: adding any new external IP exposes the Service on that
     # address. Removing entries or leaving externalIPs unchanged stays clean.
-    b_ext_ips = {
-        str(ip) for ip in (get(before, "spec", "externalIPs", default=[]) or []) if ip
-    }
-    a_ext_ips = {
-        str(ip) for ip in (get(after, "spec", "externalIPs", default=[]) or []) if ip
-    }
+    def _external_ips(doc):
+        value = get(doc, "spec", "externalIPs", default=[]) or []
+        if isinstance(value, str):
+            # A bare scalar is malformed YAML for this field; treat it as
+            # the one address it names instead of iterating characters.
+            value = [value]
+        if not isinstance(value, list):
+            return set()
+        return {str(ip) for ip in value if ip}
+
+    b_ext_ips = _external_ips(before)
+    a_ext_ips = _external_ips(after)
     added_ext_ips = sorted(a_ext_ips - b_ext_ips)
     if added_ext_ips:
         F.add(

@@ -19,7 +19,7 @@ measured values at each release, reproducible with
   `readiness-gate-removed` (medium). Eval scenarios
   CS90-CS95 cover all five plus a combined safe control:
   181 named rules, 95/95 eval scenarios, 0/34 false positives,
-  377 unit tests.
+  378 unit tests.
 
 - Two autoscaling/availability change-safety rules (issues #63,
   #64): `hpa-scale-target-change` (high; HPA
