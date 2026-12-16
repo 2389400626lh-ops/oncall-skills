@@ -1,0 +1,12 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS86",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "safe",
+  "max_allowed_finding_severity": "low",
+  "max_risk_level": "low",
+  "planted_issue": "None. Ingress secretName added where unset with a new TLS entry alongside, PriorityClass value raised, preemptionPolicy restored, and globalDefault removed, with label changes only.",
+  "scope": "core",
+  "title": "Safe: TLS secret added, PriorityClass value raised, globalDefault removed"
+}

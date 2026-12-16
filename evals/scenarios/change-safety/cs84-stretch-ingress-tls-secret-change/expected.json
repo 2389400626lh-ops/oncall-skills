@@ -1,0 +1,17 @@
+{
+  "category": "networking",
+  "expected_findings": [
+    {
+      "id": "ingress-tls-secret-change",
+      "match_any": ["secretName"],
+      "min_severity": "high"
+    }
+  ],
+  "id": "CS84",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "Ingress spec.tls secretName for example.com changed from web-tls to other-tenant-tls: the host is served a different certificate while the Ingress still looks TLS-configured.",
+  "scope": "stretch",
+  "title": "Ingress TLS secretName changed for a host"
+}

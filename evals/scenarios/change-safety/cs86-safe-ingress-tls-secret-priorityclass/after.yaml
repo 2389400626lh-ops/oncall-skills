@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: prod
+  labels: {team: web}
+spec:
+  tls:
+    - hosts: [example.com]
+      secretName: web-tls
+    - hosts: [api.example.com]
+      secretName: api-tls
+  rules:
+    - host: example.com
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: high-priority
+  labels: {team: platform}
+value: 2000
+preemptionPolicy: PreemptLowerPriority

@@ -1,0 +1,11 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: prod
+spec:
+  tls:
+    - hosts: [example.com]
+      secretName: web-tls
+  rules:
+    - host: example.com

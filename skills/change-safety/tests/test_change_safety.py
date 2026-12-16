@@ -2953,6 +2953,175 @@ class TestServiceClusterIP(unittest.TestCase):
         self.assertNotIn("service-cluster-ip-change", found)
 
 
+class TestIngressTlsSecret(unittest.TestCase):
+    def _ingress(self, tls=None, labels=None):
+        d = {
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "Ingress",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "rules": [{"host": "example.com"}],
+                "tls": tls
+                if tls is not None
+                else [{"hosts": ["example.com"], "secretName": "web-tls"}],
+            },
+        }
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_tls_secret_change_and_removal_flagged(self):
+        for after in (
+            self._ingress(tls=[{"hosts": ["example.com"], "secretName": "other-tls"}]),
+            # secretName removed: controller default certificate.
+            self._ingress(tls=[{"hosts": ["example.com"]}]),
+            # The entry for the host disappears while another remains.
+            self._ingress(
+                tls=[{"hosts": ["api.example.com"], "secretName": "api-tls"}]
+            ),
+        ):
+            F, _, found = rules([self._ingress()], [after])
+            self.assertIn("ingress-tls-secret-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["ingress-tls-secret-change"], "high")
+
+    def test_tls_secret_matched_by_hosts(self):
+        before = self._ingress(
+            tls=[
+                {"hosts": ["example.com"], "secretName": "web-tls"},
+                {"hosts": ["api.example.com"], "secretName": "api-tls"},
+            ]
+        )
+        # Reordered entries with the same host-to-secret mapping.
+        after = self._ingress(
+            tls=[
+                {"hosts": ["api.example.com"], "secretName": "api-tls"},
+                {"hosts": ["example.com"], "secretName": "web-tls"},
+            ]
+        )
+        _, _, found = rules([before], [after])
+        self.assertNotIn("ingress-tls-secret-change", found)
+        # Only the api entry's secret changes.
+        after["spec"]["tls"][0]["secretName"] = "other-tls"
+        F, _, found = rules([before], [after])
+        self.assertIn("ingress-tls-secret-change", found)
+        evidence = [
+            i["evidence"] for i in F.items if i["rule"] == "ingress-tls-secret-change"
+        ]
+        self.assertEqual(len(evidence), 1)
+        self.assertIn("api.example.com", evidence[0])
+        self.assertNotIn("hosts=example.com", evidence[0])
+
+    def test_tls_secret_safe_controls_clean(self):
+        for before, after in (
+            # secretName added where unset.
+            (
+                self._ingress(tls=[{"hosts": ["example.com"]}]),
+                self._ingress(),
+            ),
+            # A new TLS entry added alongside the existing one.
+            (
+                self._ingress(),
+                self._ingress(
+                    tls=[
+                        {"hosts": ["example.com"], "secretName": "web-tls"},
+                        {"hosts": ["api.example.com"], "secretName": "api-tls"},
+                    ]
+                ),
+            ),
+            # Unrelated label change.
+            (self._ingress(), self._ingress(labels={"team": "web"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("ingress-tls-secret-change", found)
+
+    def test_whole_tls_removal_not_double_flagged(self):
+        after = self._ingress()
+        del after["spec"]["tls"]
+        _, _, found = rules([self._ingress()], [after])
+        self.assertIn("ingress-tls-removed", found)
+        self.assertNotIn("ingress-tls-secret-change", found)
+
+    def test_tls_secret_only_fires_for_ingress(self):
+        before = deployment()
+        before["spec"]["tls"] = [{"hosts": ["example.com"], "secretName": "web-tls"}]
+        after = deployment()
+        after["spec"]["tls"] = [{"hosts": ["example.com"], "secretName": "other-tls"}]
+        _, _, found = rules([before], [after])
+        self.assertNotIn("ingress-tls-secret-change", found)
+
+
+class TestPriorityClass(unittest.TestCase):
+    def _pc(self, labels=None, **fields):
+        d = {
+            "apiVersion": "scheduling.k8s.io/v1",
+            "kind": "PriorityClass",
+            "metadata": {"name": "high-priority"},
+            "value": 1000,
+        }
+        d.update(fields)
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_value_lowered_flagged(self):
+        F, _, found = rules([self._pc()], [self._pc(value=100)])
+        self.assertIn("priorityclass-value-lowered", found)
+        sev = {i["rule"]: i["severity"] for i in F.items}
+        self.assertEqual(sev["priorityclass-value-lowered"], "medium")
+
+    def test_preemption_policy_never_flagged(self):
+        for before in (
+            self._pc(preemptionPolicy="PreemptLowerPriority"),
+            self._pc(),  # unset defaults to PreemptLowerPriority
+        ):
+            F, _, found = rules([before], [self._pc(preemptionPolicy="Never")])
+            self.assertIn("priorityclass-preemption-policy-never", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["priorityclass-preemption-policy-never"], "medium")
+
+    def test_global_default_enabled_flagged(self):
+        for before in (self._pc(globalDefault=False), self._pc()):
+            F, _, found = rules([before], [self._pc(globalDefault=True)])
+            self.assertIn("priorityclass-global-default-enabled", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["priorityclass-global-default-enabled"], "medium")
+
+    def test_priorityclass_safe_controls_clean(self):
+        for before, after in (
+            # Value raised.
+            (self._pc(), self._pc(value=2000)),
+            # Value set where unset.
+            (
+                {k: v for k, v in self._pc().items() if k != "value"},
+                self._pc(),
+            ),
+            # preemptionPolicy back to PreemptLowerPriority.
+            (
+                self._pc(preemptionPolicy="Never"),
+                self._pc(preemptionPolicy="PreemptLowerPriority"),
+            ),
+            # globalDefault removed.
+            (self._pc(globalDefault=True), self._pc()),
+            # Unrelated label change.
+            (self._pc(), self._pc(labels={"team": "platform"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("priorityclass-value-lowered", found)
+            self.assertNotIn("priorityclass-preemption-policy-never", found)
+            self.assertNotIn("priorityclass-global-default-enabled", found)
+
+    def test_priorityclass_only_fires_for_priority_class(self):
+        before = deployment()
+        before.update({"value": 1000, "preemptionPolicy": "PreemptLowerPriority"})
+        after = deployment()
+        after.update({"value": 100, "preemptionPolicy": "Never", "globalDefault": True})
+        _, _, found = rules([before], [after])
+        self.assertNotIn("priorityclass-value-lowered", found)
+        self.assertNotIn("priorityclass-preemption-policy-never", found)
+        self.assertNotIn("priorityclass-global-default-enabled", found)
+
+
 class TestAdmissionWebhooks(unittest.TestCase):
     def _config(self, kind="ValidatingWebhookConfiguration", hooks=None, labels=None):
         d = {

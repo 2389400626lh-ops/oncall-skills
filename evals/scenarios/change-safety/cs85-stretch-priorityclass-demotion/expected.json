@@ -1,0 +1,27 @@
+{
+  "category": "availability",
+  "expected_findings": [
+    {
+      "id": "priorityclass-value-lowered",
+      "match_any": ["value"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "priorityclass-preemption-policy-never",
+      "match_any": ["preemptionPolicy"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "priorityclass-global-default-enabled",
+      "match_any": ["globalDefault"],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS85",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "PriorityClass value lowered 1000 -> 100, preemptionPolicy flipped to Never, and globalDefault set true: pods on the class are demoted and can no longer preempt, while the class suddenly applies to every pod without one.",
+  "scope": "stretch",
+  "title": "PriorityClass value lowered, preemption off, globalDefault on"
+}

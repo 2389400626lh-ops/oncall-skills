@@ -2188,6 +2188,56 @@ def _check_ingress(F, before, after, label):
             "TLS termination disappears: plaintext or broken HTTPS.",
             "Keep TLS configured for every host.",
         )
+    elif get(before, "spec", "tls") and get(after, "spec", "tls"):
+        # Match TLS entries by their hosts. Adding a secretName where
+        # unset, or a whole new entry alongside existing ones, stays
+        # clean. Changing or removing a set secretName serves a
+        # different certificate, or the controller default. The whole
+        # spec.tls block disappearing is ingress-tls-removed above, so
+        # it is not reported again here.
+        def _tls_by_hosts(res):
+            out = {}
+            for entry in get(res, "spec", "tls", default=[]) or []:
+                if isinstance(entry, dict):
+                    hosts = tuple(sorted(entry.get("hosts") or []))
+                    out.setdefault(hosts, []).append(entry)
+            return out
+
+        b_tls, a_tls = _tls_by_hosts(before), _tls_by_hosts(after)
+        problems = []
+        for hosts in sorted(b_tls):
+            a_entries = a_tls.get(hosts) or []
+            for idx, b_entry in enumerate(b_tls[hosts]):
+                b_secret = b_entry.get("secretName")
+                if not b_secret:
+                    continue
+                a_secret = (
+                    a_entries[idx].get("secretName") if idx < len(a_entries) else None
+                )
+                if a_secret != b_secret:
+                    problems.append(
+                        "spec.tls[hosts=%s].secretName: %s -> %s"
+                        % (
+                            ",".join(hosts) or "(none)",
+                            b_secret,
+                            a_secret or "removed",
+                        )
+                    )
+        if problems:
+            F.add(
+                "ingress-tls-secret-change",
+                "high",
+                label,
+                "%s %s" % (label, "; ".join(problems)),
+                "The host is served a different certificate than before "
+                "(wrong SANs, expired, or another tenant's), or falls "
+                "back to the controller's default certificate when "
+                "secretName is removed: HTTPS breaks or silently "
+                "downgrades while the Ingress still looks TLS-configured.",
+                "Keep the existing secretName, or confirm the new "
+                "Secret holds a valid certificate for every host on "
+                "the entry before shipping.",
+            )
     # ingressClassName picks the controller. Pinning a class where none
     # was set is left alone; changing or removing a set class is flagged.
     b_cls = get(before, "spec", "ingressClassName")
@@ -2604,6 +2654,62 @@ def _check_persistent_volume(F, before, after, label):
             "precisely because someone already learned that lesson.",
             "Keep Retain unless destroying this volume with its "
             "claim is the conscious choice and backups cover the data.",
+        )
+
+
+def _check_priority_class(F, before, after, label):
+    if before.get("kind") != "PriorityClass":
+        return
+    b_value, a_value = before.get("value"), after.get("value")
+    if (
+        isinstance(b_value, int)
+        and not isinstance(b_value, bool)
+        and isinstance(a_value, int)
+        and not isinstance(a_value, bool)
+        and a_value < b_value
+    ):
+        F.add(
+            "priorityclass-value-lowered",
+            "medium",
+            label,
+            "%s value: %s -> %s" % (label, b_value, a_value),
+            "Every pod using this class is demoted in preemption and "
+            "eviction fights at once, with no change to any workload "
+            "manifest to explain why they start losing.",
+            "Keep the value, or confirm every workload on this class "
+            "should rank below the classes it used to outrank.",
+        )
+    # preemptionPolicy: unset means PreemptLowerPriority. Returning
+    # to it from Never stays clean.
+    b_preempt = before.get("preemptionPolicy")
+    if after.get("preemptionPolicy") == "Never" and b_preempt != "Never":
+        F.add(
+            "priorityclass-preemption-policy-never",
+            "medium",
+            label,
+            "%s preemptionPolicy: %s -> Never" % (label, b_preempt or "unset"),
+            "Pods on this class can no longer preempt lower-priority "
+            "pods, so under node pressure their new pods may stay "
+            "Pending even though the class value did not change.",
+            "Keep PreemptLowerPriority unless pods on this class must "
+            "never evict others, and confirm there is spare capacity.",
+        )
+    # globalDefault: unset means false. Removing it stays clean.
+    if after.get("globalDefault") is True and before.get("globalDefault") is not True:
+        F.add(
+            "priorityclass-global-default-enabled",
+            "medium",
+            label,
+            "%s globalDefault: %s -> true"
+            % (
+                label,
+                "false" if before.get("globalDefault") is False else "unset",
+            ),
+            "This class suddenly applies to every pod in the cluster "
+            "that does not name one, re-ranking scheduling, preemption "
+            "and eviction for workloads nobody edited.",
+            "Keep globalDefault off unless this class is meant to be "
+            "the cluster-wide default for pods without a class.",
         )
 
 
@@ -3877,6 +3983,7 @@ def compare_pair(F, before, after):
     _check_pvc(F, before, after, label)
     _check_storage_class(F, before, after, label)
     _check_persistent_volume(F, before, after, label)
+    _check_priority_class(F, before, after, label)
     _check_deletion_protection(F, before, after, label)
     _check_admission_webhooks(F, before, after, label)
     _check_apiservice(F, before, after, label)

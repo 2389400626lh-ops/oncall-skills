@@ -11,6 +11,19 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Four Ingress-TLS/PriorityClass change-safety rules (issues #61,
+  #62): `ingress-tls-secret-change` (high; `spec.tls[].secretName`
+  changed or removed where set, matched by entry hosts; adding a
+  secret where unset or a new TLS entry stays clean, and whole
+  `spec.tls` removal is not double-reported),
+  `priorityclass-value-lowered` (medium; `value` lowered where
+  set), `priorityclass-preemption-policy-never` (medium;
+  `preemptionPolicy` `PreemptLowerPriority`/unset -> `Never`), and
+  `priorityclass-global-default-enabled` (medium; `globalDefault`
+  false/unset -> `true`). Eval scenarios CS84/CS85/CS86: 174 named
+  rules, 86/86 eval scenarios, 0/32 false positives, 357 unit
+  tests.
+
 - Two storage/Service-identity change-safety rules (issues #59,
   #60): `persistent-volume-reclaim-policy-delete` (high;
   PersistentVolume `spec.persistentVolumeReclaimPolicy`
