@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #94, #95, external contributions
+  by dheerajc8073): `topology-spread-min-domains-lowered` (medium)
+  and `container-resize-policy-restart` (medium). Eval scenarios
+  CS114/CS115: 202 named rules, 115/115 eval scenarios, 0/44 false
+  positives, 420 unit tests.
+
 - Two change-safety rules (issues #92, #93):
   `service-port-protocol-change` (medium) and
   `service-exposure-removed` (medium). Eval scenarios
