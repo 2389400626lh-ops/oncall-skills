@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #82, #83):
+  `service-lb-node-ports-disabled` (medium) and
+  `service-links-disabled` (medium). Eval scenarios
+  CS104/CS105: 192 named rules, 105/105 eval scenarios, 0/39 false
+  positives, 403 unit tests.
+
 - Two change-safety rules (issues #80, #81):
   `service-load-balancer-ip-change` (high) and
   `pod-hostname-change` (medium). Eval scenarios

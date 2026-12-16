@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T09:39:42Z",
+  "generated_at": "2026-12-16T10:40:43Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 103,
-    "scenarios_ran": 103,
+    "scenarios_total": 105,
+    "scenarios_ran": 105,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 65,
-    "safe_scenarios_ran": 38,
+    "danger_scenarios_ran": 66,
+    "safe_scenarios_ran": 39,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 116,
-      "expected_findings_detected": 116,
+      "expected_findings_total": 118,
+      "expected_findings_detected": 118,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 130,
-      "expected_findings_detected": 130,
+      "expected_findings_total": 132,
+      "expected_findings_detected": 132,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 103,
+    "scenarios_passed": 105,
     "scenarios_failed": 0
   },
   "results": [
@@ -298,6 +298,45 @@
     {
       "id": "CS103",
       "title": "Newly declared loadBalancerIP and hostname/subdomain with labels",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS104",
+      "title": "LB NodePorts and service-link env vars disabled",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "networking",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "service-lb-node-ports-disabled",
+          "matched_finding": "service-lb-node-ports-disabled"
+        },
+        {
+          "expected_id": "service-links-disabled",
+          "matched_finding": "service-links-disabled"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS105",
+      "title": "NodePorts and service links restored with labels",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

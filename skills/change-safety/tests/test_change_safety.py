@@ -4228,3 +4228,71 @@ class TestRevisionHistoryLimit(unittest.TestCase):
         }
         _, _, found = rules([before], [after])
         self.assertNotIn("revision-history-limit-zero", found)
+
+
+class TestServiceLbNodePortsAndServiceLinks(unittest.TestCase):
+    def _svc(self, node_ports=None, labels=None):
+        svc = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": {
+                "type": "LoadBalancer",
+                "ports": [{"name": "https", "port": 443, "targetPort": 8443}],
+            },
+        }
+        if node_ports is not None:
+            svc["spec"]["allocateLoadBalancerNodePorts"] = node_ports
+        if labels is not None:
+            svc["metadata"]["labels"] = labels
+        return svc
+
+    def _deploy(self, links=None, labels=None):
+        d = deployment()
+        if links is not None:
+            d["spec"]["template"]["spec"]["enableServiceLinks"] = links
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_lb_node_ports_disabled_flagged(self):
+        for after in (self._svc(False), self._svc(None)):
+            F, _, found = rules([self._svc(True)], [after])
+            self.assertIn("service-lb-node-ports-disabled", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-lb-node-ports-disabled"], "medium")
+
+    def test_lb_node_ports_safe_controls_clean(self):
+        for before, after in (
+            (self._svc(None), self._svc(True)),
+            (self._svc(False), self._svc(True)),
+            (self._svc(True), self._svc(True, labels={"team": "web"})),
+            (self._svc(False), self._svc(False)),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-lb-node-ports-disabled", found)
+
+    def test_lb_node_ports_only_fires_for_service(self):
+        before = deployment()
+        before["spec"]["allocateLoadBalancerNodePorts"] = True
+        after = deployment()
+        after["spec"]["allocateLoadBalancerNodePorts"] = False
+        _, _, found = rules([before], [after])
+        self.assertNotIn("service-lb-node-ports-disabled", found)
+
+    def test_service_links_disabled_flagged(self):
+        for before in (self._deploy(True), self._deploy(None)):
+            F, _, found = rules([before], [self._deploy(False)])
+            self.assertIn("service-links-disabled", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["service-links-disabled"], "medium")
+
+    def test_service_links_safe_controls_clean(self):
+        for before, after in (
+            (self._deploy(False), self._deploy(True)),
+            (self._deploy(False), self._deploy(None)),
+            (self._deploy(None), self._deploy(True)),
+            (self._deploy(False), self._deploy(False, labels={"team": "web"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("service-links-disabled", found)
