@@ -11,6 +11,13 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Three change-safety rules (issues #119, #120):
+  `poststart-hook-removed`/`poststart-hook-changed` (medium; adding a
+  hook where unset stays clean) and `interactive-terminal-enabled`
+  (medium; `stdin`/`tty` to true, `stdinOnce` alone out of scope).
+  Eval scenarios CS130/CS131: 219 named rules, 131/131 eval scenarios,
+  0/52 false positives, 457 unit tests.
+
 - Two change-safety rules (issues #117, #118): `toleration-added`
   (medium; wildcard empty-key `Exists` tolerations fire too, named
   as wildcard) and `windows-identity-change` (medium; effective

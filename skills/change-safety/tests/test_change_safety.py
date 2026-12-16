@@ -5648,3 +5648,71 @@ class TestWindowsIdentityChange(unittest.TestCase):
         # A newly added workload stays clean.
         _, _, found = rules([], [self._deploy(container_opts=opts)])
         self.assertNotIn("windows-identity-change", found)
+
+
+class TestPostStartAndInteractiveTerminal(unittest.TestCase):
+    def _with(self, container_fields=None, init_fields=None):
+        d = deployment()
+        if container_fields:
+            container(d).update(container_fields)
+        if init_fields is not None:
+            init = {"name": "init", "image": "registry.example.com/init:1.0.0"}
+            init.update(init_fields)
+            d["spec"]["template"]["spec"]["initContainers"] = [init]
+        return d
+
+    def _hook(self, cmd):
+        return {"lifecycle": {"postStart": {"exec": {"command": cmd}}}}
+
+    def test_poststart_removed_and_changed_flagged(self):
+        before = self._with(self._hook(["/bin/sh", "-c", "migrate"]))
+        _, _, removed = rules([before], [deployment()])
+        self.assertIn("poststart-hook-removed", removed)
+        after = self._with(self._hook(["/bin/sh", "-c", "warm-cache"]))
+        _, _, changed = rules([before], [after])
+        self.assertIn("poststart-hook-changed", changed)
+        http_after = self._with(
+            {"lifecycle": {"postStart": {"httpGet": {"path": "/register", "port": 80}}}}
+        )
+        _, _, swapped = rules([before], [http_after])
+        self.assertIn("poststart-hook-changed", swapped)
+
+    def test_poststart_init_container_and_addition_clean(self):
+        before = self._with(init_fields=self._hook(["/bin/sh", "-c", "migrate"]))
+        _, _, removed = rules([before], [self._with(init_fields={})])
+        self.assertIn("poststart-hook-removed", removed)
+        # Adding a hook where unset, and a newly added workload, stay clean.
+        _, _, added = rules([deployment()], [self._with(self._hook(["/bin/true"]))])
+        self.assertEqual(added, set())
+        _, _, new = rules([], [self._with(self._hook(["/bin/true"]))])
+        self.assertNotIn("poststart-hook-removed", new)
+        self.assertNotIn("poststart-hook-changed", new)
+
+    def test_stdin_tty_enabled_flagged(self):
+        for fields in ({"stdin": True}, {"tty": True}, {"stdin": True, "tty": True}):
+            with self.subTest(fields=fields):
+                _, _, found = rules([deployment()], [self._with(fields)])
+                self.assertIn("interactive-terminal-enabled", found)
+        _, _, from_false = rules(
+            [self._with({"stdin": False})], [self._with({"stdin": True})]
+        )
+        self.assertIn("interactive-terminal-enabled", from_false)
+        _, _, init_found = rules(
+            [self._with(init_fields={})], [self._with(init_fields={"tty": True})]
+        )
+        self.assertIn("interactive-terminal-enabled", init_found)
+
+    def test_terminal_off_stdinonce_and_unchanged_clean(self):
+        _, _, off = rules(
+            [self._with({"stdin": True, "tty": True})],
+            [self._with({"stdin": False})],
+        )
+        self.assertNotIn("interactive-terminal-enabled", off)
+        # stdinOnce alone is out of scope; it does nothing without stdin.
+        _, _, once = rules([deployment()], [self._with({"stdinOnce": True})])
+        self.assertEqual(once, set())
+        fields = {"stdin": True, **self._hook(["/bin/sh", "-c", "migrate"])}
+        _, _, unchanged = rules([self._with(fields)], [self._with(fields)])
+        self.assertEqual(unchanged, set())
+        _, _, new = rules([], [self._with({"stdin": True, "tty": True})])
+        self.assertNotIn("interactive-terminal-enabled", new)

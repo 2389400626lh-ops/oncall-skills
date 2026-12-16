@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-16T20:51:32Z",
+  "generated_at": "2026-12-16T21:40:04Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 129,
-    "scenarios_ran": 129,
+    "scenarios_total": 131,
+    "scenarios_ran": 131,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 78,
-    "safe_scenarios_ran": 51,
+    "danger_scenarios_ran": 79,
+    "safe_scenarios_ran": 52,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 142,
-      "expected_findings_detected": 142,
+      "expected_findings_total": 144,
+      "expected_findings_detected": 144,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 156,
-      "expected_findings_detected": 156,
+      "expected_findings_total": 158,
+      "expected_findings_detected": 158,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 129,
+    "scenarios_passed": 131,
     "scenarios_failed": 0
   },
   "results": [
@@ -880,6 +880,51 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 2
+    },
+    {
+      "id": "CS130",
+      "title": "postStart hook removed and interactive terminal enabled",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "security",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "poststart-hook-removed",
+          "matched_finding": "poststart-hook-removed"
+        },
+        {
+          "expected_id": "interactive-terminal-enabled",
+          "matched_finding": "interactive-terminal-enabled"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [
+        {
+          "id": "interactive-terminal-enabled",
+          "severity": "medium",
+          "text": "interactive-terminal-enabled  The container gains an interactive terminal surface that production workloads almost never need and that is easy to miss in the container spec.   Deployment/prod/api cont"
+        }
+      ],
+      "findings_count": 3
+    },
+    {
+      "id": "CS131",
+      "title": "Unchanged postStart hook, label change only",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
     },
     {
       "id": "CS14",
