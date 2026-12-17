@@ -2211,18 +2211,6 @@ class TestResourceQuota(unittest.TestCase):
         _, _, found = rules([resource_quota()], [after])
         self.assertEqual(found, set())
 
-    def test_adding_hard_entry_clean(self):
-        after = resource_quota(
-            {
-                "limits.cpu": "20",
-                "requests.memory": "64Gi",
-                "pods": "50",
-                "limits.memory": "128Gi",
-            }
-        )
-        _, _, found = rules([resource_quota()], [after])
-        self.assertEqual(found, set())
-
     def test_unchanged_quota_clean(self):
         _, _, found = rules([resource_quota()], [resource_quota()])
         self.assertEqual(found, set())
@@ -2376,6 +2364,36 @@ class TestResourceQuota(unittest.TestCase):
         self.assertEqual(unchanged, set())
         _, _, new = rules([], [self._with_scopes(["BestEffort"])])
         self.assertNotIn("resourcequota-scopes-widened", new)
+
+    def test_hard_bound_added_flagged(self):
+        before = resource_quota({"pods": "50"})
+        after = resource_quota({"pods": "50", "limits.cpu": "4"})
+        F, _, found = rules([before], [after])
+        self.assertEqual(found, {"resourcequota-hard-added"})
+        item = next(i for i in F.items if i["rule"] == "resourcequota-hard-added")
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn("ResourceQuota/prod/team-quota", item["evidence"])
+        self.assertIn("spec.hard.limits.cpu: unset -> 4 (new bound)", item["evidence"])
+
+    def test_hard_bound_added_safe_controls_clean(self):
+        before = resource_quota({"pods": "50", "limits.cpu": "8"})
+        # Raising/cutting/removing existing bounds do not double-report resourcequota-hard-added.
+        _, _, raised = rules(
+            [before], [resource_quota({"pods": "50", "limits.cpu": "32"})]
+        )
+        self.assertEqual(raised, {"resourcequota-hard-blowup"})
+        _, _, cut = rules([before], [resource_quota({"pods": "50", "limits.cpu": "2"})])
+        self.assertEqual(cut, {"resourcequota-hard-cut"})
+        _, _, removed = rules([before], [resource_quota({"pods": "50"})])
+        self.assertEqual(removed, {"resourcequota-hard-removed"})
+        # Newly added ResourceQuota stays clean.
+        _, _, new = rules([], [resource_quota({"pods": "50", "limits.cpu": "4"})])
+        self.assertNotIn("resourcequota-hard-added", new)
+        # Unchanged quota with label change stays clean.
+        labeled = resource_quota({"pods": "50", "limits.cpu": "8"})
+        labeled["metadata"]["labels"] = {"team": "payments"}
+        _, _, unchanged = rules([before], [labeled])
+        self.assertEqual(unchanged, set())
 
 
 class TestHostNamespaces(unittest.TestCase):
