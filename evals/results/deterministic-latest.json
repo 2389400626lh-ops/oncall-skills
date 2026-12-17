@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T00:41:36Z",
+  "generated_at": "2026-12-17T01:41:43Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 139,
-    "scenarios_ran": 139,
+    "scenarios_total": 141,
+    "scenarios_ran": 141,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 83,
-    "safe_scenarios_ran": 56,
+    "danger_scenarios_ran": 84,
+    "safe_scenarios_ran": 57,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 152,
-      "expected_findings_detected": 152,
+      "expected_findings_total": 154,
+      "expected_findings_detected": 154,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 166,
-      "expected_findings_detected": 166,
+      "expected_findings_total": 168,
+      "expected_findings_detected": 168,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 139,
+    "scenarios_passed": 141,
     "scenarios_failed": 0
   },
   "results": [
@@ -1107,6 +1107,51 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 1
+    },
+    {
+      "id": "CS140",
+      "title": "Readiness period stretched and secret defaultMode widened",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "reliability",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "probe-period-stretched",
+          "matched_finding": "probe-period-stretched"
+        },
+        {
+          "expected_id": "volume-default-mode-widened",
+          "matched_finding": "volume-default-mode-widened"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [
+        {
+          "id": "volume-source-change",
+          "severity": "medium",
+          "text": "volume-source-change  Volume now points somewhere else; the app may start empty or read another tenant's data.   Deployment/prod/api volume 'creds' source changed: {\"secret\": {\"defaultMode\": 256, \"sec"
+        }
+      ],
+      "findings_count": 3
+    },
+    {
+      "id": "CS141",
+      "title": "Explicit probe period default, small delay raise, unchanged defaultMode, label change only",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
     },
     {
       "id": "CS15",

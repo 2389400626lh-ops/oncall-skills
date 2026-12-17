@@ -6107,3 +6107,172 @@ class TestTerminationMessageAndProjectedSources(unittest.TestCase):
         self.assertNotIn("projected-volume-source-change", new_vol)
         _, _, new = rules([], [self._with(volumes=vols)])
         self.assertNotIn("projected-volume-source-change", new)
+
+
+class TestProbePeriodAndVolumeDefaultMode(unittest.TestCase):
+    def _with(self, probe=None, init_probe=None, volumes=None, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        if probe is not None:
+            container(d)["readinessProbe"] = probe
+        if init_probe is not None:
+            d["spec"]["template"]["spec"]["initContainers"] = [
+                {
+                    "name": "init",
+                    "image": "registry.example.com/init:1.0.0",
+                    "readinessProbe": init_probe,
+                }
+            ]
+        if volumes is not None:
+            d["spec"]["template"]["spec"]["volumes"] = volumes
+        return d
+
+    def _probe(self, **fields):
+        probe = {"httpGet": {"path": "/readyz", "port": 8080}}
+        probe.update(fields)
+        return probe
+
+    def test_probe_period_stretched_flagged(self):
+        cases = (
+            (self._probe(), self._probe(periodSeconds=30)),
+            (self._probe(periodSeconds=5), self._probe(periodSeconds=15)),
+            (
+                self._probe(initialDelaySeconds=30),
+                self._probe(initialDelaySeconds=90),
+            ),
+            (self._probe(), self._probe(initialDelaySeconds=120)),
+        )
+        for before_probe, after_probe in cases:
+            _, _, found = rules(
+                [self._with(probe=before_probe)], [self._with(probe=after_probe)]
+            )
+            self.assertIn("probe-period-stretched", found)
+        _, _, init_found = rules(
+            [self._with(init_probe=self._probe())],
+            [self._with(init_probe=self._probe(periodSeconds=60))],
+        )
+        self.assertIn("probe-period-stretched", init_found)
+
+    def test_probe_period_safe_controls_clean(self):
+        # Spelling the period default out and small raises are clean.
+        for after_probe in (
+            self._probe(periodSeconds=10),
+            self._probe(periodSeconds=15),
+            self._probe(initialDelaySeconds=30),
+        ):
+            _, _, found = rules(
+                [self._with(probe=self._probe())], [self._with(probe=after_probe)]
+            )
+            self.assertNotIn("probe-period-stretched", found)
+        # 3x but under the 30s floor for initialDelaySeconds.
+        _, _, small = rules(
+            [self._with(probe=self._probe(initialDelaySeconds=5))],
+            [self._with(probe=self._probe(initialDelaySeconds=15))],
+        )
+        self.assertNotIn("probe-period-stretched", small)
+        probe = self._probe(periodSeconds=10)
+        _, _, unchanged = rules(
+            [self._with(probe=probe)],
+            [self._with(probe=probe, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        _, _, new = rules([], [self._with(probe=self._probe(periodSeconds=60))])
+        self.assertNotIn("probe-period-stretched", new)
+
+    def test_volume_default_mode_widened_flagged(self):
+        def vol(source):
+            return [{"name": "creds", **source}]
+
+        cases = (
+            # Decimal mode values as Kubernetes stores them.
+            (
+                vol({"secret": {"secretName": "tls", "defaultMode": 256}}),
+                vol({"secret": {"secretName": "tls", "defaultMode": 511}}),
+            ),
+            # Octal-digit notation (0644 -> 0777 as parsed ints).
+            (
+                vol({"configMap": {"name": "cfg", "defaultMode": 644}}),
+                vol({"configMap": {"name": "cfg", "defaultMode": 777}}),
+            ),
+            # Adding a wider mode where unset (0644) fires.
+            (
+                vol({"secret": {"secretName": "tls"}}),
+                vol({"secret": {"secretName": "tls", "defaultMode": 0o666}}),
+            ),
+            # Removing a narrower mode reverts to 0644 and fires.
+            (
+                vol({"secret": {"secretName": "tls", "defaultMode": 0o400}}),
+                vol({"secret": {"secretName": "tls"}}),
+            ),
+            (
+                vol(
+                    {
+                        "projected": {
+                            "defaultMode": 0o400,
+                            "sources": [{"secret": {"name": "tls"}}],
+                        }
+                    }
+                ),
+                vol(
+                    {
+                        "projected": {
+                            "defaultMode": 0o444,
+                            "sources": [{"secret": {"name": "tls"}}],
+                        }
+                    }
+                ),
+            ),
+        )
+        for before_vols, after_vols in cases:
+            _, _, found = rules(
+                [self._with(volumes=before_vols)], [self._with(volumes=after_vols)]
+            )
+            self.assertIn("volume-default-mode-widened", found)
+
+    def test_volume_default_mode_safe_controls_clean(self):
+        def vol(source):
+            return [{"name": "creds", **source}]
+
+        cases = (
+            # Narrowing.
+            (
+                vol({"secret": {"secretName": "tls", "defaultMode": 0o644}}),
+                vol({"secret": {"secretName": "tls", "defaultMode": 0o400}}),
+            ),
+            # Explicit 0644 replacing unset.
+            (
+                vol({"secret": {"secretName": "tls"}}),
+                vol({"secret": {"secretName": "tls", "defaultMode": 420}}),
+            ),
+            # Removing a wider mode reverts to narrower 0644.
+            (
+                vol({"secret": {"secretName": "tls", "defaultMode": 0o777}}),
+                vol({"secret": {"secretName": "tls"}}),
+            ),
+            # Source-kind swap is volume-source-change, not this rule.
+            (
+                vol({"secret": {"secretName": "tls", "defaultMode": 0o400}}),
+                vol({"configMap": {"name": "cfg", "defaultMode": 0o777}}),
+            ),
+        )
+        for before_vols, after_vols in cases:
+            _, _, found = rules(
+                [self._with(volumes=before_vols)], [self._with(volumes=after_vols)]
+            )
+            self.assertNotIn("volume-default-mode-widened", found)
+        vols = vol({"secret": {"secretName": "tls", "defaultMode": 0o400}})
+        _, _, unchanged = rules(
+            [self._with(volumes=vols)],
+            [self._with(volumes=vols, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        _, _, new = rules(
+            [],
+            [
+                self._with(
+                    volumes=vol({"secret": {"secretName": "tls", "defaultMode": 0o777}})
+                )
+            ],
+        )
+        self.assertNotIn("volume-default-mode-widened", new)

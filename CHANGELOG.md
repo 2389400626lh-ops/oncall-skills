@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #129, #130):
+  `probe-period-stretched` (medium; `periodSeconds` raised 3x or
+  more with unset meaning 10, `initialDelaySeconds` raised 3x and
+  by at least 30s where set or 60s or more added where unset) and
+  `volume-default-mode-widened` (medium; a secret/configMap/
+  projected/downwardAPI `defaultMode` gains permission bits, unset
+  meaning `0644`, so removing a narrower mode fires too).
+  Eval scenarios CS140/CS141: 229 named rules, 141/141 eval
+  scenarios, 0/57 false positives, 477 unit tests.
+
 - Two change-safety rules (issues #127, #128):
   `termination-message-change` (medium; policy/path changed, unset
   means `File` / `/dev/termination-log`, spelling either default out

@@ -1518,6 +1518,44 @@ def _check_probes(F, b, a, label, name):
                     "Failure detection gets much slower; bad pods stay in rotation longer.",
                     "Keep detection time (period x threshold) within your error budget.",
                 )
+            # Stretching the check interval (or delaying the first
+            # check) slows detection just as surely as raising the
+            # threshold. periodSeconds unset means 10; a 3x raise
+            # fires. initialDelaySeconds unset means 0; where set, a
+            # raise of 3x and at least 30s fires, and adding a delay
+            # of 60s or more where unset fires too. Spelling the
+            # period default out (10) and small raises stay clean.
+            bp = b[probe] if isinstance(b[probe], dict) else {}
+            ap = a[probe] if isinstance(a[probe], dict) else {}
+            for field, default in (("periodSeconds", 10), ("initialDelaySeconds", 0)):
+                bv = bp.get(field, default)
+                av = ap.get(field, default)
+                if (
+                    not isinstance(bv, int)
+                    or isinstance(bv, bool)
+                    or not isinstance(av, int)
+                    or isinstance(av, bool)
+                ):
+                    continue
+                if field == "periodSeconds":
+                    stretched = bv > 0 and av >= bv * 3
+                elif bv > 0:
+                    stretched = av >= bv * 3 and av - bv >= 30
+                else:
+                    stretched = av >= 60
+                if stretched:
+                    F.add(
+                        "probe-period-stretched",
+                        "medium",
+                        label,
+                        "%s container %r %s.%s: %ds -> %ds"
+                        % (label, name, probe, field, bv, av),
+                        "Failure detection gets much slower; bad pods "
+                        "stay in rotation (or unready pods stay out of "
+                        "it) far longer before Kubernetes reacts.",
+                        "Keep detection time (initialDelay + period x "
+                        "threshold) within your error budget.",
+                    )
 
 
 def _check_env(F, b, a, label, name):
@@ -2759,6 +2797,54 @@ def _check_pod_spec(F, before, after, label):
                 "Confirm the replacement source holds the same files "
                 "and values, or keep the old projected source.",
             )
+
+    # Volume defaultMode: widening it on an existing secret /
+    # configMap / projected / downwardAPI volume makes mounted
+    # files readable or writable by more of the pod. Unset means
+    # 0644, so adding a wider mode fires and removing a narrower
+    # one fires (it reverts to 0644); narrowing and spelling 0644
+    # out stay clean. The source kind must match on both sides --
+    # a kind swap is already volume-source-change. Values above
+    # 0777 whose decimal digits are all octal digits (644, 777)
+    # are read as the octal mode the author meant, since the YAML
+    # parser hands 0644 over as the integer 644.
+    def _default_mode(source):
+        if not isinstance(source, dict) or "defaultMode" not in source:
+            return 0o644
+        value = source["defaultMode"]
+        if isinstance(value, str):
+            text = value.strip().lower()
+            try:
+                return int(text, 8) if text.startswith("0o") else int(text, 8)
+            except ValueError:
+                return None
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            return None
+        if value > 0o777 and all(ch in "01234567" for ch in str(value)):
+            return int(str(value), 8)
+        return value
+
+    for name in sorted(set(bvol) & set(avol), key=str):
+        for kind in ("secret", "configMap", "projected", "downwardAPI"):
+            if kind not in bvol[name] or kind not in avol[name]:
+                continue
+            bmode = _default_mode(bvol[name][kind])
+            amode = _default_mode(avol[name][kind])
+            if bmode is None or amode is None:
+                continue
+            if amode & ~bmode:
+                F.add(
+                    "volume-default-mode-widened",
+                    "medium",
+                    label,
+                    "%s volume %r %s.defaultMode: %04o -> %04o"
+                    % (label, name, kind, bmode, amode),
+                    "Mounted files gain permission bits; credentials "
+                    "or config become readable or writable by every "
+                    "process in the pod.",
+                    "Keep the narrowest mode the container user needs "
+                    "(0400 for secrets it only reads).",
+                )
     bmounts = {
         (c.get("name"), m.get("mountPath"))
         for c in containers(before)
