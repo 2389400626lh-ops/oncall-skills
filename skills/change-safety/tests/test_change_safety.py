@@ -6276,3 +6276,106 @@ class TestProbePeriodAndVolumeDefaultMode(unittest.TestCase):
             ],
         )
         self.assertNotIn("volume-default-mode-widened", new)
+
+
+class TestProbeSuccessThresholdAndTimeout(unittest.TestCase):
+    def _with(self, probe_field="readinessProbe", probe=None, init_probe=None, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        if probe is not None:
+            container(d)[probe_field] = probe
+        if init_probe is not None:
+            d["spec"]["template"]["spec"]["initContainers"] = [
+                {
+                    "name": "init",
+                    "image": "registry.example.com/init:1.0.0",
+                    "readinessProbe": init_probe,
+                }
+            ]
+        return d
+
+    def _probe(self, **fields):
+        probe = {"httpGet": {"path": "/readyz", "port": 8080}}
+        probe.update(fields)
+        return probe
+
+    def _found(self, before_probe, after_probe, probe_field="readinessProbe"):
+        _, _, found = rules(
+            [self._with(probe_field, before_probe)],
+            [self._with(probe_field, after_probe)],
+        )
+        return found
+
+    def test_success_threshold_raised_flagged(self):
+        for before_probe, after_probe in (
+            (self._probe(), self._probe(successThreshold=3)),
+            (self._probe(successThreshold=2), self._probe(successThreshold=6)),
+        ):
+            self.assertIn(
+                "probe-success-threshold-raised", self._found(before_probe, after_probe)
+            )
+        _, _, init_found = rules(
+            [self._with(init_probe=self._probe())],
+            [self._with(init_probe=self._probe(successThreshold=5))],
+        )
+        self.assertIn("probe-success-threshold-raised", init_found)
+
+    def test_success_threshold_safe_controls_clean(self):
+        # Spelling the default out, a small raise, and lowering stay clean.
+        for before_probe, after_probe in (
+            (self._probe(), self._probe(successThreshold=1)),
+            (self._probe(), self._probe(successThreshold=2)),
+            (self._probe(successThreshold=6), self._probe()),
+        ):
+            self.assertNotIn(
+                "probe-success-threshold-raised", self._found(before_probe, after_probe)
+            )
+        # Liveness/startup must stay 1 (API validation rejects anything
+        # else), so the rule does not judge them.
+        for probe_field in ("livenessProbe", "startupProbe"):
+            self.assertNotIn(
+                "probe-success-threshold-raised",
+                self._found(self._probe(), self._probe(successThreshold=3), probe_field),
+            )
+
+    def test_timeout_cut_flagged(self):
+        for before_probe, after_probe in (
+            (self._probe(timeoutSeconds=5), self._probe(timeoutSeconds=1)),
+            (self._probe(timeoutSeconds=9), self._probe(timeoutSeconds=3)),
+            # Removing an explicit timeout falls back to 1s.
+            (self._probe(timeoutSeconds=10), self._probe()),
+        ):
+            self.assertIn("probe-timeout-cut", self._found(before_probe, after_probe))
+        for probe_field in ("livenessProbe", "startupProbe"):
+            self.assertIn(
+                "probe-timeout-cut",
+                self._found(
+                    self._probe(timeoutSeconds=6), self._probe(timeoutSeconds=2), probe_field
+                ),
+            )
+        _, _, init_found = rules(
+            [self._with(init_probe=self._probe(timeoutSeconds=3))],
+            [self._with(init_probe=self._probe(timeoutSeconds=1))],
+        )
+        self.assertIn("probe-timeout-cut", init_found)
+
+    def test_timeout_safe_controls_clean(self):
+        for before_probe, after_probe in (
+            (self._probe(), self._probe(timeoutSeconds=1)),
+            (self._probe(timeoutSeconds=2), self._probe(timeoutSeconds=1)),
+            (self._probe(timeoutSeconds=5), self._probe(timeoutSeconds=2)),
+            (self._probe(timeoutSeconds=1), self._probe(timeoutSeconds=10)),
+        ):
+            self.assertNotIn("probe-timeout-cut", self._found(before_probe, after_probe))
+
+    def test_unchanged_and_new_workload_clean(self):
+        probe = self._probe(successThreshold=3, timeoutSeconds=1)
+        _, _, unchanged = rules(
+            [self._with(probe=probe)],
+            [self._with(probe=probe, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        _, _, new = rules([], [self._with(probe=probe)])
+        self.assertNotIn("probe-success-threshold-raised", new)
+        self.assertNotIn("probe-timeout-cut", new)
