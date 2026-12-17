@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rules `namespace-psa-enforce-version-downgraded`
+  (medium: `enforce-version` pinned to an older Pod Security profile
+  revision than before, unset counting as `latest`, while enforce
+  still gates admission) and `limitrange-min-cut` (medium: an
+  entry's `min` floor cut 4x or more). Eval scenarios CS193/CS194:
+  281 named rules, 194/194 eval scenarios, 0/83 false positives,
+  591 unit tests.
+
 - Change-safety rules `resourcequota-scope-added` (medium; issue
   #199: a `spec.scopeSelector` newly added where the quota had none,
   narrowing what counts against `hard`) and

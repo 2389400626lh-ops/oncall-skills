@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T20:39:49Z",
+  "generated_at": "2026-12-17T20:51:03Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 192,
-    "scenarios_ran": 192,
+    "scenarios_total": 194,
+    "scenarios_ran": 194,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 110,
-    "safe_scenarios_ran": 82,
+    "danger_scenarios_ran": 111,
+    "safe_scenarios_ran": 83,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 207,
-      "expected_findings_detected": 207,
+      "expected_findings_total": 209,
+      "expected_findings_detected": 209,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 222,
-      "expected_findings_detected": 222,
+      "expected_findings_total": 224,
+      "expected_findings_detected": 224,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 192,
+    "scenarios_passed": 194,
     "scenarios_failed": 0
   },
   "results": [
@@ -2249,6 +2249,51 @@
     {
       "id": "CS192",
       "title": "ResourceQuota scopeSelector unchanged and scopes reordered, label added",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS193",
+      "title": "Namespace PSA enforce-version downgraded and LimitRange min cut 8x",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "workload",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "namespace-psa-enforce-version-downgraded",
+          "matched_finding": "namespace-psa-enforce-version-downgraded"
+        },
+        {
+          "expected_id": "limitrange-min-cut",
+          "matched_finding": "limitrange-min-cut"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [
+        {
+          "id": "limitrange-min-cut",
+          "severity": "medium",
+          "text": "limitrange-min-cut  The per-container memory floor drops at least 4x in one change: containers can now request far less than the namespace was sized for, so scheduling packs pods onto nodes and tiny r"
+        }
+      ],
+      "findings_count": 3
+    },
+    {
+      "id": "CS194",
+      "title": "PSA enforce-version upgraded and LimitRange min halved, label added",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

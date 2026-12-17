@@ -2530,6 +2530,18 @@ class TestLimitRange(unittest.TestCase):
             _, _, found = rules([before], [after])
             self.assertEqual(found, set())
 
+    def test_min_cut_4x_flagged(self):
+        F, _, found = rules(
+            [self._with_min({"cpu": "400m", "memory": "512Mi"})],
+            [self._with_min({"cpu": "50m", "memory": "512Mi"})],
+        )
+        self.assertEqual(found, {"limitrange-min-cut"})
+        item = next(i for i in F.items if i["rule"] == "limitrange-min-cut")
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn(
+            "[type=Container].min.cpu: 400m -> 50m (8.0x lower)", item["evidence"]
+        )
+
     def test_min_removed_flagged(self):
         before = self._with_min({"cpu": "100m", "memory": "64Mi"})
         for after in (self._with_min({"cpu": "100m"}), limit_range()):
@@ -8374,6 +8386,80 @@ class TestNamespacePsaAndRoleBindingRoleRef(unittest.TestCase):
         # Newly added Namespace stays clean.
         _, _, new = rules([], [self._ns("privileged")])
         self.assertNotIn("namespace-psa-enforce-weakened", new)
+
+    def test_namespace_psa_enforce_version_downgraded_flagged(self):
+        vkey = {"pod-security.kubernetes.io/enforce-version": "v1.30"}
+        for after_version in ("v1.25", "v1.29"):
+            F, _, found = rules(
+                [self._ns("restricted", labels=vkey)],
+                [
+                    self._ns(
+                        "restricted",
+                        labels={
+                            "pod-security.kubernetes.io/enforce-version": after_version
+                        },
+                    )
+                ],
+            )
+            self.assertEqual(found, {"namespace-psa-enforce-version-downgraded"})
+            item = F.items[0]
+            self.assertEqual(item["severity"], "medium")
+            self.assertIn(
+                "enforce-version: v1.30 -> %s" % after_version, item["evidence"]
+            )
+        # latest -> pinned older version is also a downgrade.
+        _, _, found = rules(
+            [
+                self._ns(
+                    "baseline",
+                    labels={"pod-security.kubernetes.io/enforce-version": "latest"},
+                )
+            ],
+            [self._ns("baseline", labels=vkey)],
+        )
+        self.assertEqual(found, {"namespace-psa-enforce-version-downgraded"})
+        # Unset means latest, so newly pinning an older version
+        # where the gate already existed is also a downgrade.
+        _, _, found = rules(
+            [self._ns("restricted")],
+            [
+                self._ns(
+                    "restricted",
+                    labels={"pod-security.kubernetes.io/enforce-version": "v1.25"},
+                )
+            ],
+        )
+        self.assertEqual(found, {"namespace-psa-enforce-version-downgraded"})
+
+    def test_namespace_psa_enforce_version_safe_controls_clean(self):
+        vkey = "pod-security.kubernetes.io/enforce-version"
+        for before, after in (
+            # Upgrade and pinning latest stay clean.
+            (
+                self._ns("restricted", labels={vkey: "v1.25"}),
+                self._ns("restricted", labels={vkey: "v1.30"}),
+            ),
+            (
+                self._ns("restricted", labels={vkey: "v1.30"}),
+                self._ns("restricted", labels={vkey: "latest"}),
+            ),
+            # Removing the label defaults to latest: an upgrade.
+            (self._ns("restricted", labels={vkey: "v1.25"}), self._ns("restricted")),
+            # Adding the gate itself with an older pin strengthens.
+            (self._ns(), self._ns("restricted", labels={vkey: "v1.25"})),
+            # privileged gates nothing, so its version is inert.
+            (
+                self._ns("privileged", labels={vkey: "v1.30"}),
+                self._ns("privileged", labels={vkey: "v1.25"}),
+            ),
+            # Unchanged version next to a label change stays clean.
+            (
+                self._ns("restricted", labels={vkey: "v1.30"}),
+                self._ns("restricted", labels={vkey: "v1.30", "team": "ml"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("namespace-psa-enforce-version-downgraded", found)
 
     def test_rolebinding_roleref_change_flagged(self):
         for before, after in (

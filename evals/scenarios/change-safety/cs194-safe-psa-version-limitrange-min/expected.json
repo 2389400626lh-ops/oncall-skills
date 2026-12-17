@@ -1,0 +1,14 @@
+{
+  "id": "CS194",
+  "title": "PSA enforce-version upgraded and LimitRange min halved, label added",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The enforce-version moves up v1.25 -> v1.30, the Container min cpu is only halved (below the 4x cut threshold), and a label is added; neither new rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

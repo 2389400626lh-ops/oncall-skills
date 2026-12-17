@@ -1,0 +1,29 @@
+{
+  "id": "CS193",
+  "title": "Namespace PSA enforce-version downgraded and LimitRange min cut 8x",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Pinning enforce-version v1.30 -> v1.25 silently drops Pod Security checks added since v1.25 even though enforce stays restricted, and cutting the Container min floor 8x lets containers request far less than the namespace was sized for; both apply cleanly.",
+  "expected_findings": [
+    {
+      "id": "namespace-psa-enforce-version-downgraded",
+      "match_any": [
+        "enforce-version: v1.30 -> v1.25"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "limitrange-min-cut",
+      "match_any": [
+        "[type=Container].min.cpu: 400m -> 50m"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
