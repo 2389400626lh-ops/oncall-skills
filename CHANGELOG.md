@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #134, #135):
+  `emptydir-sizelimit-removed` (medium; an existing emptyDir
+  volume's `sizeLimit` removed or raised 4x or more) and
+  `hostpath-volume-added` (high; an existing volume gains a
+  `hostPath` source, or an existing hostPath `path`/`type`
+  changes). Eval scenarios CS144/CS145: 234 named rules,
+  145/145 eval scenarios, 0/59 false positives, 488 unit tests.
+
 - Three change-safety rules (issues #131, #132):
   `probe-success-threshold-raised` (medium; readiness
   `successThreshold` raised 3x or more, unset meaning 1; liveness/
