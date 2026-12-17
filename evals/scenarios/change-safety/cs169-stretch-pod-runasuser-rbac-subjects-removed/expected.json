@@ -1,0 +1,32 @@
+{
+  "id": "CS169",
+  "title": "Pod-level runAsUser becomes root and RoleBinding subject removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The pod-level securityContext.runAsUser drops from 10001 to 0 so every container without an override runs as root, and the api ServiceAccount is removed from the RoleBinding subjects, silently revoking its permissions.",
+  "expected_findings": [
+    {
+      "id": "run-as-root",
+      "match_any": [
+        "runAsUser",
+        "root",
+        "checkout-api"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "rbac-subjects-removed",
+      "match_any": [
+        "subjects removed",
+        "api"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "high"
+}

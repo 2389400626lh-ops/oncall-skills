@@ -11,6 +11,17 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Effective pod-level `runAsUser` coverage (issue #145): the
+  existing `run-as-root` rule (high) now judges the effective UID
+  per container including init containers (container value
+  overrides pod value; removing a container override under a
+  pod-level 0 fires), instead of only the container field. Plus
+  `rbac-subjects-removed` (medium; issue #169; a matched
+  RoleBinding/ClusterRoleBinding losing a subject). Eval
+  scenarios CS169/CS170: 256 named rules, 170/170 eval
+  scenarios, 0/71 false positives, 527 unit tests.
+
+
 - Two change-safety rules (issues #167, #168):
   `namespace-psa-enforce-weakened` (high; a matched Namespace's
   Pod Security `enforce` label moving down restricted -> baseline

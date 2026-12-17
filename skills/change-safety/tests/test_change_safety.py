@@ -7715,3 +7715,115 @@ class TestNamespacePsaAndRoleBindingRoleRef(unittest.TestCase):
         # Newly added binding stays clean.
         _, _, new = rules([], [self._binding(name="admin")])
         self.assertNotIn("rolebinding-roleref-change", new)
+
+
+class TestPodRunAsUserAndRbacSubjectsRemoved(unittest.TestCase):
+    def _found(self, before, after):
+        _, _, found = rules([before], [after])
+        return found
+
+    def _with_user(self, user, pod_user=None, init=False, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        spec = d["spec"]["template"]["spec"]
+        if pod_user is not None:
+            spec["securityContext"] = {"runAsUser": pod_user}
+        if user is not None:
+            container(d)["securityContext"] = {"runAsUser": user}
+        if init:
+            spec["initContainers"] = [
+                {
+                    "name": "init",
+                    "image": "registry.example.com/init:1.0.0",
+                    "securityContext": {"runAsUser": user},
+                }
+            ]
+            container(d).pop("securityContext", None)
+        return d
+
+    def test_effective_run_as_root_flagged(self):
+        for before, after in (
+            (self._with_user(1000), self._with_user(0)),
+            (self._with_user(None), self._with_user(0)),
+            # Pod level applies to containers without an override.
+            (
+                self._with_user(None, pod_user=1000),
+                self._with_user(None, pod_user=0),
+            ),
+            (self._with_user(None), self._with_user(None, pod_user=0)),
+            # Removing a container override under a pod-level 0.
+            (
+                self._with_user(1000, pod_user=0),
+                self._with_user(None, pod_user=0),
+            ),
+            # Init containers are covered.
+            (self._with_user(1000, init=True), self._with_user(0, init=True)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("run-as-root", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["run-as-root"], "high")
+            # One aggregated finding, not one per level.
+            self.assertEqual(sum(1 for i in F.items if i["rule"] == "run-as-root"), 1)
+
+    def test_effective_run_as_root_safe_controls_clean(self):
+        for before, after in (
+            (self._with_user(0), self._with_user(0, labels={"team": "api"})),
+            (self._with_user(1000), self._with_user(2000)),
+            # Pod-level 0 under an unchanged non-zero override.
+            (
+                self._with_user(1000, pod_user=1000),
+                self._with_user(1000, pod_user=0),
+            ),
+            (self._with_user(1000), self._with_user(None)),
+        ):
+            self.assertNotIn("run-as-root", self._found(before, after))
+        _, _, new = rules([], [self._with_user(None, pod_user=0)])
+        self.assertNotIn("run-as-root", new)
+
+    def _binding(self, subjects, labels=None):
+        b = {
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "RoleBinding",
+            "metadata": {"name": "web-read", "namespace": "prod"},
+            "subjects": subjects,
+            "roleRef": {
+                "apiGroup": "rbac.authorization.k8s.io",
+                "kind": "Role",
+                "name": "reader",
+            },
+        }
+        if labels is not None:
+            b["metadata"]["labels"] = labels
+        return b
+
+    def test_rbac_subjects_removed_flagged(self):
+        web = {"kind": "ServiceAccount", "name": "web", "namespace": "prod"}
+        api = {"kind": "ServiceAccount", "name": "api", "namespace": "prod"}
+        F, _, found = rules([self._binding([web, api])], [self._binding([web])])
+        self.assertIn("rbac-subjects-removed", found)
+        self.assertNotIn("rbac-subjects-added", found)
+        sev = {i["rule"]: i["severity"] for i in F.items}
+        self.assertEqual(sev["rbac-subjects-removed"], "medium")
+        evidence = [
+            i["evidence"] for i in F.items if i["rule"] == "rbac-subjects-removed"
+        ]
+        self.assertTrue(any("api" in e for e in evidence))
+
+    def test_rbac_subjects_removed_safe_controls_clean(self):
+        web = {"kind": "ServiceAccount", "name": "web", "namespace": "prod"}
+        api = {"kind": "ServiceAccount", "name": "api", "namespace": "prod"}
+        # Added only: the added rule, not the removed one.
+        found = self._found(self._binding([web]), self._binding([web, api]))
+        self.assertIn("rbac-subjects-added", found)
+        self.assertNotIn("rbac-subjects-removed", found)
+        # Unchanged next to a label change stays clean.
+        self.assertEqual(
+            self._found(
+                self._binding([web]), self._binding([web], labels={"team": "ml"})
+            ),
+            set(),
+        )
+        _, _, new = rules([], [self._binding([web])])
+        self.assertNotIn("rbac-subjects-removed", new)

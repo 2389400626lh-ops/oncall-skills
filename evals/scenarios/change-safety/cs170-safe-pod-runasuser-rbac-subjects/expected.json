@@ -1,0 +1,14 @@
+{
+  "id": "CS170",
+  "title": "Pod-level runAsUser 0 under container override and RoleBinding only relabelled",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The pod-level runAsUser becomes 0 but the container keeps its non-zero override, and the RoleBinding only gains a team label with subjects unchanged; nothing risky changes.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}
