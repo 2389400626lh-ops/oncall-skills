@@ -9,7 +9,7 @@ spec:
   hard:
     limits.cpu: "20"
     pods: "50"
-  scopes: ["BestEffort", "NotTerminating"]
+  scopes: ["NotTerminating", "BestEffort"]
 ---
 apiVersion: v1
 kind: LimitRange

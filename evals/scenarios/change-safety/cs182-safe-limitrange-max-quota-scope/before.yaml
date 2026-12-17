@@ -19,3 +19,6 @@ spec:
   hard:
     limits.cpu: "20"
     pods: "50"
+  scopeSelector:
+    matchLabels:
+      team: payments

@@ -1,0 +1,14 @@
+{
+  "id": "CS192",
+  "title": "ResourceQuota scopeSelector unchanged and scopes reordered, label added",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The scopeSelector is unchanged, scopes are only reordered, and a label is added; neither the scope-added nor the scopes-narrowed rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

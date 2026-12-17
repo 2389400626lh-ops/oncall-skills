@@ -7,6 +7,11 @@ spec:
   hard:
     limits.cpu: "20"
     pods: "50"
+  scopeSelector:
+    matchExpressions:
+      - scopeName: PriorityClass
+        operator: In
+        values: ["high"]
 ---
 apiVersion: v1
 kind: LimitRange

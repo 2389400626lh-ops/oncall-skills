@@ -1,6 +1,6 @@
 {
   "id": "CS182",
-  "title": "Small LimitRange max cut, ResourceQuota scopeSelector added",
+  "title": "Small LimitRange max cut, ResourceQuota scopeSelector unchanged",
   "kind": "safe",
   "scope": "stretch",
   "category": "safe-control",
@@ -8,7 +8,7 @@
     "before": "before.yaml",
     "after": "after.yaml"
   },
-  "planted_issue": "The container max cpu is cut 8 to 4 (2x), a label is added, and the quota gains a scopeSelector (narrowing); neither rule should fire.",
+  "planted_issue": "The container max cpu is cut 8 to 4 (2x), a label is added, and the quota scopeSelector is unchanged; neither rule should fire.",
   "expected_findings": [],
   "min_risk_level": "low"
 }

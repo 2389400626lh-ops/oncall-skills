@@ -1,0 +1,29 @@
+{
+  "id": "CS191",
+  "title": "ResourceQuota scopeSelector newly added and scopes entry added to existing list",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Adding a matchLabels scopeSelector narrows team-quota so other teams' pods stop counting against hard limits sized for the namespace, and adding NotTerminating to batch-quota's existing scopes narrows it the same way; both apply cleanly.",
+  "expected_findings": [
+    {
+      "id": "resourcequota-scope-added",
+      "match_any": [
+        "spec.scopeSelector: unset ->"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "resourcequota-scopes-narrowed",
+      "match_any": [
+        "spec.scopes: added NotTerminating"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

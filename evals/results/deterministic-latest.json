@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T19:44:24Z",
+  "generated_at": "2026-12-17T20:39:49Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 190,
-    "scenarios_ran": 190,
+    "scenarios_total": 192,
+    "scenarios_ran": 192,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 109,
-    "safe_scenarios_ran": 81,
+    "danger_scenarios_ran": 110,
+    "safe_scenarios_ran": 82,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 205,
-      "expected_findings_detected": 205,
+      "expected_findings_total": 207,
+      "expected_findings_detected": 207,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 220,
-      "expected_findings_detected": 220,
+      "expected_findings_total": 222,
+      "expected_findings_detected": 222,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 190,
+    "scenarios_passed": 192,
     "scenarios_failed": 0
   },
   "results": [
@@ -1945,7 +1945,7 @@
     },
     {
       "id": "CS178",
-      "title": "ResourceQuota scope narrowed, small LimitRange ratio set",
+      "title": "ResourceQuota scopeSelector unchanged, small LimitRange ratio set",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",
@@ -1999,7 +1999,7 @@
     },
     {
       "id": "CS180",
-      "title": "ResourceQuota scopes entry added, small LimitRange default raise",
+      "title": "ResourceQuota scopes reordered, small LimitRange default raise",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",
@@ -2038,7 +2038,7 @@
     },
     {
       "id": "CS182",
-      "title": "Small LimitRange max cut, ResourceQuota scopeSelector added",
+      "title": "Small LimitRange max cut, ResourceQuota scopeSelector unchanged",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",
@@ -2210,6 +2210,45 @@
     {
       "id": "CS190",
       "title": "ResourceQuota scopes unchanged and LimitRange min tuned modestly, labels added",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS191",
+      "title": "ResourceQuota scopeSelector newly added and scopes entry added to existing list",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "workload",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "resourcequota-scope-added",
+          "matched_finding": "resourcequota-scope-added"
+        },
+        {
+          "expected_id": "resourcequota-scopes-narrowed",
+          "matched_finding": "resourcequota-scopes-narrowed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS192",
+      "title": "ResourceQuota scopeSelector unchanged and scopes reordered, label added",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

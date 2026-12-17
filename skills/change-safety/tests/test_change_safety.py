@@ -2303,16 +2303,25 @@ class TestResourceQuota(unittest.TestCase):
         _, _, found = rules([self._scoped(sel)], [self._scoped({})])
         self.assertEqual(found, {"resourcequota-scope-widened"})
 
-    def test_scope_selector_added_or_unchanged_clean(self):
+    def test_scope_selector_added_flagged(self):
         sel = {"matchLabels": {"team": "payments"}}
-        _, _, added = rules([self._scoped(None)], [self._scoped(sel)])
-        self.assertEqual(added, set())
+        for before_sel in (None, {}):
+            F, _, found = rules([self._scoped(before_sel)], [self._scoped(sel)])
+            self.assertEqual(found, {"resourcequota-scope-added"})
+            item = next(i for i in F.items if i["rule"] == "resourcequota-scope-added")
+            self.assertEqual(item["severity"], "medium")
+            self.assertIn("ResourceQuota/prod/team-quota", item["evidence"])
+            self.assertIn("payments", item["evidence"])
+
+    def test_scope_selector_unchanged_clean(self):
+        sel = {"matchLabels": {"team": "payments"}}
         after = self._scoped(sel)
         after["metadata"]["labels"] = {"team": "payments"}
         _, _, unchanged = rules([self._scoped(sel)], [after])
         self.assertEqual(unchanged, set())
         _, _, new = rules([], [self._scoped(sel)])
         self.assertNotIn("resourcequota-scope-changed", new)
+        self.assertNotIn("resourcequota-scope-added", new)
 
     def test_scope_selector_changed_flagged(self):
         before_sel = {"matchLabels": {"team": "payments"}}
@@ -2365,19 +2374,31 @@ class TestResourceQuota(unittest.TestCase):
             self.assertIn("ResourceQuota/prod/team-quota", item["evidence"])
             self.assertIn("spec.scopes: unset -> NotTerminating", item["evidence"])
 
-    def test_scopes_unchanged_or_entry_added_clean(self):
+    def test_scopes_entry_added_flagged(self):
+        F, _, found = rules(
+            [self._with_scopes(["BestEffort"])],
+            [self._with_scopes(["BestEffort", "NotTerminating"])],
+        )
+        self.assertEqual(found, {"resourcequota-scopes-narrowed"})
+        item = next(i for i in F.items if i["rule"] == "resourcequota-scopes-narrowed")
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn("ResourceQuota/prod/team-quota", item["evidence"])
+        self.assertIn("added NotTerminating", item["evidence"])
+
+    def test_scopes_unchanged_or_reordered_clean(self):
         after = self._with_scopes(["BestEffort"])
         after["metadata"]["labels"] = {"team": "payments"}
         _, _, unchanged = rules([self._with_scopes(["BestEffort"])], [after])
         self.assertEqual(unchanged, set())
-        _, _, entry_added = rules(
-            [self._with_scopes(["BestEffort"])],
+        _, _, reordered = rules(
             [self._with_scopes(["BestEffort", "NotTerminating"])],
+            [self._with_scopes(["NotTerminating", "BestEffort"])],
         )
-        self.assertEqual(entry_added, set())
+        self.assertEqual(reordered, set())
         _, _, new = rules([], [self._with_scopes(["BestEffort"])])
         self.assertNotIn("resourcequota-scopes-widened", new)
         self.assertNotIn("resourcequota-scopes-added", new)
+        self.assertNotIn("resourcequota-scopes-narrowed", new)
 
     def test_hard_bound_added_flagged(self):
         before = resource_quota({"pods": "50"})

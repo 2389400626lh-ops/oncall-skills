@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-quota
+  namespace: production
+spec:
+  hard:
+    requests.cpu: "10"
+  scopeSelector:
+    matchLabels:
+      team: payments
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: batch-quota
+  namespace: production
+spec:
+  hard:
+    requests.cpu: "10"
+  scopes: ["BestEffort", "NotTerminating"]

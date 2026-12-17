@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rules `resourcequota-scope-added` (medium; issue
+  #199: a `spec.scopeSelector` newly added where the quota had none,
+  narrowing what counts against `hard`) and
+  `resourcequota-scopes-narrowed` (medium; issue #200: an entry added
+  to an existing `spec.scopes` list). Safe-control scenarios
+  CS178/CS180/CS182 now use unchanged/reordered scope controls (the
+  old fixtures encoded the newly-flagged narrowing as safe). Eval
+  scenarios CS191/CS192: 279 named rules, 192/192 eval scenarios,
+  0/82 false positives, 588 unit tests.
+
 - Change-safety rules `resourcequota-scopes-added` (medium; issue
   #197: a `spec.scopes` list newly added where the quota had none,
   narrowing what counts against `hard`) and `limitrange-min-removed`

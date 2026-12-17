@@ -1,6 +1,6 @@
 {
   "id": "CS180",
-  "title": "ResourceQuota scopes entry added, small LimitRange default raise",
+  "title": "ResourceQuota scopes reordered, small LimitRange default raise",
   "kind": "safe",
   "scope": "stretch",
   "category": "safe-control",
@@ -8,7 +8,7 @@
     "before": "before.yaml",
     "after": "after.yaml"
   },
-  "planted_issue": "Adding a NotTerminating entry to existing scopes [BestEffort], a label, and raising the container default cpu 500m to 1 (2x); neither the scopes-widened nor the scopes-added rule should fire.",
+  "planted_issue": "Scopes are reordered from [BestEffort, NotTerminating] to [NotTerminating, BestEffort], a label is added, and the container default cpu rises 500m to 1 (2x); neither the scopes-narrowed nor the scopes-added rule should fire.",
   "expected_findings": [],
   "min_risk_level": "low"
 }
