@@ -1,0 +1,25 @@
+{
+  "id": "CS177",
+  "title": "ResourceQuota scopeSelector removed, LimitRange ratio raised",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Dropping the PriorityClass scopeSelector widens the quota to every pod in the namespace, and raising maxLimitRequestRatio cpu 4 to 100 lets containers burst far past their requests.",
+  "expected_findings": [
+    {
+      "id": "resourcequota-scope-widened",
+      "match_any": ["spec.scopeSelector"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "limitrange-ratio-raised",
+      "match_any": ["maxLimitRequestRatio.cpu: 4 -> 100"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

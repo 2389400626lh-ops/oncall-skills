@@ -2291,6 +2291,39 @@ class TestResourceQuota(unittest.TestCase):
         _, _, found = rules([resource_quota()], [after])
         self.assertEqual(found, set())
 
+    def _scoped(self, selector):
+        q = resource_quota()
+        if selector is not None:
+            q["spec"]["scopeSelector"] = selector
+        return q
+
+    def test_scope_selector_removed_flagged(self):
+        sel = {
+            "matchExpressions": [
+                {
+                    "scopeName": "PriorityClass",
+                    "operator": "In",
+                    "values": ["high"],
+                }
+            ]
+        }
+        _, _, found = rules([self._scoped(sel)], [self._scoped(None)])
+        self.assertEqual(found, {"resourcequota-scope-widened"})
+
+    def test_scope_selector_emptied_flagged(self):
+        sel = {"matchLabels": {"team": "payments"}}
+        _, _, found = rules([self._scoped(sel)], [self._scoped({})])
+        self.assertEqual(found, {"resourcequota-scope-widened"})
+
+    def test_scope_selector_added_or_unchanged_clean(self):
+        sel = {"matchLabels": {"team": "payments"}}
+        _, _, added = rules([self._scoped(None)], [self._scoped(sel)])
+        self.assertEqual(added, set())
+        after = self._scoped(sel)
+        after["metadata"]["labels"] = {"team": "payments"}
+        _, _, unchanged = rules([self._scoped(sel)], [after])
+        self.assertEqual(unchanged, set())
+
 
 class TestHostNamespaces(unittest.TestCase):
     def _with_pod_field(self, field, value):
@@ -2431,6 +2464,34 @@ class TestLimitRange(unittest.TestCase):
         self.assertEqual(found, set())
         _, _, unchanged = rules([limit_range()], [limit_range()])
         self.assertEqual(unchanged, set())
+
+    def _with_ratio(self, ratio):
+        entries = limit_range()["spec"]["limits"]
+        if ratio is not None:
+            entries[0]["maxLimitRequestRatio"] = ratio
+        return limit_range(entries)
+
+    def test_ratio_raised_4x_flagged(self):
+        _, _, found = rules(
+            [self._with_ratio({"cpu": 4})], [self._with_ratio({"cpu": 100})]
+        )
+        self.assertEqual(found, {"limitrange-ratio-raised"})
+
+    def test_ratio_removed_flagged(self):
+        _, _, found = rules([self._with_ratio({"cpu": 4})], [self._with_ratio(None)])
+        self.assertEqual(found, {"limitrange-ratio-raised"})
+
+    def test_ratio_small_raise_lowering_and_added_clean(self):
+        _, _, small = rules(
+            [self._with_ratio({"cpu": 4})], [self._with_ratio({"cpu": 6})]
+        )
+        self.assertEqual(small, set())
+        _, _, lowered = rules(
+            [self._with_ratio({"cpu": 8})], [self._with_ratio({"cpu": 4})]
+        )
+        self.assertEqual(lowered, set())
+        _, _, added = rules([self._with_ratio(None)], [self._with_ratio({"cpu": 4})])
+        self.assertEqual(added, set())
 
 
 class TestPodSpecFields(unittest.TestCase):

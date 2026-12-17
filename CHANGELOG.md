@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #180, #181):
+  `limitrange-ratio-raised` (medium; a matched LimitRange entry's
+  `maxLimitRequestRatio` raised 4x or more, or removed) and
+  `resourcequota-scope-widened` (medium; a non-empty ResourceQuota
+  `spec.scopeSelector` removed or emptied). Eval scenarios
+  CS177/CS178: 265 named rules, 178/178 eval scenarios, 0/75
+  false positives, 564 unit tests.
+
 - Change-safety rule `resourcequota-hard-cut` (medium; issue
   #175): a matched ResourceQuota `spec.hard` value cut 4x or
   more, or to zero, with quantities and plain counts handled like
