@@ -183,7 +183,9 @@ def _parse_flow(s, i=0, in_seq=False):
                 i += 1
             if i < len(s) and s[i] == ":":
                 i += 1
-            v, i = _parse_flow(s, i)
+            # A plain flow-mapping value may contain ':' (URLs such
+            # as postgres://db); only , ] } terminate it.
+            v, i = _parse_flow(s, i, in_seq=True)
             out[str(k)] = v
     if ch in "\"'":
         j = i + 1

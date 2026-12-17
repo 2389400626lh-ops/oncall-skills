@@ -8002,3 +8002,14 @@ class TestRbacRulesAndNetworkPolicyRuleRemoved(unittest.TestCase):
             self.assertNotIn("networkpolicy-rule-removed", found)
         _, _, new = rules([], [self._policy(ingress=[api])])
         self.assertNotIn("networkpolicy-rule-removed", new)
+
+
+class TestFlowMappingColonValues(unittest.TestCase):
+    def test_flow_value_with_url_colon(self):
+        docs = rc.parse_yaml(
+            "apiVersion: v1\n"
+            "kind: ConfigMap\n"
+            "metadata: {name: web, namespace: prod}\n"
+            'data: {DATABASE_URL: postgres://db, FEATURE_X: "on"}\n'
+        )
+        self.assertEqual(sorted(docs["data"].keys()), ["DATABASE_URL", "FEATURE_X"])
