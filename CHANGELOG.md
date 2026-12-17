@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules: `limitrange-ratio-cut` (medium; a matched
+  LimitRange entry's `maxLimitRequestRatio` cut 4x or more, or to
+  zero) and `limitrange-default-cut` (medium; a matched entry's
+  `default`/`defaultRequest` cut 4x or more, or to zero). Eval
+  scenarios CS185/CS186 (danger: ratio cut + default cut; safe
+  control: both cut 2x): 273 named rules, 186/186 eval scenarios,
+  0/79 false positives, 580 unit tests.
+
 - Eval scenarios CS183/CS184 for the two rules above (danger: newly
   added LimitRange max ceiling + ResourceQuota hard bound; safe
   control: existing bounds raised modestly): 271 named rules,

@@ -1,0 +1,14 @@
+{
+  "id": "CS186",
+  "title": "LimitRange ratio and defaults cut modestly (2x), label added",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The ratio is halved, the default and defaultRequest cpu are halved, and a label is added; neither cut rule should fire on sub-4x cuts.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

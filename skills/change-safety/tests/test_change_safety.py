@@ -2596,7 +2596,7 @@ class TestLimitRange(unittest.TestCase):
         self.assertEqual(small, set())
         _, _, lowered = rules(
             [limit_range()],
-            [self._with_defaults(default={"cpu": "100m", "memory": "512Mi"})],
+            [self._with_defaults(default={"cpu": "250m", "memory": "512Mi"})],
         )
         self.assertEqual(lowered, set())
         entries = limit_range()["spec"]["limits"]
@@ -2697,6 +2697,115 @@ class TestLimitRange(unittest.TestCase):
         labeled = self._with_max({"cpu": "4", "memory": "4Gi"})
         labeled["metadata"]["labels"] = {"team": "payments"}
         _, _, unchanged = rules([before], [labeled])
+        self.assertEqual(unchanged, set())
+
+    def test_ratio_cut_4x_flagged(self):
+        F, _, found = rules(
+            [self._with_ratio({"cpu": 16})], [self._with_ratio({"cpu": 2})]
+        )
+        self.assertEqual(found, {"limitrange-ratio-cut"})
+        item = next(i for i in F.items if i["rule"] == "limitrange-ratio-cut")
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn("LimitRange/prod/team-limits", item["evidence"])
+        self.assertIn(
+            "[type=Container].maxLimitRequestRatio.cpu: 16 -> 2 (8.0x lower)",
+            item["evidence"],
+        )
+        # Exact 4x boundary also fires, as does a cut to zero.
+        _, _, exact_4x = rules(
+            [self._with_ratio({"cpu": 16})], [self._with_ratio({"cpu": 4})]
+        )
+        self.assertEqual(exact_4x, {"limitrange-ratio-cut"})
+        _, _, zero = rules(
+            [self._with_ratio({"cpu": 16})], [self._with_ratio({"cpu": 0})]
+        )
+        self.assertEqual(zero, {"limitrange-ratio-cut"})
+
+    def test_ratio_cut_safe_controls_clean(self):
+        before = self._with_ratio({"cpu": 16})
+        # Small cut (16 -> 8) stays clean.
+        _, _, small_cut = rules([before], [self._with_ratio({"cpu": 8})])
+        self.assertEqual(small_cut, set())
+        # Raising the ratio only fires limitrange-ratio-raised.
+        _, _, raised = rules([before], [self._with_ratio({"cpu": 64})])
+        self.assertEqual(raised, {"limitrange-ratio-raised"})
+        # Removing the ratio only fires limitrange-ratio-raised.
+        _, _, removed = rules([before], [self._with_ratio(None)])
+        self.assertEqual(removed, {"limitrange-ratio-raised"})
+        # Wholly new entry type stays clean.
+        with_pvc = limit_range(
+            limit_range()["spec"]["limits"]
+            + [{"type": "PersistentVolumeClaim", "max": {"storage": "10Gi"}}]
+        )
+        _, _, new_entry = rules([limit_range()], [with_pvc])
+        self.assertEqual(new_entry, set())
+        # Wholly new LimitRange stays clean.
+        _, _, new_lr = rules([], [self._with_ratio({"cpu": 2})])
+        self.assertNotIn("limitrange-ratio-cut", new_lr)
+        # Unchanged LimitRange with label change stays clean.
+        labeled = self._with_ratio({"cpu": 16})
+        labeled["metadata"]["labels"] = {"team": "payments"}
+        _, _, unchanged = rules([before], [labeled])
+        self.assertEqual(unchanged, set())
+
+    def test_default_cut_4x_flagged(self):
+        F, _, found = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "100m", "memory": "512Mi"})],
+        )
+        self.assertEqual(found, {"limitrange-default-cut"})
+        item = next(i for i in F.items if i["rule"] == "limitrange-default-cut")
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn("LimitRange/prod/team-limits", item["evidence"])
+        self.assertIn(
+            "[type=Container].default.cpu: 500m -> 100m (5.0x lower)",
+            item["evidence"],
+        )
+        # defaultRequest cuts fire too, including the exact 4x boundary.
+        _, _, req = rules(
+            [limit_range()],
+            [self._with_defaults(default_request={"cpu": "25m", "memory": "128Mi"})],
+        )
+        self.assertEqual(req, {"limitrange-default-cut"})
+        # A cut to zero fires.
+        _, _, zero = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "0", "memory": "512Mi"})],
+        )
+        self.assertEqual(zero, {"limitrange-default-cut"})
+
+    def test_default_cut_safe_controls_clean(self):
+        # Small cut (500m -> 250m) stays clean.
+        _, _, small_cut = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "250m", "memory": "512Mi"})],
+        )
+        self.assertEqual(small_cut, set())
+        # Raising the default only fires limitrange-default-raised.
+        _, _, raised = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "4", "memory": "512Mi"})],
+        )
+        self.assertEqual(raised, {"limitrange-default-raised"})
+        # Removing the default only fires limitrange-default-removed.
+        entries = limit_range()["spec"]["limits"]
+        del entries[0]["default"]
+        _, _, removed = rules([limit_range()], [limit_range(entries)])
+        self.assertEqual(removed, {"limitrange-default-removed"})
+        # Wholly new entry type stays clean.
+        with_pvc = limit_range(
+            limit_range()["spec"]["limits"]
+            + [{"type": "PersistentVolumeClaim", "max": {"storage": "10Gi"}}]
+        )
+        _, _, new_entry = rules([limit_range()], [with_pvc])
+        self.assertEqual(new_entry, set())
+        # Wholly new LimitRange stays clean.
+        _, _, new_lr = rules([], [limit_range()])
+        self.assertNotIn("limitrange-default-cut", new_lr)
+        # Unchanged LimitRange with label change stays clean.
+        labeled = limit_range()
+        labeled["metadata"]["labels"] = {"team": "payments"}
+        _, _, unchanged = rules([limit_range()], [labeled])
         self.assertEqual(unchanged, set())
 
 

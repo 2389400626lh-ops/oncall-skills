@@ -8,7 +8,7 @@
     "before": "before.yaml",
     "after": "after.yaml"
   },
-  "planted_issue": "Adding a PriorityClass scopeSelector narrows the quota, a label is added, and the cpu ratio is lowered from 100 to 6; neither widening rule should fire.",
+  "planted_issue": "Adding a PriorityClass scopeSelector narrows the quota, a label is added, and the cpu ratio is lowered from 12 to 6; neither widening rule should fire.",
   "expected_findings": [],
   "min_risk_level": "low"
 }

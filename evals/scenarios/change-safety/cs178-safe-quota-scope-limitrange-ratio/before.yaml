@@ -19,4 +19,4 @@ spec:
       max:
         cpu: "2"
       maxLimitRequestRatio:
-        cpu: 100
+        cpu: 12

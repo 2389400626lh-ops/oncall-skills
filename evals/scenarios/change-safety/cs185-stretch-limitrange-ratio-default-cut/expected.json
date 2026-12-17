@@ -1,0 +1,25 @@
+{
+  "id": "CS185",
+  "title": "LimitRange maxLimitRequestRatio cut 16 to 2, default cpu cut 500m to 100m",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The ratio cut rejects containers whose cpu limit exceeds their request by more than 2x at their next rollout, and containers omitting resources silently get a 5x smaller cpu default; the LimitRange itself applies cleanly.",
+  "expected_findings": [
+    {
+      "id": "limitrange-ratio-cut",
+      "match_any": ["maxLimitRequestRatio.cpu: 16 -> 2"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "limitrange-default-cut",
+      "match_any": ["default.cpu: 500m -> 100m"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
