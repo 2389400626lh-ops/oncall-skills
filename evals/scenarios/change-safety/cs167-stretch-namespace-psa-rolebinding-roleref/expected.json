@@ -1,0 +1,25 @@
+{
+  "id": "CS167",
+  "title": "Namespace Pod Security enforce weakened and RoleBinding roleRef repointed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The production Namespace enforce label drops from restricted to privileged, removing the Pod Security admission gate, and the RoleBinding roleRef is repointed from reader to admin, handing every subject a different permission set.",
+  "expected_findings": [
+    {
+      "id": "namespace-psa-enforce-weakened",
+      "match_any": ["restricted", "privileged", "production"],
+      "min_severity": "high"
+    },
+    {
+      "id": "rolebinding-roleref-change",
+      "match_any": ["roleRef", "reader", "admin"],
+      "min_severity": "high"
+    }
+  ],
+  "min_risk_level": "high"
+}

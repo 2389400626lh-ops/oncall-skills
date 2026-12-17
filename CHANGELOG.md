@@ -11,6 +11,17 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #167, #168):
+  `namespace-psa-enforce-weakened` (high; a matched Namespace's
+  Pod Security `enforce` label moving down restricted -> baseline
+  -> privileged or removed where it gated admission) and
+  `rolebinding-roleref-change` (high; a matched
+  RoleBinding/ClusterRoleBinding repointing its immutable
+  `roleRef`, with the cluster-admin case left to the critical rule
+  so it is not double-reported). Eval scenarios CS167/CS168: 255
+  named rules, 168/168 eval scenarios, 0/70 false positives, 523
+  unit tests.
+
 - Two change-safety rules (issues #165, #166):
   `secret-type-change` (medium; a matched Secret retyped, with unset
   counting as `Opaque` so spelling the default out stays clean) and

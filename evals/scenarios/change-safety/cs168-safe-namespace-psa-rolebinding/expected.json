@@ -1,0 +1,14 @@
+{
+  "id": "CS168",
+  "title": "Namespace Pod Security enforce strengthened and RoleBinding only relabelled",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The Namespace enforce label strengthens from baseline to restricted and the RoleBinding only gains a team label with roleRef unchanged; nothing risky changes.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

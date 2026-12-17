@@ -7598,3 +7598,120 @@ class TestSecretTypeAndServiceAccountPullSecrets(unittest.TestCase):
         # Newly added ServiceAccount stays clean.
         _, _, new = rules([], [self._sa(["regcred"])])
         self.assertNotIn("serviceaccount-pull-secret-removed", new)
+
+
+class TestNamespacePsaAndRoleBindingRoleRef(unittest.TestCase):
+    def _ns(self, level=None, labels=None):
+        meta = {"name": "prod"}
+        merged = dict(labels or {})
+        if level is not None:
+            merged["pod-security.kubernetes.io/enforce"] = level
+        if merged:
+            meta["labels"] = merged
+        return {"apiVersion": "v1", "kind": "Namespace", "metadata": meta}
+
+    def _binding(self, kind="Role", name="reader", subjects=None, labels=None):
+        b = {
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "RoleBinding",
+            "metadata": {"name": "web-read", "namespace": "prod"},
+            "subjects": subjects
+            or [{"kind": "ServiceAccount", "name": "web", "namespace": "prod"}],
+        }
+        if name is not None:
+            b["roleRef"] = {
+                "apiGroup": "rbac.authorization.k8s.io",
+                "kind": kind,
+                "name": name,
+            }
+        if labels is not None:
+            b["metadata"]["labels"] = labels
+        return b
+
+    def test_namespace_psa_enforce_weakened_flagged(self):
+        for before, after in (
+            (self._ns("restricted"), self._ns("privileged")),
+            (self._ns("restricted"), self._ns("baseline")),
+            (self._ns("baseline"), self._ns("privileged")),
+            (self._ns("restricted"), self._ns()),
+            (self._ns("baseline"), self._ns(labels={"team": "ml"})),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("namespace-psa-enforce-weakened", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["namespace-psa-enforce-weakened"], "high")
+
+    def test_namespace_psa_safe_controls_clean(self):
+        for before, after in (
+            # Strengthening stays clean.
+            (self._ns("privileged"), self._ns("baseline")),
+            (self._ns("baseline"), self._ns("restricted")),
+            # Adding the gate where unset stays clean.
+            (self._ns(), self._ns("restricted")),
+            # privileged gates nothing, so dropping it stays clean.
+            (self._ns("privileged"), self._ns()),
+            # Unchanged enforce next to a label change stays clean.
+            (
+                self._ns("restricted"),
+                self._ns("restricted", labels={"team": "ml"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("namespace-psa-enforce-weakened", found)
+        # Newly added Namespace stays clean.
+        _, _, new = rules([], [self._ns("privileged")])
+        self.assertNotIn("namespace-psa-enforce-weakened", new)
+
+    def test_rolebinding_roleref_change_flagged(self):
+        for before, after in (
+            (self._binding(name="reader"), self._binding(name="admin")),
+            (
+                self._binding(kind="Role", name="reader"),
+                self._binding(kind="ClusterRole", name="reader"),
+            ),
+            (self._binding(name="reader"), self._binding(name=None)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("rolebinding-roleref-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["rolebinding-roleref-change"], "high")
+        # Repointing at cluster-admin is the critical rule only, no
+        # double-report from the generic roleRef rule.
+        _, _, found = rules(
+            [self._binding(name="reader")],
+            [self._binding(kind="ClusterRole", name="cluster-admin")],
+        )
+        self.assertIn("rbac-cluster-admin-binding", found)
+        self.assertNotIn("rolebinding-roleref-change", found)
+
+    def test_rolebinding_roleref_safe_controls_clean(self):
+        for before, after in (
+            # Unchanged binding next to a label change stays clean.
+            (
+                self._binding(),
+                self._binding(labels={"team": "ml"}),
+            ),
+            # Subjects-only change is rbac-subjects-added, not roleRef.
+            (
+                self._binding(),
+                self._binding(
+                    subjects=[
+                        {
+                            "kind": "ServiceAccount",
+                            "name": "web",
+                            "namespace": "prod",
+                        },
+                        {
+                            "kind": "ServiceAccount",
+                            "name": "api",
+                            "namespace": "prod",
+                        },
+                    ]
+                ),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("rolebinding-roleref-change", found)
+        # Newly added binding stays clean.
+        _, _, new = rules([], [self._binding(name="admin")])
+        self.assertNotIn("rolebinding-roleref-change", new)
