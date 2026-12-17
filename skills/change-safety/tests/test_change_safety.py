@@ -2755,9 +2755,7 @@ class TestLimitRange(unittest.TestCase):
             },
             {"type": "Pod", "max": {"cpu": "4"}},
         ]
-        F, _, found = rules(
-            [limit_range(before_entries)], [limit_range(after_entries)]
-        )
+        F, _, found = rules([limit_range(before_entries)], [limit_range(after_entries)])
         self.assertEqual(found, {"limitrange-ratio-added"})
         item = next(i for i in F.items if i["rule"] == "limitrange-ratio-added")
         self.assertEqual(item["severity"], "medium")
@@ -2872,16 +2870,16 @@ class TestLimitRange(unittest.TestCase):
             },
             {"type": "Pod", "max": {"cpu": "4"}},
         ]
-        F, _, found = rules(
-            [limit_range(before_entries)], [limit_range(after_entries)]
-        )
+        F, _, found = rules([limit_range(before_entries)], [limit_range(after_entries)])
         self.assertEqual(found, {"limitrange-default-added"})
         items = [i for i in F.items if i["rule"] == "limitrange-default-added"]
         self.assertEqual(len(items), 2)
         self.assertTrue(all(i["severity"] == "medium" for i in items))
         evidence = " ".join(i["evidence"] for i in items)
         self.assertIn("LimitRange/prod/team-limits", evidence)
-        self.assertIn("[type=Container].default.cpu: unset -> 2 (new default)", evidence)
+        self.assertIn(
+            "[type=Container].default.cpu: unset -> 2 (new default)", evidence
+        )
         self.assertIn(
             "[type=Container].defaultRequest.cpu: unset -> 1 (new default)", evidence
         )
