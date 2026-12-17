@@ -1,0 +1,30 @@
+{
+  "id": "CS175",
+  "title": "PDB tightened, ResourceQuota hard cut, LimitRange min raised",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "minAvailable rises 1 to 3 so voluntary evictions can block, the namespace cpu ceiling is cut 10x so replacements can sit Pending, and the container cpu floor rises 5x so smaller requests are rejected at admission.",
+  "expected_findings": [
+    {
+      "id": "pdb-tightened",
+      "match_any": ["minAvailable 1 -> 3"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "resourcequota-hard-cut",
+      "match_any": ["spec.hard.limits.cpu: 20 -> 2"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "limitrange-min-raised",
+      "match_any": ["min.cpu: 100m -> 500m"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "CS176",
+  "title": "PDB unchanged, small quota cut, small LimitRange min raise",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The PDB is unchanged apart from a label, the cpu ceiling is halved rather than cut 4x, and the cpu floor only doubles; none of the tightening rules should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}
