@@ -6535,3 +6535,226 @@ class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
         _, _, new = rules([], [self._with(volumes)])
         self.assertNotIn("hostpath-volume-added", new)
         self.assertNotIn("emptydir-sizelimit-removed", new)
+
+
+class TestCsiVolumeAndAffinityRequiredTerms(unittest.TestCase):
+    def _with(self, volumes=None, affinity=None, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        ps = d["spec"]["template"]["spec"]
+        if volumes is not None:
+            ps["volumes"] = volumes
+        if affinity is not None:
+            ps["affinity"] = affinity
+        return d
+
+    def _found(self, before, after):
+        _, _, found = rules([before], [after])
+        return found
+
+    def test_csi_retargeted_flagged(self):
+        def vol(src):
+            return [dict(name="data", **src)]
+
+        csi = {"csi": {"driver": "ebs.csi.aws.com", "volumeHandle": "vol-1"}}
+        for before, after in (
+            (vol({"emptyDir": {}}), vol(csi)),
+            (
+                vol(csi),
+                vol(
+                    {
+                        "csi": {
+                            "driver": "ebs.csi.aws.com",
+                            "volumeHandle": "vol-2",
+                        }
+                    }
+                ),
+            ),
+            (
+                vol(csi),
+                vol(
+                    {
+                        "csi": {
+                            "driver": "efs.csi.aws.com",
+                            "volumeHandle": "vol-1",
+                        }
+                    }
+                ),
+            ),
+            # Dropping the handle retargets to the driver default.
+            (vol(csi), vol({"csi": {"driver": "ebs.csi.aws.com"}})),
+        ):
+            self.assertIn(
+                "csi-volume-retargeted",
+                self._found(self._with(before), self._with(after)),
+            )
+
+    def test_csi_safe_controls_clean(self):
+        def vol(src):
+            return [dict(name="data", **src)]
+
+        csi = {"csi": {"driver": "ebs.csi.aws.com", "volumeHandle": "vol-1"}}
+        # Removing the csi source, a readOnly flip, and a
+        # volumeAttributes change are not judged by this rule.
+        for after in (
+            vol({"emptyDir": {}}),
+            vol(
+                {
+                    "csi": {
+                        "driver": "ebs.csi.aws.com",
+                        "volumeHandle": "vol-1",
+                        "readOnly": True,
+                    }
+                }
+            ),
+            vol(
+                {
+                    "csi": {
+                        "driver": "ebs.csi.aws.com",
+                        "volumeHandle": "vol-1",
+                        "volumeAttributes": {"type": "gp3"},
+                    }
+                }
+            ),
+        ):
+            self.assertNotIn(
+                "csi-volume-retargeted",
+                self._found(self._with(vol(csi)), self._with(after)),
+            )
+        # Unchanged CSI volume next to a label change: no findings.
+        unchanged = self._found(
+            self._with(vol(csi)),
+            self._with(vol(csi), labels={"team": "api"}),
+        )
+        self.assertEqual(unchanged, set())
+        # A wholly new CSI volume / workload stays clean.
+        _, _, new_vol = rules([self._with([])], [self._with(vol(csi))])
+        self.assertNotIn("csi-volume-retargeted", new_vol)
+        _, _, new = rules([], [self._with(vol(csi))])
+        self.assertNotIn("csi-volume-retargeted", new)
+
+    def test_affinity_required_terms_removed_flagged(self):
+        node_required = {
+            "nodeAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": {
+                    "nodeSelectorTerms": [
+                        {
+                            "matchExpressions": [
+                                {
+                                    "key": "topology.kubernetes.io/zone",
+                                    "operator": "In",
+                                    "values": ["us-west-2a"],
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {"weight": 50, "preference": {"matchExpressions": []}}
+                ],
+            }
+        }
+        node_preferred_only = {
+            "nodeAffinity": {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {"weight": 50, "preference": {"matchExpressions": []}}
+                ]
+            }
+        }
+        anti_required = {
+            "podAntiAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": [
+                    {"topologyKey": "kubernetes.io/hostname"}
+                ],
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {
+                        "weight": 100,
+                        "podAffinityTerm": {
+                            "topologyKey": "topology.kubernetes.io/zone"
+                        },
+                    }
+                ],
+            }
+        }
+        anti_empty_required = {
+            "podAntiAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": [],
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {
+                        "weight": 100,
+                        "podAffinityTerm": {
+                            "topologyKey": "topology.kubernetes.io/zone"
+                        },
+                    }
+                ],
+            }
+        }
+        for before, after in (
+            (node_required, node_preferred_only),
+            (anti_required, anti_empty_required),
+        ):
+            self.assertIn(
+                "affinity-required-terms-removed",
+                self._found(self._with(affinity=before), self._with(affinity=after)),
+            )
+
+    def test_affinity_required_terms_safe_controls_clean(self):
+        preferred_only = {
+            "nodeAffinity": {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {"weight": 50, "preference": {"matchExpressions": []}}
+                ]
+            }
+        }
+        required = {
+            "nodeAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": {
+                    "nodeSelectorTerms": [{"matchExpressions": []}]
+                }
+            }
+        }
+        # Adding required terms stays clean.
+        self.assertNotIn(
+            "affinity-required-terms-removed",
+            self._found(
+                self._with(affinity=preferred_only),
+                self._with(affinity=required),
+            ),
+        )
+        # Term-level edits inside a retained required block are
+        # not judged.
+        edited = {
+            "nodeAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": {
+                    "nodeSelectorTerms": [
+                        {
+                            "matchExpressions": [
+                                {
+                                    "key": "topology.kubernetes.io/zone",
+                                    "operator": "In",
+                                    "values": ["us-west-2b"],
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
+        self.assertNotIn(
+            "affinity-required-terms-removed",
+            self._found(self._with(affinity=required), self._with(affinity=edited)),
+        )
+        # Whole-block removal is affinity-removed, not this rule.
+        whole = self._found(self._with(affinity=required), self._with(affinity={}))
+        self.assertIn("affinity-removed", whole)
+        self.assertNotIn("affinity-required-terms-removed", whole)
+        # Unchanged affinity next to a label change: no findings.
+        unchanged = self._found(
+            self._with(affinity=required),
+            self._with(affinity=required, labels={"team": "api"}),
+        )
+        self.assertEqual(unchanged, set())
+        # A newly added workload stays clean.
+        _, _, new = rules([], [self._with(affinity=preferred_only)])
+        self.assertNotIn("affinity-required-terms-removed", new)

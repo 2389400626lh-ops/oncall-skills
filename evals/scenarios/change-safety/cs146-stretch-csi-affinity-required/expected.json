@@ -1,0 +1,29 @@
+{
+  "category": "reliability",
+  "expected_findings": [
+    {
+      "id": "csi-volume-retargeted",
+      "match_any": [
+        "csi"
+      ],
+      "min_severity": "high"
+    },
+    {
+      "id": "affinity-required-terms-removed",
+      "match_any": [
+        "required terms"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS146",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "high",
+  "planted_issue": "The CSI volumeHandle is retargeted to a different underlying volume at the same mount path, and the required podAntiAffinity terms are dropped leaving only preferred terms, turning a hard spread guarantee into a hint.",
+  "scope": "stretch",
+  "title": "CSI volumeHandle retargeted, required anti-affinity terms dropped"
+}

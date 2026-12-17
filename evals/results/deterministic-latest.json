@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T02:40:30Z",
+  "generated_at": "2026-12-17T03:40:47Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 143,
-    "scenarios_ran": 143,
+    "scenarios_total": 147,
+    "scenarios_ran": 147,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 85,
-    "safe_scenarios_ran": 58,
+    "danger_scenarios_ran": 87,
+    "safe_scenarios_ran": 60,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 157,
-      "expected_findings_detected": 157,
+      "expected_findings_total": 161,
+      "expected_findings_detected": 161,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 171,
-      "expected_findings_detected": 171,
+      "expected_findings_total": 175,
+      "expected_findings_detected": 175,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 143,
+    "scenarios_passed": 147,
     "scenarios_failed": 0
   },
   "results": [
@@ -1184,6 +1184,90 @@
     {
       "id": "CS143",
       "title": "Explicit successThreshold default, unchanged timeout and recursiveReadOnly, label change only",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS144",
+      "title": "emptyDir sizeLimit removed, hostPath retargeted to /etc",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "reliability",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "emptydir-sizelimit-removed",
+          "matched_finding": "emptydir-sizelimit-removed"
+        },
+        {
+          "expected_id": "hostpath-volume-added",
+          "matched_finding": "hostpath-volume-added"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [
+        {
+          "id": "volume-source-change",
+          "severity": "medium",
+          "text": "volume-source-change  Volume now points somewhere else; the app may start empty or read another tenant's data.   Deployment/prod/api volume 'scratch' source changed: {\"emptyDir\": {\"sizeLimit\": \"1Gi\"}}"
+        }
+      ],
+      "findings_count": 4
+    },
+    {
+      "id": "CS145",
+      "title": "Unchanged emptyDir sizeLimit and hostPath, label change only",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS146",
+      "title": "CSI volumeHandle retargeted, required anti-affinity terms dropped",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "reliability",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "csi-volume-retargeted",
+          "matched_finding": "csi-volume-retargeted"
+        },
+        {
+          "expected_id": "affinity-required-terms-removed",
+          "matched_finding": "affinity-required-terms-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS147",
+      "title": "Unchanged CSI volume and required affinity, label change only",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

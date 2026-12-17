@@ -1,0 +1,14 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS147",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "min_risk_level": "low",
+  "planted_issue": "The CSI driver/volumeHandle and required anti-affinity terms are unchanged; only a metadata label is added, which is the documented clean path.",
+  "scope": "stretch",
+  "title": "Unchanged CSI volume and required affinity, label change only"
+}

@@ -2338,6 +2338,43 @@ def _check_pod_spec(F, before, after, label):
                 "one node/AZ, so one failure takes them all.",
                 "Keep anti-affinity for anything that must survive a node loss.",
             )
+
+    # Required affinity terms: dropping
+    # requiredDuringSchedulingIgnoredDuringExecution while keeping
+    # the affinity block (e.g. leaving only preferred terms) turns
+    # a hard placement guarantee into a hint. The whole-block
+    # removal is affinity-removed above, so this only fires when
+    # the key remains. Term-level edits inside a retained required
+    # block are not judged (tightening vs loosening is ambiguous
+    # from the terms alone), and adding required terms stays clean.
+    def _required_terms(block):
+        if not isinstance(block, dict):
+            return None
+        required = block.get("requiredDuringSchedulingIgnoredDuringExecution")
+        if isinstance(required, dict):
+            # nodeAffinity wraps its terms in nodeSelectorTerms.
+            terms = required.get("nodeSelectorTerms")
+            return terms if terms else None
+        return required or None
+
+    for key in ("podAntiAffinity", "nodeAffinity"):
+        if (
+            _required_terms(baff.get(key))
+            and aaff.get(key)
+            and not _required_terms(aaff.get(key))
+        ):
+            F.add(
+                "affinity-required-terms-removed",
+                "medium",
+                label,
+                "%s affinity.%s required terms removed" % (label, key),
+                "The hard placement guarantee becomes a preference: "
+                "the scheduler may now pile replicas onto one "
+                "node/AZ or place pods on nodes the required terms "
+                "excluded, with no error.",
+                "Keep the required terms, or confirm the workload "
+                "tolerates every placement the preferred terms allow.",
+            )
     if bps.get("nodeSelector") != aps.get("nodeSelector") and bps.get("nodeSelector"):
         F.add(
             "node-selector-change",
@@ -3035,6 +3072,58 @@ def _check_pod_spec(F, before, after, label):
                 "host data it never touched before.",
                 "Confirm the new node path holds what the app "
                 "expects and that the wider host access is intended.",
+            )
+    # CSI volumes: an existing volume gaining a csi source, or an
+    # existing csi volume whose driver/volumeHandle changes,
+    # silently points the container at a different underlying
+    # volume at the same mount path. A wholly new CSI volume stays
+    # clean (deliberate new mount), and removing the csi source
+    # stays clean here (the generic volume-source-change still
+    # names the swap). readOnly flips and volumeAttributes changes
+    # are not judged by this rule for the same reason.
+    for name in sorted(set(bvol) & set(avol), key=str):
+        if "csi" not in avol[name]:
+            continue
+        a_csi = avol[name].get("csi") or {}
+        if not isinstance(a_csi, dict):
+            continue
+        if "csi" not in bvol[name] or not isinstance(bvol[name].get("csi") or {}, dict):
+            F.add(
+                "csi-volume-retargeted",
+                "high",
+                label,
+                "%s volume %r gains csi driver %s handle %s"
+                % (label, name, a_csi.get("driver"), a_csi.get("volumeHandle")),
+                "The mount now reads and writes a CSI volume it "
+                "never touched: different data, possibly another "
+                "tenant's, with no error at the same path.",
+                "Confirm the CSI volume holds the expected data "
+                "and that the driver can provision/attach it here.",
+            )
+            continue
+        b_csi = bvol[name].get("csi") or {}
+        if (b_csi.get("driver"), b_csi.get("volumeHandle")) != (
+            a_csi.get("driver"),
+            a_csi.get("volumeHandle"),
+        ):
+            F.add(
+                "csi-volume-retargeted",
+                "high",
+                label,
+                "%s volume %r csi: %s/%s -> %s/%s"
+                % (
+                    label,
+                    name,
+                    b_csi.get("driver"),
+                    b_csi.get("volumeHandle"),
+                    a_csi.get("driver"),
+                    a_csi.get("volumeHandle"),
+                ),
+                "The volume now points at a different underlying "
+                "CSI volume: the app may start empty or read "
+                "another tenant's data at the same mount path.",
+                "Verify the new driver/handle holds the expected "
+                "data before rollout, and snapshot the old volume.",
             )
     bmounts = {
         (c.get("name"), m.get("mountPath"))

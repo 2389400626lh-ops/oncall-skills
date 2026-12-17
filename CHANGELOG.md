@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #137, #138):
+  `csi-volume-retargeted` (high; an existing volume gains a
+  `csi` source, or its CSI `driver`/`volumeHandle` changes) and
+  `affinity-required-terms-removed` (medium; required
+  nodeAffinity/podAntiAffinity terms dropped while the affinity
+  block remains). Eval scenarios CS146/CS147: 236 named rules,
+  147/147 eval scenarios, 0/60 false positives, 492 unit tests.
+
 - Two change-safety rules (issues #134, #135):
   `emptydir-sizelimit-removed` (medium; an existing emptyDir
   volume's `sizeLimit` removed or raised 4x or more) and
