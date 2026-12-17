@@ -58,8 +58,8 @@ exit=0
 
 One informational finding, gate `proceed`. That asymmetry — loud on the
 killers, quiet on routine changes — is what the
-[eval suite](../evals/EVALS.md) measures: 14/14 core dangers detected,
-0/65 false positives on safe controls like this one.
+[eval suite](../evals/EVALS.md) measures: 15/15 core dangers detected,
+0/66 false positives on safe controls like this one.
 
 **What the agent does with this:** on `stop-human-approval-required` it
 presents the findings with evidence and remediation and waits; it does not

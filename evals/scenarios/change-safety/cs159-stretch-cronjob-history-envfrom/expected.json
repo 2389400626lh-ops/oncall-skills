@@ -1,0 +1,40 @@
+{
+  "id": "CS159",
+  "title": "CronJob history limits cut to zero and 8x, envFrom became optional",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "successfulJobsHistoryLimit 12 -> 0 deletes every finished run immediately, failedJobsHistoryLimit 8 -> 1 leaves almost no failed runs to debug, and optional: true lets the pod start without report-config.",
+  "expected_findings": [
+    {
+      "id": "cronjob-history-limit-zero",
+      "match_any": [
+        "successfulJobsHistoryLimit",
+        "history"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "cronjob-history-limit-cut",
+      "match_any": [
+        "failedJobsHistoryLimit",
+        "history"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "env-from-optional",
+      "match_any": [
+        "optional",
+        "envFrom",
+        "report-config"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

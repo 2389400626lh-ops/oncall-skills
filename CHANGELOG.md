@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Three change-safety rules from contributor PRs #157/#158
+  (issues #155, #156): `env-from-optional` (medium; envFrom
+  entries matched by source kind and name, required ->
+  `optional: true` flagged instead of misreported as removed)
+  and `cronjob-history-limit-zero` / `cronjob-history-limit-cut`
+  (medium; history limits cut to 0 or 4x+, unset judged against
+  the Kubernetes defaults). Eval scenarios CS158-CS160: 247
+  named rules, 160/160 eval scenarios, 0/66 false positives,
+  511 unit tests.
+
 - Two change-safety pod-spec rules from contributor PRs #153/#154
   (issues #151, #152): `pod-active-deadline-relaxed` (medium;
   pod `activeDeadlineSeconds` removed or raised 4x+) and
