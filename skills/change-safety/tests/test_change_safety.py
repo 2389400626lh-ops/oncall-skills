@@ -6456,9 +6456,13 @@ class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
         return found
 
     def test_emptydir_sizelimit_removed_or_raised_flagged(self):
-        scratch = lambda **ed: [{"name": "scratch", "emptyDir": ed}]
+        def scratch(**ed):
+            return [{"name": "scratch", "emptyDir": ed}]
+
         for before, after in (
             (scratch(sizeLimit="1Gi"), scratch()),
+            # `emptyDir:` with no fields parses as None, meaning {}.
+            (scratch(sizeLimit="1Gi"), [{"name": "scratch", "emptyDir": None}]),
             (scratch(sizeLimit="1Gi"), scratch(sizeLimit="4Gi")),
             (scratch(sizeLimit="500Mi"), scratch(sizeLimit="4Gi")),
         ):
@@ -6467,7 +6471,9 @@ class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
             )
 
     def test_emptydir_sizelimit_safe_controls_clean(self):
-        scratch = lambda **ed: [{"name": "scratch", "emptyDir": ed}]
+        def scratch(**ed):
+            return [{"name": "scratch", "emptyDir": ed}]
+
         for before, after in (
             # Lowering and a small raise stay clean.
             (scratch(sizeLimit="2Gi"), scratch(sizeLimit="1Gi")),
@@ -6488,7 +6494,9 @@ class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
         self.assertNotIn("emptydir-sizelimit-removed", new_vol)
 
     def test_hostpath_added_or_retargeted_flagged(self):
-        vol = lambda src: [dict(name="data", **src)]
+        def vol(src):
+            return [dict(name="data", **src)]
+
         for before, after in (
             (vol({"emptyDir": {}}), vol({"hostPath": {"path": "/etc"}})),
             (
@@ -6510,7 +6518,9 @@ class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
             self.assertIn("hostpath-volume-added", self._found(before, after))
 
     def test_hostpath_safe_controls_clean(self):
-        vol = lambda src: [dict(name="data", **src)]
+        def vol(src):
+            return [dict(name="data", **src)]
+
         # Removing hostPath stays clean for this rule.
         self.assertNotIn(
             "hostpath-volume-added",

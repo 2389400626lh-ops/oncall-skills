@@ -2947,8 +2947,11 @@ def _check_pod_spec(F, before, after, label):
     # medium change ("" <-> Memory) is not judged here. Lowering the
     # limit, a small raise, and a wholly new volume stay clean.
     for name in sorted(set(bvol) & set(avol), key=str):
-        b_ed = bvol[name].get("emptyDir")
-        a_ed = avol[name].get("emptyDir")
+        if "emptyDir" not in bvol[name] or "emptyDir" not in avol[name]:
+            continue
+        # `emptyDir:` with no fields parses as None, meaning {}.
+        b_ed = bvol[name].get("emptyDir") or {}
+        a_ed = avol[name].get("emptyDir") or {}
         if not isinstance(b_ed, dict) or not isinstance(a_ed, dict):
             continue
         if "sizeLimit" not in b_ed:
@@ -2993,9 +2996,12 @@ def _check_pod_spec(F, before, after, label):
     for name in sorted(set(bvol) & set(avol), key=str):
         b_hp = bvol[name].get("hostPath")
         a_hp = avol[name].get("hostPath")
+        if "hostPath" not in avol[name]:
+            continue
+        a_hp = a_hp or {}
         if not isinstance(a_hp, dict):
             continue
-        if not isinstance(b_hp, dict):
+        if "hostPath" not in bvol[name] or not isinstance(b_hp or {}, dict):
             F.add(
                 "hostpath-volume-added",
                 "high",
