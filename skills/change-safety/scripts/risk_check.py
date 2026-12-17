@@ -6235,6 +6235,38 @@ def _check_limit_range(F, before, after, label):
                         "Confirm node capacity at the new ceiling, or "
                         "raise it in steps.",
                     )
+        # A raised (or new) floor is enforced at admission: every
+        # container requesting less than it is rejected at its next
+        # rollout or restart, while the LimitRange itself applies cleanly.
+        bmin = bentry.get("min") or {}
+        amin = aentry.get("min") or {}
+        if isinstance(bmin, dict) and isinstance(amin, dict):
+            for key in sorted(amin):
+                av = _quantity(amin[key])
+                if key not in bmin:
+                    if av:
+                        change = "unset -> %s (new floor)" % amin[key]
+                    else:
+                        continue
+                else:
+                    bv = _quantity(bmin[key])
+                    if not (bv and av and bv > 0 and av >= 4 * bv):
+                        continue
+                    change = "%s -> %s (%.1fx)" % (bmin[key], amin[key], av / bv)
+                F.add(
+                    "limitrange-min-raised",
+                    "medium",
+                    label,
+                    "%s spec.limits[type=%s].min.%s: %s"
+                    % (label, etype, key, change),
+                    "Admission now rejects every %s requesting less "
+                    "than the new %s floor: workloads below it fail at "
+                    "their next rollout or restart, not when this "
+                    "LimitRange is applied." % (etype.lower(), key),
+                    "Check current %s requests in the namespace against "
+                    "the new floor and raise them first, or raise the "
+                    "floor in steps." % key,
+                )
         for field in ("default", "defaultRequest"):
             bfield = bentry.get(field) or {}
             afield = aentry.get(field) or {}

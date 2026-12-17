@@ -20,6 +20,10 @@ measured values at each release, reproducible with
   matched PodDisruptionBudget raising `minAvailable` or cutting
   `maxUnavailable` (like units only). 261 named rules, 174/174
   eval scenarios, 0/73 false positives, 543 unit tests.
+- Change-safety rule `limitrange-min-raised` (medium; issue
+  #176): a matched LimitRange entry's `min` raised 4x or more, or
+  newly added. 261 named rules, 174/174 eval scenarios, 0/73 false
+  positives, 542 unit tests.
 
 - Two change-safety rules (issues #172, #173):
   `rbac-rules-removed` (medium; a matched Role/ClusterRole

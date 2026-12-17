@@ -2351,6 +2351,58 @@ def limit_range(entries=None):
 
 
 class TestLimitRange(unittest.TestCase):
+    def _with_min(self, container_min=None, pod_min=None):
+        entries = limit_range()["spec"]["limits"]
+        if container_min is not None:
+            entries[0]["min"] = container_min
+        if pod_min is not None:
+            entries[1]["min"] = pod_min
+        return limit_range(entries)
+
+    def test_min_raised_4x_flagged(self):
+        F, _, found = rules(
+            [self._with_min({"cpu": "100m"})], [self._with_min({"cpu": "500m"})]
+        )
+        self.assertEqual(found, {"limitrange-min-raised"})
+        evidence = " ".join(
+            str(i) for i in F.items if i["rule"] == "limitrange-min-raised"
+        )
+        self.assertIn("LimitRange/prod/team-limits", evidence)
+        self.assertIn("[type=Container].min.cpu: 100m -> 500m (5.0x)", evidence)
+
+    def test_min_memory_quantity_raised_flagged(self):
+        _, _, found = rules(
+            [self._with_min({"memory": "64Mi"})], [self._with_min({"memory": "1Gi"})]
+        )
+        self.assertEqual(found, {"limitrange-min-raised"})
+
+    def test_min_newly_added_flagged(self):
+        F, _, found = rules([limit_range()], [self._with_min(pod_min={"cpu": "1"})])
+        self.assertEqual(found, {"limitrange-min-raised"})
+        evidence = " ".join(str(i) for i in F.items)
+        self.assertIn("[type=Pod].min.cpu: unset -> 1 (new floor)", evidence)
+
+    def test_min_small_raise_lowered_or_removed_clean(self):
+        before = self._with_min({"cpu": "100m", "memory": "64Mi"})
+        for after in (
+            self._with_min({"cpu": "200m", "memory": "64Mi"}),
+            self._with_min({"cpu": "50m", "memory": "64Mi"}),
+            self._with_min({"cpu": "100m"}),
+            limit_range(),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertEqual(found, set())
+
+    def test_unchanged_with_label_change_clean(self):
+        after = self._with_min({"cpu": "100m"})
+        after["metadata"]["labels"] = {"team": "payments"}
+        _, _, found = rules([self._with_min({"cpu": "100m"})], [after])
+        self.assertEqual(found, set())
+
+    def test_new_limitrange_with_min_clean(self):
+        _, _, found = rules([], [self._with_min({"cpu": "1"})])
+        self.assertNotIn("limitrange-min-raised", found)
+
     def test_entry_removed_flagged_high(self):
         after = limit_range([{"type": "Pod", "max": {"cpu": "4"}}])
         F, _, found = rules([limit_range()], [after])
