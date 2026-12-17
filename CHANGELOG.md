@@ -11,6 +11,11 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rule `resourcequota-hard-added` (medium; issue #190):
+  a matched ResourceQuota gaining a new `spec.hard` bound for a
+  resource it did not bound before: 270 named rules, 182/182 eval
+  scenarios, 0/77 false positives, 574 unit tests.
+
 - Two change-safety rules (issues #185, #186):
   `limitrange-max-cut` (medium; a matched LimitRange entry's `max`
   ceiling cut 4x or more, or to zero) and

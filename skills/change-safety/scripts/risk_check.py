@@ -6240,6 +6240,19 @@ def _check_resource_quota(F, before, after, label):
                 "Check current usage first (kubectl describe "
                 "resourcequota) and cut in steps that stay above it.",
             )
+    for key in sorted(set(ahard) - set(bhard)):
+        F.add(
+            "resourcequota-hard-added",
+            "medium",
+            label,
+            "%s spec.hard.%s: unset -> %s (new bound)" % (label, key, ahard[key]),
+            "The namespace now enforces a hard bound on %s where none "
+            "existed: if current usage is already above it, rollouts, "
+            "restarts and scale-ups are refused and new pods stay "
+            "Pending, with no error when this is applied." % key,
+            "Check current %s usage first (kubectl describe "
+            "resourcequota) and start above it before tightening." % key,
+        )
 
 
 def _check_limit_range(F, before, after, label):
