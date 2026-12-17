@@ -2774,6 +2774,43 @@ def _check_pod_spec(F, before, after, label):
             "Confirm the new runtime class gives the isolation and "
             "compatibility the workload was placed on the old one for.",
         )
+    b_over = bps.get("overhead")
+    a_over = aps.get("overhead")
+    b_over = b_over if isinstance(b_over, dict) else {}
+    a_over = a_over if isinstance(a_over, dict) else {}
+    for res_name in sorted(a_over):
+        av = a_over[res_name]
+        aq = _quantity(av)
+        if aq is None or aq <= 0:
+            continue
+        bv = b_over.get(res_name)
+        bq = _quantity(bv) if bv is not None else None
+        if bq is None or bq <= 0:
+            F.add(
+                "pod-overhead-raised",
+                "medium",
+                label,
+                "%s overhead.%s: unset -> %s" % (label, res_name, av),
+                "Pod overhead adds extra %s charged to scheduling and "
+                "namespace quota on top of container requests, shrinking "
+                "how many pods fit per node." % res_name,
+                "Verify node capacity and namespace ResourceQuota headroom "
+                "can absorb the added pod overhead across all replicas.",
+            )
+        elif aq >= 4 * bq:
+            F.add(
+                "pod-overhead-raised",
+                "medium",
+                label,
+                "%s overhead.%s: %s -> %s (%.1fx)"
+                % (label, res_name, bv, av, aq / bq),
+                "Pod overhead for %s jumped %.1fx, silently reducing pods "
+                "per node and risking namespace quota exhaustion."
+                % (res_name, aq / bq),
+                "Confirm node allocatable capacity and namespace "
+                "ResourceQuota headroom before rolling out the higher "
+                "overhead.",
+            )
     b_prio = bps.get("priorityClassName")
     a_prio = aps.get("priorityClassName")
     if b_prio and not a_prio:
