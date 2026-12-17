@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rules `hpa-scale-up-stabilization-raised` (medium:
+  `spec.behavior.scaleUp.stabilizationWindowSeconds` raised by 300s
+  or more to at least 300s, unset counting as 0, delaying scale-up
+  into a traffic spike) and `storageclass-parameters-change`
+  (medium: StorageClass `parameters` edited in place, which is
+  immutable in Kubernetes). Safe-control scenario CS71 now keeps
+  parameters unchanged (the old fixture encoded a parameter addition
+  as safe). Eval scenarios CS195/CS196: 283 named rules, 196/196
+  eval scenarios, 0/84 false positives, 595 unit tests.
+
 - Change-safety rules `namespace-psa-enforce-version-downgraded`
   (medium: `enforce-version` pinned to an older Pod Security profile
   revision than before, unset counting as `latest`, while enforce

@@ -1,0 +1,29 @@
+{
+  "id": "CS195",
+  "title": "HPA scale-up stabilization raised to 600s and StorageClass parameters changed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Adding a 600s scale-up stabilization window (unset defaults to 0) delays scale-up ten minutes into a traffic spike, and editing StorageClass parameters in place is immutable in Kubernetes and changes future PVC characteristics; both apply cleanly in Git.",
+  "expected_findings": [
+    {
+      "id": "hpa-scale-up-stabilization-raised",
+      "match_any": [
+        "scaleUp.stabilizationWindowSeconds: unset (defaults to 0) -> 600"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "storageclass-parameters-change",
+      "match_any": [
+        "parameters changed: iops: 3000 -> removed, type: gp3 -> gp2"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

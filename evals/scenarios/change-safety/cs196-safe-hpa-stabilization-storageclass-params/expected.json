@@ -1,0 +1,14 @@
+{
+  "id": "CS196",
+  "title": "HPA scale-up stabilization set to 60s, StorageClass label added",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "A 60s scale-up stabilization window is below the five-minute delay threshold and the StorageClass only gains a label with parameters unchanged; neither new rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

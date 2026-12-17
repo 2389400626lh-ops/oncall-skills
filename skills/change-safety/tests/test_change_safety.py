@@ -3967,6 +3967,35 @@ class TestPdbHpaBehavior(unittest.TestCase):
             self.assertIn("hpa-scale-up-policy-cut", found)
             self.assertEqual(F.items[0]["severity"], "medium")
 
+    def test_hpa_scale_up_stabilization_raised_flagged(self):
+        def window(seconds):
+            return {"scaleUp": {"stabilizationWindowSeconds": seconds}}
+
+        for before, after in (
+            (self._hpa(), self._hpa(window(600))),  # unset defaults to 0
+            (self._hpa(window(0)), self._hpa(window(300))),
+            (self._hpa(window(60)), self._hpa(window(600))),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("hpa-scale-up-stabilization-raised", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["hpa-scale-up-stabilization-raised"], "medium")
+
+    def test_hpa_scale_up_stabilization_safe_controls_clean(self):
+        def window(seconds):
+            return {"scaleUp": {"stabilizationWindowSeconds": seconds}}
+
+        for before, after in (
+            (self._hpa(), self._hpa(window(60))),  # small delay
+            (self._hpa(), self._hpa(window(299))),  # under five minutes
+            (self._hpa(window(300)), self._hpa(window(300))),  # unchanged
+            (self._hpa(window(300)), self._hpa(window(450))),  # under +300
+            (self._hpa(window(600)), self._hpa()),  # removed, back to 0
+            (self._hpa(window(600)), self._hpa(window(0))),  # lowered
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("hpa-scale-up-stabilization-raised", found)
+
     def test_hpa_behavior_safe_controls_clean(self):
         def window(seconds):
             return {"scaleDown": {"stabilizationWindowSeconds": seconds}}
@@ -4035,6 +4064,26 @@ class TestStorageClass(unittest.TestCase):
             sev = {i["rule"]: i["severity"] for i in F.items}
             self.assertEqual(sev["storageclass-volume-expansion-disabled"], "medium")
 
+    def test_parameters_change_flagged(self):
+        for after in (
+            self._sc(parameters={"type": "gp2"}),
+            self._sc(parameters={"type": "gp3", "iops": "4000"}),
+            self._sc(parameters={}),
+        ):
+            F, _, found = rules([self._sc()], [after])
+            self.assertIn("storageclass-parameters-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["storageclass-parameters-change"], "medium")
+
+    def test_parameters_safe_controls_clean(self):
+        for before, after in (
+            (self._sc(), self._sc()),
+            (self._sc(parameters={}), self._sc(parameters={})),
+            (self._sc(), self._sc(labels={"team": "storage"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("storageclass-parameters-change", found)
+
     def test_storage_class_safe_controls_clean(self):
         for before, after in (
             # Delete -> Retain is the safe direction.
@@ -4046,7 +4095,7 @@ class TestStorageClass(unittest.TestCase):
                 self._sc(allowVolumeExpansion=False),
                 self._sc(allowVolumeExpansion=True),
             ),
-            # Unrelated parameter change.
+            # Parameter change (clean for reclaim/expansion rules).
             (
                 self._sc(reclaimPolicy="Retain", allowVolumeExpansion=True),
                 self._sc(

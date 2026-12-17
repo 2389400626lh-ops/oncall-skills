@@ -5,7 +5,6 @@ metadata:
 provisioner: ebs.csi.aws.com
 parameters:
   type: gp3
-  iops: "4000"
 reclaimPolicy: Retain
 allowVolumeExpansion: true
 ---
