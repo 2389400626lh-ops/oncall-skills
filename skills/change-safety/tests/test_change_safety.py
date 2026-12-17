@@ -4517,6 +4517,75 @@ class TestHpaScaleTarget(unittest.TestCase):
         self.assertNotIn("hpa-scale-target-change", found)
 
 
+class TestPdbTightened(unittest.TestCase):
+    def _pdb(self, **spec):
+        return {
+            "apiVersion": "policy/v1",
+            "kind": "PodDisruptionBudget",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": dict({"selector": {"matchLabels": {"app": "web"}}}, **spec),
+        }
+
+    def _evidence(self, findings):
+        return " ".join(
+            str(f) for f in findings.items if f["rule"] == "pdb-tightened"
+        )
+
+    def test_min_available_raised_flagged(self):
+        findings, _, found = rules(
+            [self._pdb(minAvailable=1)], [self._pdb(minAvailable=3)]
+        )
+        self.assertEqual(found, {"pdb-tightened"})
+        evidence = self._evidence(findings)
+        self.assertIn("PodDisruptionBudget/prod/web", evidence)
+        self.assertIn("minAvailable 1 -> 3", evidence)
+
+    def test_max_unavailable_cut_to_zero_flagged(self):
+        findings, _, found = rules(
+            [self._pdb(maxUnavailable=2)], [self._pdb(maxUnavailable=0)]
+        )
+        self.assertEqual(found, {"pdb-tightened"})
+        evidence = self._evidence(findings)
+        self.assertIn("maxUnavailable 2 -> 0", evidence)
+        self.assertIn("No voluntary eviction", evidence)
+
+    def test_percentages_tightened_flagged(self):
+        _, _, found = rules(
+            [self._pdb(minAvailable="50%")], [self._pdb(minAvailable="90%")]
+        )
+        self.assertEqual(found, {"pdb-tightened"})
+        _, _, found = rules(
+            [self._pdb(maxUnavailable="25%")], [self._pdb(maxUnavailable="10%")]
+        )
+        self.assertEqual(found, {"pdb-tightened"})
+
+    def test_loosening_clean(self):
+        for before, after in (
+            (self._pdb(minAvailable=3), self._pdb(minAvailable=1)),
+            (self._pdb(maxUnavailable=0), self._pdb(maxUnavailable=2)),
+            (self._pdb(minAvailable="90%"), self._pdb(minAvailable="50%")),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pdb-tightened", found)
+
+    def test_unchanged_budget_with_label_change_clean(self):
+        after = self._pdb(minAvailable=2)
+        after["metadata"]["labels"] = {"team": "payments"}
+        _, _, found = rules([self._pdb(minAvailable=2)], [after])
+        self.assertEqual(found, set())
+
+    def test_new_budget_clean(self):
+        _, _, found = rules([], [self._pdb(maxUnavailable=0)])
+        self.assertNotIn("pdb-tightened", found)
+
+    def test_count_to_percent_not_compared(self):
+        # 2 pods vs 50% depends on the replica count the PDB lacks.
+        _, _, found = rules(
+            [self._pdb(maxUnavailable="50%")], [self._pdb(maxUnavailable=2)]
+        )
+        self.assertNotIn("pdb-tightened", found)
+
+
 class TestPdbSelector(unittest.TestCase):
     def _pdb(self, selector="default", labels=None):
         d = {

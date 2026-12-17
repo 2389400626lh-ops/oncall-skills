@@ -4330,6 +4330,47 @@ def _check_pdb(F, before, after, label):
             "Keep the PDB at least as strong as your availability target.",
         )
 
+    # Tightening is the opposite risk: a budget stricter than the
+    # replicas can satisfy blocks every voluntary eviction, so drains,
+    # node upgrades and rollouts stall at runtime with nothing failing
+    # at apply time. Only compare like with like: an int against a
+    # percentage depends on the replica count, which the PDB lacks.
+    def _budget(v):
+        if isinstance(v, bool):
+            return None
+        if isinstance(v, int):
+            return ("count", v)
+        if isinstance(v, str) and v.strip().endswith("%"):
+            p = _pct(v)
+            return ("percent", p) if p is not None else None
+        return None
+
+    tightened = []
+    bb, ab = _budget(bmin), _budget(amin)
+    if bb and ab and bb[0] == ab[0] and ab[1] > bb[1]:
+        tightened.append("minAvailable %s -> %s" % (bmin, amin))
+    bb, ab = _budget(bmax), _budget(amax)
+    if bb and ab and bb[0] == ab[0] and ab[1] < bb[1]:
+        tightened.append("maxUnavailable %s -> %s" % (bmax, amax))
+    if tightened:
+        blocks = _budget(amax) in (("count", 0), ("percent", 0.0))
+        F.add(
+            "pdb-tightened",
+            "medium",
+            label,
+            "%s spec.%s" % (label, ", spec.".join(tightened)),
+            "No voluntary eviction is allowed at all: node drains and "
+            "upgrades block on these pods until the budget is relaxed."
+            if blocks
+            else "A budget stricter than the workload's replicas can "
+            "satisfy blocks voluntary evictions: node drains, upgrades "
+            "and rollouts stall at runtime with no error at apply time.",
+            "Check the budget against the replica count (minAvailable "
+            "below replicas, maxUnavailable at least 1) before applying, "
+            "and scale the workload up first if the stricter budget is "
+            "intended.",
+        )
+
     def _selector_nonempty(sel):
         if not isinstance(sel, dict):
             return False
