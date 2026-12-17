@@ -11,6 +11,13 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rules `resourcequota-scopes-added` (medium; issue
+  #197: a `spec.scopes` list newly added where the quota had none,
+  narrowing what counts against `hard`) and `limitrange-min-removed`
+  (medium; issue #198: a matched LimitRange entry's `min` floor for
+  a resource removed). Eval scenarios CS189/CS190: 277 named rules,
+  190/190 eval scenarios, 0/81 false positives, 586 unit tests.
+
 - Change-safety rule `limitrange-ratio-added` (medium; issue #194):
   a matched LimitRange entry gaining a new `maxLimitRequestRatio`
   for a resource it did not ratio-cap before: 275 named rules,

@@ -1,0 +1,25 @@
+{
+  "id": "CS189",
+  "title": "ResourceQuota scopes newly added and LimitRange min floor removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Adding scopes [NotTerminating] narrows the quota so terminating pods stop counting against hard limits sized for the namespace, and dropping the Container min cpu floor lets containers request arbitrarily little; both objects apply cleanly.",
+  "expected_findings": [
+    {
+      "id": "resourcequota-scopes-added",
+      "match_any": ["spec.scopes: unset -> NotTerminating"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "limitrange-min-removed",
+      "match_any": ["min.cpu: 100m -> removed"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

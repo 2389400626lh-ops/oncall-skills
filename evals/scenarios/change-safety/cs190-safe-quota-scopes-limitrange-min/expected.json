@@ -1,0 +1,14 @@
+{
+  "id": "CS190",
+  "title": "ResourceQuota scopes unchanged and LimitRange min tuned modestly, labels added",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Scopes are unchanged, the min cpu floor rises modestly from 100m to 150m, and labels are added; neither the scopes-added nor the min-removed rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

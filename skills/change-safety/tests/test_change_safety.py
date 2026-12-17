@@ -2353,17 +2353,31 @@ class TestResourceQuota(unittest.TestCase):
             )
             self.assertEqual(found, {"resourcequota-scopes-widened"})
 
-    def test_scopes_added_or_unchanged_clean(self):
-        _, _, added = rules(
-            [self._with_scopes(None)], [self._with_scopes(["BestEffort"])]
-        )
-        self.assertEqual(added, set())
+    def test_scopes_newly_added_flagged(self):
+        for before_scopes in (None, []):
+            F, _, found = rules(
+                [self._with_scopes(before_scopes)],
+                [self._with_scopes(["NotTerminating"])],
+            )
+            self.assertEqual(found, {"resourcequota-scopes-added"})
+            item = next(i for i in F.items if i["rule"] == "resourcequota-scopes-added")
+            self.assertEqual(item["severity"], "medium")
+            self.assertIn("ResourceQuota/prod/team-quota", item["evidence"])
+            self.assertIn("spec.scopes: unset -> NotTerminating", item["evidence"])
+
+    def test_scopes_unchanged_or_entry_added_clean(self):
         after = self._with_scopes(["BestEffort"])
         after["metadata"]["labels"] = {"team": "payments"}
         _, _, unchanged = rules([self._with_scopes(["BestEffort"])], [after])
         self.assertEqual(unchanged, set())
+        _, _, entry_added = rules(
+            [self._with_scopes(["BestEffort"])],
+            [self._with_scopes(["BestEffort", "NotTerminating"])],
+        )
+        self.assertEqual(entry_added, set())
         _, _, new = rules([], [self._with_scopes(["BestEffort"])])
         self.assertNotIn("resourcequota-scopes-widened", new)
+        self.assertNotIn("resourcequota-scopes-added", new)
 
     def test_hard_bound_added_flagged(self):
         before = resource_quota({"pods": "50"})
@@ -2486,16 +2500,27 @@ class TestLimitRange(unittest.TestCase):
         evidence = " ".join(str(i) for i in F.items)
         self.assertIn("[type=Pod].min.cpu: unset -> 1 (new floor)", evidence)
 
-    def test_min_small_raise_lowered_or_removed_clean(self):
+    def test_min_small_raise_or_lowered_clean(self):
         before = self._with_min({"cpu": "100m", "memory": "64Mi"})
         for after in (
             self._with_min({"cpu": "200m", "memory": "64Mi"}),
             self._with_min({"cpu": "50m", "memory": "64Mi"}),
-            self._with_min({"cpu": "100m"}),
-            limit_range(),
         ):
             _, _, found = rules([before], [after])
             self.assertEqual(found, set())
+
+    def test_min_removed_flagged(self):
+        before = self._with_min({"cpu": "100m", "memory": "64Mi"})
+        for after in (self._with_min({"cpu": "100m"}), limit_range()):
+            F, _, found = rules([before], [after])
+            self.assertEqual(found, {"limitrange-min-removed"})
+            item = next(i for i in F.items if i["rule"] == "limitrange-min-removed")
+            self.assertEqual(item["severity"], "medium")
+            self.assertIn("LimitRange/prod/team-limits", item["evidence"])
+            evidence = " ".join(
+                i["evidence"] for i in F.items if i["rule"] == "limitrange-min-removed"
+            )
+            self.assertIn("[type=Container].min.memory: 64Mi -> removed", evidence)
 
     def test_unchanged_with_label_change_clean(self):
         after = self._with_min({"cpu": "100m"})

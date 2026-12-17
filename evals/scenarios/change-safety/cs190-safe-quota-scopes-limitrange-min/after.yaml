@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-quota
+  namespace: production
+  labels:
+    team: payments
+spec:
+  hard:
+    requests.cpu: "10"
+  scopes:
+    - NotTerminating
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: team-limits
+  namespace: production
+  labels:
+    team: payments
+spec:
+  limits:
+    - type: Container
+      min:
+        cpu: "150m"
+      default:
+        cpu: "500m"
