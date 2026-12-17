@@ -7827,3 +7827,96 @@ class TestPodRunAsUserAndRbacSubjectsRemoved(unittest.TestCase):
         )
         _, _, new = rules([], [self._binding([web])])
         self.assertNotIn("rbac-subjects-removed", new)
+
+
+class TestServiceAccountSecretAndClusterRoleAggregation(unittest.TestCase):
+    def _sa(self, secrets=None, labels=None):
+        sa = {
+            "apiVersion": "v1",
+            "kind": "ServiceAccount",
+            "metadata": {"name": "web", "namespace": "prod"},
+        }
+        if secrets is not None:
+            sa["secrets"] = [{"name": n} for n in secrets]
+        if labels is not None:
+            sa["metadata"]["labels"] = labels
+        return sa
+
+    def test_serviceaccount_secret_removed_flagged(self):
+        for before, after in (
+            (self._sa(["web-token"]), self._sa()),
+            (self._sa(["web-token", "other"]), self._sa(["other"])),
+            (self._sa(["web-token"]), self._sa([])),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("serviceaccount-secret-removed", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["serviceaccount-secret-removed"], "medium")
+            evidence = [
+                i["evidence"]
+                for i in F.items
+                if i["rule"] == "serviceaccount-secret-removed"
+            ]
+            self.assertTrue(any("web-token" in e for e in evidence))
+
+    def test_serviceaccount_secret_safe_controls_clean(self):
+        for before, after in (
+            # Entries added stay clean.
+            (self._sa(), self._sa(["web-token"])),
+            (self._sa(["web-token"]), self._sa(["web-token", "other"])),
+            # Unchanged account next to a label change stays clean.
+            (
+                self._sa(["web-token"]),
+                self._sa(["web-token"], labels={"team": "ml"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("serviceaccount-secret-removed", found)
+        # Newly added ServiceAccount stays clean.
+        _, _, new = rules([], [self._sa(["web-token"])])
+        self.assertNotIn("serviceaccount-secret-removed", new)
+
+    def _cluster_role(self, aggregated=True, labels=None):
+        role = {
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "ClusterRole",
+            "metadata": {"name": "aggregate-reader"},
+            "rules": [],
+        }
+        if aggregated:
+            role["aggregationRule"] = {
+                "clusterRoleSelectors": [
+                    {"matchLabels": {"rbac.example.com/aggregate": "true"}}
+                ]
+            }
+        if labels is not None:
+            role["metadata"]["labels"] = labels
+        return role
+
+    def test_clusterrole_aggregation_removed_flagged(self):
+        F, _, found = rules([self._cluster_role()], [self._cluster_role(False)])
+        self.assertIn("clusterrole-aggregation-removed", found)
+        sev = {i["rule"]: i["severity"] for i in F.items}
+        self.assertEqual(sev["clusterrole-aggregation-removed"], "medium")
+        evidence = [
+            i["evidence"]
+            for i in F.items
+            if i["rule"] == "clusterrole-aggregation-removed"
+        ]
+        self.assertTrue(any("aggregate-reader" in e for e in evidence))
+
+    def test_clusterrole_aggregation_safe_controls_clean(self):
+        for before, after in (
+            # aggregationRule added stays clean.
+            (self._cluster_role(False), self._cluster_role()),
+            # Unchanged role next to a label change stays clean.
+            (
+                self._cluster_role(),
+                self._cluster_role(labels={"team": "ml"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("clusterrole-aggregation-removed", found)
+        # Newly added ClusterRole stays clean.
+        _, _, new = rules([], [self._cluster_role()])
+        self.assertNotIn("clusterrole-aggregation-removed", new)

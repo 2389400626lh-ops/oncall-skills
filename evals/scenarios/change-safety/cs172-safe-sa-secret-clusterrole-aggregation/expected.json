@@ -1,0 +1,14 @@
+{
+  "id": "CS172",
+  "title": "ServiceAccount secret added and ClusterRole aggregationRule added",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "A second secrets entry is added to the ServiceAccount and aggregationRule is added to the ClusterRole, with only team labels besides; nothing risky changes.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

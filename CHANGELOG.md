@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #170, #171):
+  `serviceaccount-secret-removed` (medium; a matched
+  ServiceAccount losing a `secrets` entry) and
+  `clusterrole-aggregation-removed` (medium; a matched
+  ClusterRole losing its `aggregationRule`). Eval scenarios
+  CS171/CS172: 258 named rules, 172/172 eval scenarios, 0/72
+  false positives, 531 unit tests.
+
 - Effective pod-level `runAsUser` coverage (issue #145): the
   existing `run-as-root` rule (high) now judges the effective UID
   per container including init containers (container value

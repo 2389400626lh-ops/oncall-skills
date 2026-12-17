@@ -1,0 +1,25 @@
+{
+  "id": "CS171",
+  "title": "ServiceAccount secret removed and ClusterRole aggregationRule removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The web-token entry is dropped from the ServiceAccount secrets list so pods using the account lose the mounted credential at the next rollout, and aggregationRule is removed from the ClusterRole so the aggregated permissions silently disappear for bound subjects.",
+  "expected_findings": [
+    {
+      "id": "serviceaccount-secret-removed",
+      "match_any": ["secrets entries removed", "web-token"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "clusterrole-aggregation-removed",
+      "match_any": ["aggregationRule removed", "aggregate-reader"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

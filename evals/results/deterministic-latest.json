@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T11:51:17Z",
+  "generated_at": "2026-12-17T12:58:35Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 170,
-    "scenarios_ran": 170,
+    "scenarios_total": 172,
+    "scenarios_ran": 172,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 99,
-    "safe_scenarios_ran": 71,
+    "danger_scenarios_ran": 100,
+    "safe_scenarios_ran": 72,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 184,
-      "expected_findings_detected": 184,
+      "expected_findings_total": 186,
+      "expected_findings_detected": 186,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 199,
-      "expected_findings_detected": 199,
+      "expected_findings_total": 201,
+      "expected_findings_detected": 201,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 170,
+    "scenarios_passed": 172,
     "scenarios_failed": 0
   },
   "results": [
@@ -1786,6 +1786,45 @@
     {
       "id": "CS170",
       "title": "Pod-level runAsUser 0 under container override and RoleBinding only relabelled",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS171",
+      "title": "ServiceAccount secret removed and ClusterRole aggregationRule removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "workload",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "serviceaccount-secret-removed",
+          "matched_finding": "serviceaccount-secret-removed"
+        },
+        {
+          "expected_id": "clusterrole-aggregation-removed",
+          "matched_finding": "clusterrole-aggregation-removed"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS172",
+      "title": "ServiceAccount secret added and ClusterRole aggregationRule added",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",
