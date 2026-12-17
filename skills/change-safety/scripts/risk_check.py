@@ -3006,8 +3006,7 @@ def _check_pod_spec(F, before, after, label):
                 "hostpath-volume-added",
                 "high",
                 label,
-                "%s volume %r gains hostPath %s"
-                % (label, name, a_hp.get("path")),
+                "%s volume %r gains hostPath %s" % (label, name, a_hp.get("path")),
                 "The container now reads and writes the node "
                 "filesystem at that path: node credentials, other "
                 "pods' data, and host config are within reach.",

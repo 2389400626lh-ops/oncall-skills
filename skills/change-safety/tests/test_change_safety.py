@@ -6450,9 +6450,7 @@ class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
         return d
 
     def _found(self, before_volumes, after_volumes):
-        _, _, found = rules(
-            [self._with(before_volumes)], [self._with(after_volumes)]
-        )
+        _, _, found = rules([self._with(before_volumes)], [self._with(after_volumes)])
         return found
 
     def test_emptydir_sizelimit_removed_or_raised_flagged(self):
@@ -6466,9 +6464,7 @@ class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
             (scratch(sizeLimit="1Gi"), scratch(sizeLimit="4Gi")),
             (scratch(sizeLimit="500Mi"), scratch(sizeLimit="4Gi")),
         ):
-            self.assertIn(
-                "emptydir-sizelimit-removed", self._found(before, after)
-            )
+            self.assertIn("emptydir-sizelimit-removed", self._found(before, after))
 
     def test_emptydir_sizelimit_safe_controls_clean(self):
         def scratch(**ed):
@@ -6484,13 +6480,9 @@ class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
                 scratch(sizeLimit="1Gi", medium="Memory"),
             ),
         ):
-            self.assertNotIn(
-                "emptydir-sizelimit-removed", self._found(before, after)
-            )
+            self.assertNotIn("emptydir-sizelimit-removed", self._found(before, after))
         # A wholly new volume stays clean.
-        _, _, new_vol = rules(
-            [self._with([])], [self._with(scratch())]
-        )
+        _, _, new_vol = rules([self._with([])], [self._with(scratch())])
         self.assertNotIn("emptydir-sizelimit-removed", new_vol)
 
     def test_hostpath_added_or_retargeted_flagged(self):
