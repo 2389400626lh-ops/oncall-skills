@@ -2655,7 +2655,8 @@ def _check_pod_spec(F, before, after, label):
         )
     # preemptionPolicy: unset means PreemptLowerPriority.
     b_preempt = bps.get("preemptionPolicy")
-    if aps.get("preemptionPolicy") == "Never" and b_preempt != "Never":
+    a_preempt = aps.get("preemptionPolicy")
+    if a_preempt == "Never" and b_preempt != "Never":
         F.add(
             "preemption-policy-never",
             "medium",
@@ -2665,6 +2666,18 @@ def _check_pod_spec(F, before, after, label):
             "node pressure its new pods may stay Pending.",
             "Keep the default PreemptLowerPriority unless the workload must "
             "never evict others, and confirm there is spare capacity.",
+        )
+    elif b_preempt == "Never" and a_preempt != "Never":
+        F.add(
+            "preemption-policy-preempt-lower-priority",
+            "medium",
+            label,
+            "%s preemptionPolicy: Never -> %s" % (label, a_preempt or "unset"),
+            "The workload can now preempt and evict lower-priority pods "
+            "under node pressure, widening its blast radius onto co-located "
+            "services.",
+            "Keep preemptionPolicy: Never unless this workload is meant to "
+            "evict lower-priority pods, and review co-located PriorityClasses.",
         )
     # dnsPolicy: unset means ClusterFirst. Only flag leaving the
     # ClusterFirst family; removing an explicit ClusterFirst is a no-op.

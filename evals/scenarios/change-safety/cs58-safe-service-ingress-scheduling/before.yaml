@@ -47,7 +47,7 @@ spec:
     spec:
       schedulingGates:
         - name: example.com/quota
-      preemptionPolicy: Never
+      preemptionPolicy: PreemptLowerPriority
       containers:
         - name: web
           image: registry.example.com/web:1.0.0
