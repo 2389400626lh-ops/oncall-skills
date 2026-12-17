@@ -18,7 +18,7 @@ Start with `change-safety`, the flagship. Then ask your agent:
 - *"This alert is firing. Page, watch, or noise?"*
 - *"Errors started at 14:03. Was it the deploy? Should we roll back?"*
 
-Proof, not promises: the change-safety checker passes **180/180 published eval scenarios** (15/15 core findings, 195/195 stretch findings, **0/76 false positives** on safe controls), and **571 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
+Proof, not promises: the change-safety checker passes **182/182 published eval scenarios** (15/15 core findings, 197/197 stretch findings, **0/77 false positives** on safe controls), and **573 unit tests** run in CI. Known limits are published in [evals/EVALS.md](evals/EVALS.md), not hidden. Reproduce with `python3 evals/run_evals.py`.
 
 Listed in [Build with Claude](https://github.com/davepoon/buildwithclaude) and on [skills.sh](https://skills.sh/aniketatgithub/oncall-skills).
 
@@ -28,7 +28,7 @@ Same dangerous manifest change, two reviews — replicas 6 → 0, wildcard RBAC 
 |---|---|
 | The verdict is the model's opinion that run — it may flag the change, skim it, or approve it, and a re-run can disagree | `risk_level: critical`, `gate: stop-human-approval-required` |
 | Nothing blocks the merge: no exit code, nothing for CI to gate on | **13 findings**, incl. `rbac-wildcard-added` and `replicas-to-zero` (critical), `configmap-key-removed`, `pdb-deleted` (high) |
-| Accuracy is unmeasured — you find out what it misses in production | `exit=2` under `--fail-on high`; accuracy published: 180/180 eval scenarios, 0/76 false positives |
+| Accuracy is unmeasured — you find out what it misses in production | `exit=2` under `--fail-on high`; accuracy published: 182/182 eval scenarios, 0/77 false positives |
 
 ![Terminal demo: change-safety flags a dangerous manifest change as critical with 13 findings and exit code 2](docs/demo.gif)
 
@@ -89,7 +89,7 @@ Prose is advice. Every skill here pairs its `SKILL.md` judgment with a determini
 
 | Skill | Use when | Executable check |
 |---|---|---|
-| [`change-safety`](skills/change-safety/SKILL.md) | Before any prod change ships | `risk_check.py` (268 named rules, blast radius, CI gate) + `rollback_check.py` (plan completeness) |
+| [`change-safety`](skills/change-safety/SKILL.md) | Before any prod change ships | `risk_check.py` (269 named rules, blast radius, CI gate) + `rollback_check.py` (plan completeness) |
 | [`alert-triage`](skills/alert-triage/SKILL.md) | An alert fires | `triage_check.py` — PAGE / WATCH / NOISE with reasons |
 | [`deploy-correlation`](skills/deploy-correlation/SKILL.md) | Regression starts, deploy suspected | `correlate.py` — window + diff-touch verdict, causation caveats |
 | [`rollback-call`](skills/rollback-call/SKILL.md) | Roll back, forward, or hold? | `rollback_decision.py` — rule trace, escalates on forward-only migrations |

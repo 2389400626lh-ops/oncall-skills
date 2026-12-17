@@ -1,0 +1,25 @@
+{
+  "id": "CS181",
+  "title": "LimitRange max cut 8x, ResourceQuota scopeSelector retargeted",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Cutting the container max cpu 8 to 1 rejects every workload requesting more at its next rollout, and retargeting scopeSelector team=payments to team=search leaves payments unbounded while search is suddenly governed.",
+  "expected_findings": [
+    {
+      "id": "limitrange-max-cut",
+      "match_any": ["max.cpu: 8 -> 1"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "resourcequota-scope-changed",
+      "match_any": ["spec.scopeSelector:"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
