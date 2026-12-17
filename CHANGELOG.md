@@ -11,6 +11,10 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rule `limitrange-ratio-added` (medium; issue #194):
+  a matched LimitRange entry gaining a new `maxLimitRequestRatio`
+  for a resource it did not ratio-cap before: 274 named rules,
+  186/186 eval scenarios, 0/79 false positives, 582 unit tests.
 - Change-safety rule `limitrange-default-added` (medium; issue #193):
   a matched LimitRange entry gaining a new `default` or
   `defaultRequest` value for a resource it did not default before:

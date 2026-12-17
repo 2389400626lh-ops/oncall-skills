@@ -2552,7 +2552,7 @@ class TestLimitRange(unittest.TestCase):
         _, _, found = rules([self._with_ratio({"cpu": 4})], [self._with_ratio(None)])
         self.assertEqual(found, {"limitrange-ratio-raised"})
 
-    def test_ratio_small_raise_lowering_and_added_clean(self):
+    def test_ratio_small_raise_and_lowering_clean(self):
         _, _, small = rules(
             [self._with_ratio({"cpu": 4})], [self._with_ratio({"cpu": 6})]
         )
@@ -2561,8 +2561,6 @@ class TestLimitRange(unittest.TestCase):
             [self._with_ratio({"cpu": 8})], [self._with_ratio({"cpu": 4})]
         )
         self.assertEqual(lowered, set())
-        _, _, added = rules([self._with_ratio(None)], [self._with_ratio({"cpu": 4})])
-        self.assertEqual(added, set())
 
     def _with_defaults(self, default=None, default_request=None):
         entries = limit_range()["spec"]["limits"]
@@ -2740,6 +2738,62 @@ class TestLimitRange(unittest.TestCase):
         self.assertNotIn("limitrange-ratio-cut", new_lr)
         # Unchanged LimitRange with label change stays clean.
         labeled = self._with_ratio({"cpu": 16})
+        labeled["metadata"]["labels"] = {"team": "payments"}
+        _, _, unchanged = rules([before], [labeled])
+        self.assertEqual(unchanged, set())
+
+    def test_ratio_added_flagged(self):
+        before_entries = [
+            {"type": "Container", "max": {"cpu": "2", "memory": "2Gi"}},
+            {"type": "Pod", "max": {"cpu": "4"}},
+        ]
+        after_entries = [
+            {
+                "type": "Container",
+                "max": {"cpu": "2", "memory": "2Gi"},
+                "maxLimitRequestRatio": {"cpu": "2"},
+            },
+            {"type": "Pod", "max": {"cpu": "4"}},
+        ]
+        F, _, found = rules(
+            [limit_range(before_entries)], [limit_range(after_entries)]
+        )
+        self.assertEqual(found, {"limitrange-ratio-added"})
+        item = next(i for i in F.items if i["rule"] == "limitrange-ratio-added")
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn("LimitRange/prod/team-limits", item["evidence"])
+        self.assertIn(
+            "[type=Container].maxLimitRequestRatio.cpu: unset -> 2 (new ratio)",
+            item["evidence"],
+        )
+
+    def test_ratio_added_safe_controls_clean(self):
+        before = self._with_ratio({"cpu": 8})
+        # Raising/lowering/removing existing ratios do not double-report limitrange-ratio-added.
+        _, _, raised = rules([before], [self._with_ratio({"cpu": 32})])
+        self.assertEqual(raised, {"limitrange-ratio-raised"})
+        _, _, small_lower = rules([before], [self._with_ratio({"cpu": 4})])
+        self.assertEqual(small_lower, set())
+        _, _, removed = rules([before], [self._with_ratio(None)])
+        self.assertEqual(removed, {"limitrange-ratio-raised"})
+        # Wholly new entry type stays clean.
+        with_pvc = limit_range(
+            limit_range()["spec"]["limits"]
+            + [
+                {
+                    "type": "PersistentVolumeClaim",
+                    "max": {"storage": "10Gi"},
+                    "maxLimitRequestRatio": {"storage": "2"},
+                }
+            ]
+        )
+        _, _, new_entry = rules([limit_range()], [with_pvc])
+        self.assertEqual(new_entry, set())
+        # Wholly new LimitRange stays clean.
+        _, _, new_lr = rules([], [self._with_ratio({"cpu": 2})])
+        self.assertNotIn("limitrange-ratio-added", new_lr)
+        # Unchanged LimitRange with label change stays clean.
+        labeled = self._with_ratio({"cpu": 8})
         labeled["metadata"]["labels"] = {"team": "payments"}
         _, _, unchanged = rules([before], [labeled])
         self.assertEqual(unchanged, set())
