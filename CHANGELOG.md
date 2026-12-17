@@ -11,6 +11,10 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Eval scenarios CS183/CS184 for the two rules above (danger: newly
+  added LimitRange max ceiling + ResourceQuota hard bound; safe
+  control: existing bounds raised modestly): 271 named rules,
+  184/184 eval scenarios, 0/78 false positives, 576 unit tests.
 - Change-safety rule `resourcequota-hard-added` (medium; issue #190):
   a matched ResourceQuota gaining a new `spec.hard` bound for a
   resource it did not bound before: 271 named rules, 182/182 eval

@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T16:41:55Z",
+  "generated_at": "2026-12-17T17:43:59Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 182,
-    "scenarios_ran": 182,
+    "scenarios_total": 184,
+    "scenarios_ran": 184,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 105,
-    "safe_scenarios_ran": 77,
+    "danger_scenarios_ran": 106,
+    "safe_scenarios_ran": 78,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 197,
-      "expected_findings_detected": 197,
+      "expected_findings_total": 199,
+      "expected_findings_detected": 199,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 212,
-      "expected_findings_detected": 212,
+      "expected_findings_total": 214,
+      "expected_findings_detected": 214,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 182,
+    "scenarios_passed": 184,
     "scenarios_failed": 0
   },
   "results": [
@@ -2039,6 +2039,45 @@
     {
       "id": "CS182",
       "title": "Small LimitRange max cut, ResourceQuota scopeSelector added",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS183",
+      "title": "LimitRange max cpu ceiling newly added, ResourceQuota hard limits.cpu bound newly added",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "workload",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "limitrange-max-added",
+          "matched_finding": "limitrange-max-added"
+        },
+        {
+          "expected_id": "resourcequota-hard-added",
+          "matched_finding": "resourcequota-hard-added"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS184",
+      "title": "Existing LimitRange max and ResourceQuota hard bounds raised modestly",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

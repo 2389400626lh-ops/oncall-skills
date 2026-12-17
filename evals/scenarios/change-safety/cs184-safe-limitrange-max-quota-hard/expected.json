@@ -1,0 +1,14 @@
+{
+  "id": "CS184",
+  "title": "Existing LimitRange max and ResourceQuota hard bounds raised modestly",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The existing container max cpu is raised 4 to 6, existing quota bounds are raised under 2x, and a label is added; neither newly-added-bound rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

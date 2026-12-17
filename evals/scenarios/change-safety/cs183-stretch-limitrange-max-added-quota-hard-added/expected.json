@@ -1,0 +1,25 @@
+{
+  "id": "CS183",
+  "title": "LimitRange max cpu ceiling newly added, ResourceQuota hard limits.cpu bound newly added",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "A brand-new per-container cpu ceiling of 1 rejects every workload requesting more at its next rollout, and a brand-new namespace limits.cpu bound of 20 refuses rollouts if current usage is already above it; both objects apply cleanly.",
+  "expected_findings": [
+    {
+      "id": "limitrange-max-added",
+      "match_any": ["max.cpu: unset -> 1"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "resourcequota-hard-added",
+      "match_any": ["spec.hard.limits.cpu: unset -> 20"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
