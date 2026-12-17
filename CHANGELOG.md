@@ -11,6 +11,11 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rule `pdb-tightened` (medium; issue #174): a
+  matched PodDisruptionBudget raising `minAvailable` or cutting
+  `maxUnavailable` (like units only). 261 named rules, 174/174
+  eval scenarios, 0/73 false positives, 543 unit tests.
+
 - Two change-safety rules (issues #172, #173):
   `rbac-rules-removed` (medium; a matched Role/ClusterRole
   losing a `rules` entry) and `networkpolicy-rule-removed`
