@@ -1,0 +1,14 @@
+{
+  "id": "CS202",
+  "title": "PSA warn-version upgraded and StorageClass allowedTopologies values reordered",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Raising warn-version to a newer profile revision only adds checks to the early-warning surface, and allowedTopologies value order carries no meaning so reordering the same zones changes nothing; neither new rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "CS201",
+  "title": "PSA warn-version pinned older and StorageClass allowedTopologies zone swapped",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Pinning warn-version from v1.30 to v1.25 drops Pod Security checks added since from the early-warning surface, and swapping allowedTopologies edits an immutable StorageClass field so future PVCs provision in a different zone than existing volumes; both apply cleanly in Git.",
+  "expected_findings": [
+    {
+      "id": "namespace-psa-warn-audit-version-downgraded",
+      "match_any": [
+        "warn-version: v1.30 -> v1.25"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "storageclass-allowed-topologies-change",
+      "match_any": [
+        "allowedTopologies: topology.kubernetes.io/zone in [us-west-2a] -> topology.kubernetes.io/zone in [us-east-1a]"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

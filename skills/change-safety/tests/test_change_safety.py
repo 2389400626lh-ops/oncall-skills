@@ -4232,6 +4232,66 @@ class TestStorageClass(unittest.TestCase):
         _, _, new = rules([], [self._sc(mountOptions=["noatime"])])
         self.assertNotIn("storageclass-mount-options-change", new)
 
+    def test_allowed_topologies_change_flagged(self):
+        def topo(zone):
+            return [
+                {
+                    "matchLabelExpressions": [
+                        {"key": "topology.kubernetes.io/zone", "values": [zone]}
+                    ]
+                }
+            ]
+
+        for before, after in (
+            # Zone swapped, constraint removed, constraint added.
+            (
+                self._sc(allowedTopologies=topo("us-west-2a")),
+                self._sc(allowedTopologies=topo("us-east-1a")),
+            ),
+            (self._sc(allowedTopologies=topo("us-west-2a")), self._sc()),
+            (self._sc(), self._sc(allowedTopologies=topo("us-west-2a"))),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("storageclass-allowed-topologies-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["storageclass-allowed-topologies-change"], "medium")
+
+    def test_allowed_topologies_safe_controls_clean(self):
+        def topo(values):
+            return [
+                {
+                    "matchLabelExpressions": [
+                        {"key": "topology.kubernetes.io/zone", "values": values}
+                    ]
+                }
+            ]
+
+        for before, after in (
+            # Unchanged, and reordered zone values (order is inert).
+            (
+                self._sc(allowedTopologies=topo(["us-west-2a", "us-west-2b"])),
+                self._sc(allowedTopologies=topo(["us-west-2a", "us-west-2b"])),
+            ),
+            (
+                self._sc(allowedTopologies=topo(["us-west-2a", "us-west-2b"])),
+                self._sc(allowedTopologies=topo(["us-west-2b", "us-west-2a"])),
+            ),
+            # Label-only change.
+            (
+                self._sc(allowedTopologies=topo(["us-west-2a"])),
+                self._sc(
+                    allowedTopologies=topo(["us-west-2a"]),
+                    metadata={"name": "fast-ssd", "labels": {"team": "storage"}},
+                ),
+            ),
+            (self._sc(), self._sc(allowedTopologies=[])),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("storageclass-allowed-topologies-change", found)
+        # Newly added StorageClass stays clean.
+        _, _, new = rules([], [self._sc(allowedTopologies=topo(["us-west-2a"]))])
+        self.assertNotIn("storageclass-allowed-topologies-change", new)
+
     def test_storage_class_safe_controls_clean(self):
         for before, after in (
             # Delete -> Retain is the safe direction.
@@ -8710,6 +8770,127 @@ class TestNamespacePsaAndRoleBindingRoleRef(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("namespace-psa-enforce-version-downgraded", found)
+
+    def test_namespace_psa_warn_audit_version_downgraded_flagged(self):
+        p = "pod-security.kubernetes.io/"
+        for mode in ("warn", "audit"):
+            F, _, found = rules(
+                [
+                    self._ns(
+                        labels={p + mode: "restricted", p + mode + "-version": "v1.30"}
+                    )
+                ],
+                [
+                    self._ns(
+                        labels={p + mode: "restricted", p + mode + "-version": "v1.25"}
+                    )
+                ],
+            )
+            self.assertEqual(found, {"namespace-psa-warn-audit-version-downgraded"})
+            item = F.items[0]
+            self.assertEqual(item["severity"], "medium")
+            self.assertIn(mode + "-version: v1.30 -> v1.25", item["evidence"])
+            # Unset means latest, so newly pinning an older version
+            # where the gate already existed is also a downgrade.
+            _, _, found = rules(
+                [self._ns(labels={p + mode: "baseline"})],
+                [
+                    self._ns(
+                        labels={p + mode: "baseline", p + mode + "-version": "v1.25"}
+                    )
+                ],
+            )
+            self.assertEqual(found, {"namespace-psa-warn-audit-version-downgraded"})
+        # Both labels downgraded: one finding per label.
+        F, _, found = rules(
+            [
+                self._ns(
+                    labels={
+                        p + "warn": "restricted",
+                        p + "warn-version": "v1.30",
+                        p + "audit": "restricted",
+                        p + "audit-version": "v1.30",
+                    }
+                )
+            ],
+            [
+                self._ns(
+                    labels={
+                        p + "warn": "restricted",
+                        p + "warn-version": "v1.25",
+                        p + "audit": "restricted",
+                        p + "audit-version": "v1.25",
+                    }
+                )
+            ],
+        )
+        hits = [
+            i
+            for i in F.items
+            if i["rule"] == "namespace-psa-warn-audit-version-downgraded"
+        ]
+        self.assertEqual(len(hits), 2)
+
+    def test_namespace_psa_warn_audit_version_safe_controls_clean(self):
+        p = "pod-security.kubernetes.io/"
+        for before, after in (
+            # Upgrade and pin removal (back to latest) stay clean.
+            (
+                self._ns(
+                    labels={p + "warn": "restricted", p + "warn-version": "v1.25"}
+                ),
+                self._ns(
+                    labels={p + "warn": "restricted", p + "warn-version": "v1.30"}
+                ),
+            ),
+            (
+                self._ns(
+                    labels={p + "audit": "restricted", p + "audit-version": "v1.25"}
+                ),
+                self._ns(labels={p + "audit": "restricted"}),
+            ),
+            # Adding the gate itself with an older pin strengthens.
+            (
+                self._ns(),
+                self._ns(
+                    labels={p + "warn": "restricted", p + "warn-version": "v1.25"}
+                ),
+            ),
+            # privileged/unset gates nothing, so its version is inert.
+            (
+                self._ns(
+                    labels={p + "warn": "privileged", p + "warn-version": "v1.30"}
+                ),
+                self._ns(
+                    labels={p + "warn": "privileged", p + "warn-version": "v1.25"}
+                ),
+            ),
+            (
+                self._ns(labels={p + "audit-version": "v1.30"}),
+                self._ns(labels={p + "audit-version": "v1.25"}),
+            ),
+            # Unchanged version next to a label change stays clean.
+            (
+                self._ns(
+                    labels={p + "warn": "restricted", p + "warn-version": "v1.30"}
+                ),
+                self._ns(
+                    labels={
+                        p + "warn": "restricted",
+                        p + "warn-version": "v1.30",
+                        "team": "ml",
+                    }
+                ),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("namespace-psa-warn-audit-version-downgraded", found)
+        # Newly added Namespace stays clean.
+        _, _, new = rules(
+            [],
+            [self._ns(labels={p + "warn": "restricted", p + "warn-version": "v1.25"})],
+        )
+        self.assertNotIn("namespace-psa-warn-audit-version-downgraded", new)
 
     def test_rolebinding_roleref_change_flagged(self):
         for before, after in (

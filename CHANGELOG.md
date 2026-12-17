@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rules `namespace-psa-warn-audit-version-downgraded`
+  (medium; issue #206: a matched Namespace's Pod Security
+  `warn-version`/`audit-version` pinned to an older profile revision
+  while the matching level gates on both sides, unset counting as
+  `latest`, one finding per label) and
+  `storageclass-allowed-topologies-change` (medium; issue #207: a
+  matched StorageClass's immutable `allowedTopologies` constraint set
+  changed, added, or removed, compared normalized so reordering
+  stays clean). Eval scenarios CS201/CS202: 290 named rules, 202/202
+  eval scenarios, 0/87 false positives, 609 unit tests.
 - Change-safety rules `storageclass-mount-options-change` (medium;
   issue #203: a matched StorageClass's immutable `mountOptions` set
   changed, entry added or removed, before/after named) and
