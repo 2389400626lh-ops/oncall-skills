@@ -1,0 +1,25 @@
+{
+  "id": "CS187",
+  "title": "LimitRange default memory and maxLimitRequestRatio memory newly added",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Containers omitting memory now get a stamped 512Mi default where none existed, and admission rejects containers whose memory limit exceeds their request by more than 2x at their next rollout; the LimitRange itself applies cleanly.",
+  "expected_findings": [
+    {
+      "id": "limitrange-default-added",
+      "match_any": ["default.memory: unset -> 512Mi"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "limitrange-ratio-added",
+      "match_any": ["maxLimitRequestRatio.memory: unset -> 2"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

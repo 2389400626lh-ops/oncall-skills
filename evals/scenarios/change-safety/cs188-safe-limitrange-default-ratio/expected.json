@@ -1,0 +1,14 @@
+{
+  "id": "CS188",
+  "title": "LimitRange existing default and ratio tuned modestly, label added",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The existing default cpu and cpu ratio are tuned modestly and a label is added; no new default or ratio key appears, so neither added rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

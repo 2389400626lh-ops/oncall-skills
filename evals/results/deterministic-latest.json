@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T17:56:10Z",
+  "generated_at": "2026-12-17T18:44:09Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 186,
-    "scenarios_ran": 186,
+    "scenarios_total": 188,
+    "scenarios_ran": 188,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 107,
-    "safe_scenarios_ran": 79,
+    "danger_scenarios_ran": 108,
+    "safe_scenarios_ran": 80,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 201,
-      "expected_findings_detected": 201,
+      "expected_findings_total": 203,
+      "expected_findings_detected": 203,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 216,
-      "expected_findings_detected": 216,
+      "expected_findings_total": 218,
+      "expected_findings_detected": 218,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 186,
+    "scenarios_passed": 188,
     "scenarios_failed": 0
   },
   "results": [
@@ -2117,6 +2117,45 @@
     {
       "id": "CS186",
       "title": "LimitRange ratio and defaults cut modestly (2x), label added",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS187",
+      "title": "LimitRange default memory and maxLimitRequestRatio memory newly added",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "workload",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "limitrange-default-added",
+          "matched_finding": "limitrange-default-added"
+        },
+        {
+          "expected_id": "limitrange-ratio-added",
+          "matched_finding": "limitrange-ratio-added"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS188",
+      "title": "LimitRange existing default and ratio tuned modestly, label added",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",
