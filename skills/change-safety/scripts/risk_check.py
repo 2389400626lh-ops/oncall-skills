@@ -5127,6 +5127,38 @@ def _check_cronjob(F, before, after, label):
             "Confirm work that old is still worth running, or keep "
             "the tighter deadline and alert on missed runs.",
         )
+    # Unset means the Kubernetes defaults: 3 successful / 1 failed runs kept.
+    for field_name, default in (
+        ("successfulJobsHistoryLimit", 3),
+        ("failedJobsHistoryLimit", 1),
+    ):
+        b_limit = _int_field(before.get("spec") or {}, field_name)
+        a_limit = _int_field(after.get("spec") or {}, field_name)
+        b_eff = default if b_limit is None else b_limit
+        a_eff = default if a_limit is None else a_limit
+        if a_eff == 0 and b_eff > 0:
+            F.add(
+                "cronjob-history-limit-zero",
+                "medium",
+                label,
+                "%s spec.%s: %d -> 0" % (label, field_name, b_eff),
+                "With the history limit at 0 every finished run (and its pod "
+                "logs) is deleted immediately: a failing nightly job leaves "
+                "nothing to debug.",
+                "Keep at least a few runs, or ship the logs somewhere "
+                "durable before they are deleted.",
+            )
+        elif b_eff > 0 and a_eff > 0 and b_eff >= 4 * a_eff:
+            F.add(
+                "cronjob-history-limit-cut",
+                "medium",
+                label,
+                "%s spec.%s: %d -> %d" % (label, field_name, b_eff, a_eff),
+                "Run history is cut %dx: fewer past runs (and their logs) "
+                "remain to debug a failure." % (b_eff // a_eff),
+                "Confirm the retained runs still cover a failure "
+                "investigation, or keep the higher limit.",
+            )
     b_tz = get(before, "spec", "timeZone")
     a_tz = get(after, "spec", "timeZone")
     b_tz_str = b_tz.strip() if isinstance(b_tz, str) else ""

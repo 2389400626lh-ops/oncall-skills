@@ -1806,6 +1806,44 @@ class TestJob(unittest.TestCase):
         _, _, found = rules([job()], [job(deadline=86400)])
         self.assertIn("job-active-deadline-blowup", found)
 
+    def test_cronjob_history_limits(self):
+        def with_limits(**limits):
+            d = cronjob()
+            d["spec"].update(limits)
+            return d
+
+        # Danger: cut to 0 and a 4x+ cut.
+        before = with_limits(successfulJobsHistoryLimit=10, failedJobsHistoryLimit=10)
+        after = with_limits(successfulJobsHistoryLimit=0, failedJobsHistoryLimit=2)
+        _, _, found = rules([before], [after])
+        self.assertIn("cronjob-history-limit-zero", found)
+        self.assertIn("cronjob-history-limit-cut", found)
+
+        # Unset is judged against the k8s defaults (3 / 1): 10 -> unset
+        # for the failed limit is a 10x cut, for the successful one 3.3x.
+        after = with_limits()
+        _, _, found = rules([before], [after])
+        self.assertIn("cronjob-history-limit-cut", found)
+        self.assertNotIn("cronjob-history-limit-zero", found)
+
+        # Safe controls: raising, a small cut, an unchanged limit next to a
+        # label change, and a newly added CronJob.
+        for after in (
+            with_limits(successfulJobsHistoryLimit=20, failedJobsHistoryLimit=10),
+            with_limits(successfulJobsHistoryLimit=5, failedJobsHistoryLimit=10),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("cronjob-history-limit-zero", found)
+            self.assertNotIn("cronjob-history-limit-cut", found)
+        relabel = copy.deepcopy(before)
+        relabel["metadata"]["labels"] = {"tier": "batch"}
+        _, _, found = rules([before], [relabel])
+        self.assertNotIn("cronjob-history-limit-zero", found)
+        self.assertNotIn("cronjob-history-limit-cut", found)
+        _, _, found = rules([], [after])
+        self.assertNotIn("cronjob-history-limit-zero", found)
+        self.assertNotIn("cronjob-history-limit-cut", found)
+
     def test_cronjob_job_template_checked(self):
         before = cronjob()
         after = cronjob()
