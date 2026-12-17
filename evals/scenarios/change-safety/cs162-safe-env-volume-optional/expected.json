@@ -1,0 +1,14 @@
+{
+  "id": "CS162",
+  "title": "Env secret key and secret volume optional removed",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "optional: true is removed from both the secretKeyRef env var and the secret volume, so a missing Secret fails the pod again; nothing risky changes.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

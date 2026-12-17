@@ -233,6 +233,87 @@ class TestRiskRules(unittest.TestCase):
         self.assertNotIn("env-from-removed", found)
         self.assertNotIn("env-from-optional", found)
 
+    def test_env_valuefrom_optional_specific_no_double_report(self):
+        before = deployment()
+        container(before)["env"] = [
+            {
+                "name": "API_TOKEN",
+                "valueFrom": {"secretKeyRef": {"name": "web-secret", "key": "token"}},
+            },
+            {
+                "name": "FEATURE",
+                "valueFrom": {
+                    "configMapKeyRef": {
+                        "name": "web-config",
+                        "key": "feature",
+                        "optional": True,
+                    }
+                },
+            },
+        ]
+        after = copy.deepcopy(before)
+        container(after)["env"][0]["valueFrom"]["secretKeyRef"]["optional"] = True
+        container(after)["env"][1]["valueFrom"]["configMapKeyRef"]["optional"] = False
+        _, _, found = rules([before], [after])
+        self.assertIn("env-valuefrom-optional", found)
+        self.assertNotIn("env-var-changed", found)
+
+        # A real source retarget still fires the generic rule.
+        retarget = copy.deepcopy(before)
+        retarget_ref = container(retarget)["env"][0]["valueFrom"]["secretKeyRef"]
+        retarget_ref["name"] = "other-secret"
+        retarget_ref["optional"] = True
+        _, _, found = rules([before], [retarget])
+        self.assertIn("env-var-changed", found)
+        self.assertNotIn("env-valuefrom-optional", found)
+
+        # Unchanged entries next to a label change stay clean, as does
+        # a newly added workload.
+        relabel = copy.deepcopy(before)
+        relabel["spec"]["template"]["metadata"]["labels"]["tier"] = "edge"
+        _, _, found = rules([before], [relabel])
+        self.assertNotIn("env-valuefrom-optional", found)
+        self.assertNotIn("env-var-changed", found)
+        _, _, found = rules([], [before])
+        self.assertNotIn("env-valuefrom-optional", found)
+
+    def test_volume_source_optional_specific_no_double_report(self):
+        before = deployment()
+        before["spec"]["template"]["spec"]["volumes"] = [
+            {"name": "creds", "secret": {"secretName": "web-secret"}},
+            {
+                "name": "config",
+                "configMap": {"name": "web-config", "optional": True},
+            },
+        ]
+        after = copy.deepcopy(before)
+        vols = after["spec"]["template"]["spec"]["volumes"]
+        vols[0]["secret"]["optional"] = True
+        vols[1]["configMap"]["optional"] = False
+        _, _, found = rules([before], [after])
+        self.assertIn("volume-source-optional", found)
+        self.assertNotIn("volume-source-change", found)
+
+        # A real source retarget still fires the generic rule.
+        retarget = copy.deepcopy(before)
+        retarget["spec"]["template"]["spec"]["volumes"][0]["secret"] = {
+            "secretName": "other-secret",
+            "optional": True,
+        }
+        _, _, found = rules([before], [retarget])
+        self.assertIn("volume-source-change", found)
+        self.assertNotIn("volume-source-optional", found)
+
+        # Unchanged volumes next to a label change stay clean, as
+        # does a newly added workload.
+        relabel = copy.deepcopy(before)
+        relabel["spec"]["template"]["metadata"]["labels"]["tier"] = "edge"
+        _, _, found = rules([before], [relabel])
+        self.assertNotIn("volume-source-optional", found)
+        self.assertNotIn("volume-source-change", found)
+        _, _, found = rules([], [before])
+        self.assertNotIn("volume-source-optional", found)
+
     def test_secret_values_never_in_evidence(self):
         b = {
             "kind": "Secret",

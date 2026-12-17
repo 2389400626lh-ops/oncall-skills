@@ -1,0 +1,33 @@
+{
+  "id": "CS161",
+  "title": "Env secret key and secret volume became optional",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "optional: true on the secretKeyRef env var and on the secret volume lets the pod start without its token and with an empty credentials mount instead of failing.",
+  "expected_findings": [
+    {
+      "id": "env-valuefrom-optional",
+      "match_any": [
+        "optional",
+        "API_TOKEN",
+        "web-secret"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "volume-source-optional",
+      "match_any": [
+        "optional",
+        "creds",
+        "web-secret"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

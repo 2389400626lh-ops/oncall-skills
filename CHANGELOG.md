@@ -11,6 +11,15 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety optional-source rules (issues #161, #162):
+  `env-valuefrom-optional` and `volume-source-optional` (medium;
+  a matched `secretKeyRef`/`configMapKeyRef` env var or
+  `secret`/`configMap` volume going required -> `optional: true`
+  is named specifically, with no double-report from the generic
+  `env-var-changed`/`volume-source-change` rules). Eval scenarios
+  CS161/CS162: 249 named rules, 162/162 eval scenarios, 0/67
+  false positives, 513 unit tests.
+
 - Three change-safety rules from contributor PRs #157/#158
   (issues #155, #156): `env-from-optional` (medium; envFrom
   entries matched by source kind and name, required ->
