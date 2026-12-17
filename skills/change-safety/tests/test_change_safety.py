@@ -6438,3 +6438,70 @@ class TestProbeSuccessThresholdAndTimeout(unittest.TestCase):
         _, _, new = rules([], [self._with(probe=probe)])
         self.assertNotIn("probe-success-threshold-raised", new)
         self.assertNotIn("probe-timeout-cut", new)
+
+
+class EmptyDirSizeLimitTests(unittest.TestCase):
+    def _dep(self, volumes, labels=None):
+        dep = deployment()
+        if labels:
+            dep["metadata"]["labels"] = dict(labels)
+        dep["spec"]["template"]["spec"]["volumes"] = volumes
+        return dep
+
+    def test_sizelimit_removed_and_raised_4x_flagged_medium(self):
+        before = self._dep([{"name": "tmp", "emptyDir": {"sizeLimit": "256Mi"}}])
+        removed = self._dep([{"name": "tmp", "emptyDir": {}}])
+        rep, _, found = rules([before], [removed])
+        self.assertIn("emptydir-sizelimit-removed", found)
+        self.assertEqual(
+            [
+                f["severity"]
+                for f in rep.items
+                if f["rule"] == "emptydir-sizelimit-removed"
+            ],
+            ["medium"],
+        )
+
+        # 256Mi -> 1Gi is 4x -> flagged.
+        raised_4x = self._dep([{"name": "tmp", "emptyDir": {"sizeLimit": "1Gi"}}])
+        _, _, found_4x = rules([before], [raised_4x])
+        self.assertIn("emptydir-sizelimit-removed", found_4x)
+
+    def test_safe_controls_clean(self):
+        base = [{"name": "tmp", "emptyDir": {"sizeLimit": "256Mi"}}]
+        # Lowering sizeLimit stays clean.
+        _, _, lowered = rules(
+            [self._dep(base)],
+            [self._dep([{"name": "tmp", "emptyDir": {"sizeLimit": "128Mi"}}])],
+        )
+        self.assertNotIn("emptydir-sizelimit-removed", lowered)
+        # Small raise (<4x) stays clean.
+        _, _, small_raise = rules(
+            [self._dep(base)],
+            [self._dep([{"name": "tmp", "emptyDir": {"sizeLimit": "512Mi"}}])],
+        )
+        self.assertNotIn("emptydir-sizelimit-removed", small_raise)
+        # Medium change alone with unchanged sizeLimit stays clean.
+        _, _, medium_only = rules(
+            [self._dep(base)],
+            [
+                self._dep(
+                    [{"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": "256Mi"}}]
+                )
+            ],
+        )
+        self.assertNotIn("emptydir-sizelimit-removed", medium_only)
+        # Wholly new emptyDir volume stays clean.
+        _, _, new_vol = rules(
+            [self._dep([])],
+            [self._dep([{"name": "cache", "emptyDir": {}}])],
+        )
+        self.assertNotIn("emptydir-sizelimit-removed", new_vol)
+        # Label change next to unchanged volume stays clean.
+        _, _, labeled = rules(
+            [self._dep(base)], [self._dep(base, labels={"team": "api"})]
+        )
+        self.assertEqual(labeled, set())
+        # Newly added workload stays clean.
+        _, _, new_wl = rules([], [self._dep([{"name": "tmp", "emptyDir": {}}])])
+        self.assertNotIn("emptydir-sizelimit-removed", new_wl)

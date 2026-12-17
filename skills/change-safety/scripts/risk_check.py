@@ -2940,6 +2940,52 @@ def _check_pod_spec(F, before, after, label):
                     "Keep the narrowest mode the container user needs "
                     "(0400 for secrets it only reads).",
                 )
+
+    # emptyDir sizeLimit: removing sizeLimit or raising it 4x or more on
+    # an existing emptyDir volume lets a runaway writer fill node disk (or
+    # tmpfs when medium: Memory) and evict neighbors. Lowering sizeLimit,
+    # small raises (<4x), adding sizeLimit where unset, changing medium
+    # alone while keeping sizeLimit bounded, wholly new volumes, label
+    # changes next to unchanged volumes, and newly added workloads stay
+    # clean.
+    for name in sorted(set(bvol) & set(avol), key=str):
+        b_ed = bvol[name].get("emptyDir")
+        a_ed = avol[name].get("emptyDir")
+        if not isinstance(b_ed, dict) or not isinstance(a_ed, dict):
+            continue
+        b_lim = b_ed.get("sizeLimit")
+        a_lim = a_ed.get("sizeLimit")
+        if b_lim in (None, ""):
+            continue
+        if a_lim in (None, ""):
+            F.add(
+                "emptydir-sizelimit-removed",
+                "medium",
+                label,
+                "%s volume %r emptyDir.sizeLimit removed (was %s)"
+                % (label, name, b_lim),
+                "Without sizeLimit, a runaway writer in the emptyDir "
+                "volume can fill node disk (or tmpfs) and trigger pod "
+                "evictions across the node.",
+                "Keep an explicit emptyDir.sizeLimit sized for the "
+                "workload's normal peak usage.",
+            )
+            continue
+        b_qty = _quantity(b_lim)
+        a_qty = _quantity(a_lim)
+        if b_qty is not None and a_qty is not None and b_qty > 0 and a_qty >= 4 * b_qty:
+            F.add(
+                "emptydir-sizelimit-removed",
+                "medium",
+                label,
+                "%s volume %r emptyDir.sizeLimit raised: %s -> %s"
+                % (label, name, b_lim, a_lim),
+                "Raising emptyDir.sizeLimit by 4x or more significantly "
+                "increases the disk or memory footprint a single pod can "
+                "consume before eviction.",
+                "Confirm nodes have headroom for the larger emptyDir cap "
+                "across all replicas, or scale the limit gradually.",
+            )
     bmounts = {
         (c.get("name"), m.get("mountPath"))
         for c in containers(before)
