@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety pod-spec rules from contributor PRs #153/#154
+  (issues #151, #152): `pod-active-deadline-relaxed` (medium;
+  pod `activeDeadlineSeconds` removed or raised 4x+) and
+  `preemption-policy-preempt-lower-priority` (medium;
+  `preemptionPolicy` `Never` -> `PreemptLowerPriority` or unset).
+  Eval scenarios CS156/CS157: 244 named rules, 157/157 eval
+  scenarios, 0/65 false positives, 509 unit tests.
+
 - Two change-safety pod-spec rules from contributor PRs #149/#150
   (issues #147, #148): `pod-overhead-raised` (medium; overhead
   entry added where unset or raised 4x+) and

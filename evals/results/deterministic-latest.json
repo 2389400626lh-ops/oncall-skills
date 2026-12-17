@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T06:40:50Z",
+  "generated_at": "2026-12-17T07:39:42Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 155,
-    "scenarios_ran": 155,
+    "scenarios_total": 157,
+    "scenarios_ran": 157,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 91,
-    "safe_scenarios_ran": 64,
+    "danger_scenarios_ran": 92,
+    "safe_scenarios_ran": 65,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 169,
-      "expected_findings_detected": 169,
+      "expected_findings_total": 171,
+      "expected_findings_detected": 171,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 183,
-      "expected_findings_detected": 183,
+      "expected_findings_total": 185,
+      "expected_findings_detected": 185,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 155,
+    "scenarios_passed": 157,
     "scenarios_failed": 0
   },
   "results": [
@@ -1457,6 +1457,45 @@
       "findings_count": 0
     },
     {
+      "id": "CS156",
+      "title": "Pod deadline removed, preemption re-enabled",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "scheduling",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "pod-active-deadline-relaxed",
+          "matched_finding": "pod-active-deadline-relaxed"
+        },
+        {
+          "expected_id": "preemption-policy-preempt-lower-priority",
+          "matched_finding": "preemption-policy-preempt-lower-priority"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS157",
+      "title": "Small deadline raise, explicit default preemption removed, label change",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
       "id": "CS16",
       "title": "Timeout 30s -> 300s, retries 3 -> 10, breaker off",
       "kind": "danger",
@@ -2381,7 +2420,7 @@
     },
     {
       "id": "CS58",
-      "title": "Safe: source allowlist narrowed, Ingress class pinned, scheduling gate removed, preemption restored, pinned patch bump",
+      "title": "Safe: source allowlist narrowed, Ingress class pinned, scheduling gate removed, explicit default preemption removed, pinned patch bump",
       "kind": "safe",
       "scope": "core",
       "category": "safe-control",
