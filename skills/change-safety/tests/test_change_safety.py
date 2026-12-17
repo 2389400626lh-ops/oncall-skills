@@ -6438,3 +6438,56 @@ class TestProbeSuccessThresholdAndTimeout(unittest.TestCase):
         _, _, new = rules([], [self._with(probe=probe)])
         self.assertNotIn("probe-success-threshold-raised", new)
         self.assertNotIn("probe-timeout-cut", new)
+
+
+class HostPathVolumeTests(unittest.TestCase):
+    def _dep(self, volumes, labels=None):
+        dep = deployment()
+        if labels:
+            dep["metadata"]["labels"] = dict(labels)
+        dep["spec"]["template"]["spec"]["volumes"] = volumes
+        return dep
+
+    def test_switched_to_hostpath_flagged_high(self):
+        before = self._dep([{"name": "data", "emptyDir": {}}])
+        after = self._dep([{"name": "data", "hostPath": {"path": "/var/log/app"}}])
+        rep, _, found = rules([before], [after])
+        self.assertIn("hostpath-volume-added", found)
+        self.assertEqual(
+            [f["severity"] for f in rep.items if f["rule"] == "hostpath-volume-added"],
+            ["high"],
+        )
+
+    def test_new_hostpath_volume_and_path_change_flagged(self):
+        before = self._dep([])
+        after = self._dep([{"name": "sock", "hostPath": {"path": "/var/run/docker.sock"}}])
+        _, _, added = rules([before], [after])
+        self.assertIn("hostpath-volume-added", added)
+
+        retargeted = self._dep([{"name": "sock", "hostPath": {"path": "/etc"}}])
+        _, _, changed = rules([after], [retargeted])
+        self.assertIn("hostpath-volume-added", changed)
+
+    def test_safe_controls_clean(self):
+        hp = [{"name": "logs", "hostPath": {"path": "/var/log/app", "type": "Directory"}}]
+        # Removing hostPath or switching back to emptyDir stays clean.
+        _, _, removed = rules([self._dep(hp)], [self._dep([])])
+        self.assertNotIn("hostpath-volume-added", removed)
+        _, _, switched_away = rules(
+            [self._dep(hp)], [self._dep([{"name": "logs", "emptyDir": {}}])]
+        )
+        self.assertNotIn("hostpath-volume-added", switched_away)
+        # Type-only change on unchanged path stays clean.
+        hp_type = [
+            {"name": "logs", "hostPath": {"path": "/var/log/app", "type": "DirectoryOrCreate"}}
+        ]
+        _, _, type_only = rules([self._dep(hp)], [self._dep(hp_type)])
+        self.assertNotIn("hostpath-volume-added", type_only)
+        # Unchanged hostPath next to a label change stays clean.
+        _, _, labeled = rules(
+            [self._dep(hp)], [self._dep(hp, labels={"team": "platform"})]
+        )
+        self.assertEqual(labeled, set())
+        # Newly added workload stays clean.
+        _, _, new_wl = rules([], [self._dep(hp)])
+        self.assertNotIn("hostpath-volume-added", new_wl)

@@ -2940,6 +2940,49 @@ def _check_pod_spec(F, before, after, label):
                     "Keep the narrowest mode the container user needs "
                     "(0400 for secrets it only reads).",
                 )
+
+    # hostPath volumes: gaining a hostPath source (either a wholly new
+    # hostPath volume or an existing volume switched to hostPath) or
+    # retargeting an existing hostPath.path gives the pod direct access to
+    # a node filesystem path it did not previously reach. Changing only
+    # hostPath.type on an unchanged path, removing hostPath, unchanged
+    # hostPath beside a label edit, and newly added workloads stay clean.
+    for name in sorted(avol, key=str):
+        a_hp = avol[name].get("hostPath")
+        if not isinstance(a_hp, dict):
+            continue
+        b_vol = bvol.get(name)
+        b_hp = b_vol.get("hostPath") if isinstance(b_vol, dict) else None
+        a_path = a_hp.get("path")
+        if not isinstance(b_hp, dict):
+            detail = (
+                "%s volume %r added hostPath (%s)" % (label, name, a_path)
+                if name not in bvol
+                else "%s volume %r switched to hostPath (%s)" % (label, name, a_path)
+            )
+            F.add(
+                "hostpath-volume-added",
+                "high",
+                label,
+                detail,
+                "Mounting a node filesystem path via hostPath bypasses "
+                "container filesystem isolation and exposes host files "
+                "(or sockets) to the workload.",
+                "Use an emptyDir, PVC, or ConfigMap/Secret instead, or "
+                "confirm the node path is strictly required and read-only.",
+            )
+        elif b_hp.get("path") != a_path:
+            F.add(
+                "hostpath-volume-added",
+                "high",
+                label,
+                "%s volume %r hostPath.path: %s -> %s"
+                % (label, name, b_hp.get("path"), a_path),
+                "Retargeting a hostPath volume exposes a different node "
+                "filesystem path to the container.",
+                "Verify the new node path is intended and restrict the "
+                "mount to readOnly where possible.",
+            )
     bmounts = {
         (c.get("name"), m.get("mountPath"))
         for c in containers(before)
