@@ -1,0 +1,14 @@
+{
+  "id": "CS164",
+  "title": "ConfigMap immutable restored and projected secret optional removed",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "immutable: true is restored on the ConfigMap and optional: true is removed from the projected secret source, so a missing Secret fails the pod again; nothing risky changes.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

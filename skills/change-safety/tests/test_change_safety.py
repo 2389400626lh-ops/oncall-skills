@@ -314,6 +314,90 @@ class TestRiskRules(unittest.TestCase):
         _, _, found = rules([], [before])
         self.assertNotIn("volume-source-optional", found)
 
+    def test_config_immutable_removed(self):
+        before = {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {"name": "web-config", "namespace": "prod"},
+            "immutable": True,
+            "data": {"feature": "on"},
+        }
+        secret = {
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "metadata": {"name": "web-secret", "namespace": "prod"},
+            "immutable": True,
+            "stringData": {"token": "x"},
+        }
+        after_cm = copy.deepcopy(before)
+        del after_cm["immutable"]
+        after_secret = copy.deepcopy(secret)
+        after_secret["immutable"] = False
+        _, _, found = rules([before, secret], [after_cm, after_secret])
+        self.assertIn("config-immutable-removed", found)
+
+        # Safe: false/unset -> true, unchanged next to a label
+        # change, and newly added objects stay clean.
+        gained = copy.deepcopy(before)
+        gained["immutable"] = False
+        _, _, found = rules([gained], [before])
+        self.assertNotIn("config-immutable-removed", found)
+        relabel = copy.deepcopy(before)
+        relabel["metadata"]["labels"] = {"tier": "edge"}
+        _, _, found = rules([before], [relabel])
+        self.assertNotIn("config-immutable-removed", found)
+        _, _, found = rules([], [before])
+        self.assertNotIn("config-immutable-removed", found)
+
+    def test_projected_volume_source_optional_no_double_report(self):
+        before = deployment()
+        before["spec"]["template"]["spec"]["volumes"] = [
+            {
+                "name": "bundle",
+                "projected": {
+                    "sources": [
+                        {"secret": {"name": "web-secret"}},
+                        {
+                            "configMap": {
+                                "name": "web-config",
+                                "optional": True,
+                            }
+                        },
+                    ]
+                },
+            }
+        ]
+        after = copy.deepcopy(before)
+        sources = after["spec"]["template"]["spec"]["volumes"][0]["projected"][
+            "sources"
+        ]
+        sources[0]["secret"]["optional"] = True
+        sources[1]["configMap"]["optional"] = False
+        _, _, found = rules([before], [after])
+        self.assertIn("projected-volume-source-optional", found)
+        self.assertNotIn("volume-source-change", found)
+        self.assertNotIn("projected-volume-source-change", found)
+
+        # A real source retarget still fires the generic rules.
+        retarget = copy.deepcopy(before)
+        retarget["spec"]["template"]["spec"]["volumes"][0]["projected"]["sources"][0][
+            "secret"
+        ] = {"name": "other-secret", "optional": True}
+        _, _, found = rules([before], [retarget])
+        self.assertIn("volume-source-change", found)
+        self.assertIn("projected-volume-source-change", found)
+        self.assertNotIn("projected-volume-source-optional", found)
+
+        # Unchanged projected volumes next to a label change stay
+        # clean, as does a newly added workload.
+        relabel = copy.deepcopy(before)
+        relabel["spec"]["template"]["metadata"]["labels"]["tier"] = "edge"
+        _, _, found = rules([before], [relabel])
+        self.assertNotIn("projected-volume-source-optional", found)
+        self.assertNotIn("volume-source-change", found)
+        _, _, found = rules([], [before])
+        self.assertNotIn("projected-volume-source-optional", found)
+
     def test_secret_values_never_in_evidence(self):
         b = {
             "kind": "Secret",

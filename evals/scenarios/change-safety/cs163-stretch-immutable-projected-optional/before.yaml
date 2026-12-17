@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: production
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+        - name: web
+          image: registry.example.com/web:1.4.2
+          volumeMounts:
+            - name: bundle
+              mountPath: /etc/bundle
+      volumes:
+        - name: bundle
+          projected:
+            sources:
+              - secret:
+                  name: web-secret
+              - configMap:
+                  name: web-config
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: production
+immutable: true
+data:
+  feature: "on"

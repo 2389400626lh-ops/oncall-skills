@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #163, #164):
+  `config-immutable-removed` (medium; a matched ConfigMap/Secret
+  going `immutable: true` -> `false`/removed) and
+  `projected-volume-source-optional` (medium; a matched projected
+  volume `secret`/`configMap` source going required ->
+  `optional: true`, with no double-report from the generic
+  `volume-source-change` rule). Eval scenarios CS163/CS164: 251
+  named rules, 164/164 eval scenarios, 0/68 false positives, 515
+  unit tests.
+
 - Two change-safety optional-source rules (issues #161, #162):
   `env-valuefrom-optional` and `volume-source-optional` (medium;
   a matched `secretKeyRef`/`configMapKeyRef` env var or

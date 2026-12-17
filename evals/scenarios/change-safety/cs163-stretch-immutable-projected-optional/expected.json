@@ -1,0 +1,32 @@
+{
+  "id": "CS163",
+  "title": "ConfigMap immutable removed and projected secret became optional",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "immutable: true is dropped from the ConfigMap so its content can change in place under consumers, and optional: true on the projected secret source lets the pod start without the projected credential files.",
+  "expected_findings": [
+    {
+      "id": "config-immutable-removed",
+      "match_any": [
+        "immutable",
+        "web-config"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "projected-volume-source-optional",
+      "match_any": [
+        "optional",
+        "bundle",
+        "web-secret"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
