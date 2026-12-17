@@ -6910,3 +6910,148 @@ class TestPodAffinityAndVolumeClaimTemplates(unittest.TestCase):
         # A newly added StatefulSet with templates stays clean.
         _, _, new = rules([], [self._statefulset(base)])
         self.assertNotIn("volume-claim-template-change", new)
+
+
+class TestRunAsRootGroupAndEphemeralStorage(unittest.TestCase):
+    def _found(self, before, after):
+        _, _, found = rules([before], [after])
+        return found
+
+    def _with_group(self, group, pod_group=None, init=False, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        spec = d["spec"]["template"]["spec"]
+        if pod_group is not None:
+            spec["securityContext"] = {"runAsGroup": pod_group}
+        if group is not None:
+            container(d)["securityContext"] = {"runAsGroup": group}
+        if init:
+            spec["initContainers"] = [
+                {
+                    "name": "init",
+                    "image": "registry.example.com/init:1.0.0",
+                    "securityContext": {"runAsGroup": group},
+                }
+            ]
+            container(d).pop("securityContext", None)
+        return d
+
+    def test_run_as_root_group_flagged(self):
+        # Container level: non-zero -> 0 and unset -> 0.
+        self.assertIn(
+            "run-as-root-group",
+            self._found(self._with_group(1000), self._with_group(0)),
+        )
+        self.assertIn(
+            "run-as-root-group",
+            self._found(self._with_group(None), self._with_group(0)),
+        )
+        # Pod level applies to containers without an override.
+        self.assertIn(
+            "run-as-root-group",
+            self._found(
+                self._with_group(None, pod_group=1000),
+                self._with_group(None, pod_group=0),
+            ),
+        )
+        # Removing a container override under a pod-level 0 fires.
+        self.assertIn(
+            "run-as-root-group",
+            self._found(
+                self._with_group(1000, pod_group=0),
+                self._with_group(None, pod_group=0),
+            ),
+        )
+        # Init containers are covered.
+        self.assertIn(
+            "run-as-root-group",
+            self._found(
+                self._with_group(1000, init=True), self._with_group(0, init=True)
+            ),
+        )
+
+    def test_run_as_root_group_safe_controls_clean(self):
+        # Staying 0, moving between non-zero groups, pod 0 under an
+        # unchanged non-zero container override, label-only change.
+        for before, after in (
+            (self._with_group(0), self._with_group(0, labels={"team": "api"})),
+            (self._with_group(1000), self._with_group(2000)),
+            (
+                self._with_group(1000, pod_group=1000),
+                self._with_group(1000, pod_group=0),
+            ),
+            (self._with_group(1000), self._with_group(None)),
+        ):
+            self.assertNotIn("run-as-root-group", self._found(before, after))
+        # A newly added workload running as group 0 stays clean.
+        _, _, new = rules([], [self._with_group(0)])
+        self.assertNotIn("run-as-root-group", new)
+
+    def _with_ephemeral(self, request=None, limit=None, labels=None, init=False):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        target = container(d)
+        if init:
+            init_c = {
+                "name": "init",
+                "image": "registry.example.com/init:1.0.0",
+                "resources": {"requests": {}, "limits": {}},
+            }
+            d["spec"]["template"]["spec"]["initContainers"] = [init_c]
+            target = init_c
+        if request is not None:
+            target["resources"]["requests"]["ephemeral-storage"] = request
+        if limit is not None:
+            target["resources"]["limits"]["ephemeral-storage"] = limit
+        return d
+
+    def test_ephemeral_storage_cut_flagged(self):
+        # Removed request, removed limit, 4x cut, >4x cut (Gi/Mi/G).
+        for before, after in (
+            (self._with_ephemeral(request="4Gi"), self._with_ephemeral()),
+            (self._with_ephemeral(limit="4Gi"), self._with_ephemeral()),
+            (
+                self._with_ephemeral(request="4Gi"),
+                self._with_ephemeral(request="1Gi"),
+            ),
+            (
+                self._with_ephemeral(limit="8Gi"),
+                self._with_ephemeral(limit="512Mi"),
+            ),
+            (
+                self._with_ephemeral(request="4G", init=True),
+                self._with_ephemeral(request="1G", init=True),
+            ),
+        ):
+            found = self._found(before, after)
+            self.assertIn("ephemeral-storage-cut", found)
+            # No double-report from the generic resource rules.
+            self.assertNotIn("resource-limits-removed", found)
+            self.assertNotIn("resource-requests-removed", found)
+            self.assertNotIn("resource-limits-halved", found)
+            self.assertNotIn("resource-requests-halved", found)
+
+    def test_ephemeral_storage_safe_controls_clean(self):
+        # Raising, small cuts under 4x, unchanged next to a label
+        # change, and a newly added workload all stay clean.
+        for before, after in (
+            (
+                self._with_ephemeral(request="1Gi", limit="2Gi"),
+                self._with_ephemeral(request="4Gi", limit="8Gi"),
+            ),
+            (
+                self._with_ephemeral(request="4Gi"),
+                self._with_ephemeral(request="2Gi"),
+            ),
+            (
+                self._with_ephemeral(request="4Gi", limit="4Gi"),
+                self._with_ephemeral(
+                    request="4Gi", limit="4Gi", labels={"team": "api"}
+                ),
+            ),
+        ):
+            self.assertNotIn("ephemeral-storage-cut", self._found(before, after))
+        _, _, new = rules([], [self._with_ephemeral(request="1Gi")])
+        self.assertNotIn("ephemeral-storage-cut", new)

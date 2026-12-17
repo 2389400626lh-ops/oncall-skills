@@ -1,0 +1,11 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS151",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "safe",
+  "min_risk_level": "low",
+  "planted_issue": "runAsGroup stays 1000 and ephemeral-storage request/limit are unchanged; only a metadata label is added, which is the documented clean path.",
+  "scope": "stretch",
+  "title": "Unchanged runAsGroup and ephemeral-storage, label change only"
+}

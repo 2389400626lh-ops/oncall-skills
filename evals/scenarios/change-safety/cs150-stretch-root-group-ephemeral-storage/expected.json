@@ -1,0 +1,22 @@
+{
+  "category": "reliability",
+  "expected_findings": [
+    {
+      "id": "run-as-root-group",
+      "match_any": ["runAsGroup"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "ephemeral-storage-cut",
+      "match_any": ["ephemeral-storage"],
+      "min_severity": "medium"
+    }
+  ],
+  "id": "CS150",
+  "inputs": {"after": "after.yaml", "before": "before.yaml"},
+  "kind": "danger",
+  "min_risk_level": "medium",
+  "planted_issue": "The pod-level runAsGroup becomes 0 (root group) and the ephemeral-storage request is cut 8x while the limit is removed, changing eviction ordering under disk pressure.",
+  "scope": "stretch",
+  "title": "Root group granted, ephemeral-storage cut and limit removed"
+}

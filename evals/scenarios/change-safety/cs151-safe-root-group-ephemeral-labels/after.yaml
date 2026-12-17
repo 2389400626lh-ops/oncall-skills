@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: prod
+  labels: {app: web, team: api}
+spec:
+  replicas: 4
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web, team: api}
+    spec:
+      securityContext: {runAsGroup: 1000}
+      containers:
+        - name: web
+          image: registry.example.com/web:1.0.0
+          resources:
+            requests: {cpu: "250m", memory: "256Mi", ephemeral-storage: "4Gi"}
+            limits: {cpu: "500m", memory: "512Mi", ephemeral-storage: "8Gi"}
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8080}

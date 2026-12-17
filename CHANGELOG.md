@@ -11,6 +11,15 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #143, #144):
+  `run-as-root-group` (medium; effective `runAsGroup` becomes 0,
+  container value overrides pod value, init containers included)
+  and `ephemeral-storage-cut` (medium; ephemeral-storage request
+  or limit removed or cut by 4x or more, reported once instead of
+  by the generic resource rules). Eval scenarios CS150/CS151: 238
+  named rules, 151/151 eval scenarios, 0/62 false positives,
+  500 unit tests.
+
 - podAffinity coverage + claim-template evidence (issues #141,
   #142): `affinity-removed` / `affinity-required-terms-removed`
   now also cover `affinity.podAffinity` (co-location guarantee,
