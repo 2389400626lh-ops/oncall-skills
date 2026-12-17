@@ -1556,6 +1556,57 @@ def _check_probes(F, b, a, label, name):
                         "Keep detection time (initialDelay + period x "
                         "threshold) within your error budget.",
                     )
+            # successThreshold (unset means 1) is how many passes a
+            # pod needs before it rejoins rotation. Only readiness is
+            # judged: the API server rejects anything but 1 on
+            # liveness/startup probes, so such a value fails the apply
+            # loudly instead of shipping. A 3x raise fires.
+            # timeoutSeconds (unset means 1, the API minimum) cut to a
+            # third or less fires, so only an explicit value of 3s or
+            # more can trip it, including removing it back to unset.
+            # Spelling either default out (1) stays clean.
+            for field, op in (("successThreshold", "raised"), ("timeoutSeconds", "cut")):
+                if field == "successThreshold" and probe != "readinessProbe":
+                    continue
+                bv = bp.get(field, 1)
+                av = ap.get(field, 1)
+                if (
+                    not isinstance(bv, int)
+                    or isinstance(bv, bool)
+                    or not isinstance(av, int)
+                    or isinstance(av, bool)
+                    or bv <= 0
+                    or av <= 0
+                ):
+                    continue
+                if field == "successThreshold" and av >= bv * 3:
+                    F.add(
+                        "probe-success-threshold-raised",
+                        "medium",
+                        label,
+                        "%s container %r %s.successThreshold: %d -> %d"
+                        % (label, name, probe, bv, av),
+                        "A pod must now pass %d checks in a row before it "
+                        "rejoins rotation, so recovered and newly started "
+                        "pods stay out of the Service far longer and a "
+                        "rollout or recovery runs short of capacity." % av,
+                        "Keep successThreshold low (usually 1); fix the "
+                        "flapping check itself instead.",
+                    )
+                elif field == "timeoutSeconds" and av * 3 <= bv:
+                    F.add(
+                        "probe-timeout-cut",
+                        "medium",
+                        label,
+                        "%s container %r %s.timeoutSeconds: %ds -> %ds"
+                        % (label, name, probe, bv, av),
+                        "A slow-but-healthy endpoint now times out and "
+                        "counts as a failure: pods get pulled from "
+                        "rotation (readiness) or restarted (liveness/"
+                        "startup) under load, exactly when they are slowest.",
+                        "Keep timeoutSeconds above the endpoint's p99 "
+                        "latency under load.",
+                    )
 
 
 def _check_env(F, b, a, label, name):
