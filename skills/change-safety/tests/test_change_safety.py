@@ -4579,9 +4579,7 @@ class TestPdbTightened(unittest.TestCase):
         }
 
     def _evidence(self, findings):
-        return " ".join(
-            str(f) for f in findings.items if f["rule"] == "pdb-tightened"
-        )
+        return " ".join(str(f) for f in findings.items if f["rule"] == "pdb-tightened")
 
     def test_min_available_raised_flagged(self):
         findings, _, found = rules(
