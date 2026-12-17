@@ -1,19 +1,19 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T07:39:42Z",
-  "checker": "skills/change-safety/scripts/risk_check.py",
+  "generated_at": "2026-12-17T08:08:53Z",
+  "checker": "skills\\change-safety\\scripts\\risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 157,
-    "scenarios_ran": 157,
+    "scenarios_total": 158,
+    "scenarios_ran": 158,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 92,
+    "danger_scenarios_ran": 93,
     "safe_scenarios_ran": 65,
     "core": {
-      "expected_findings_total": 14,
-      "expected_findings_detected": 14,
+      "expected_findings_total": 15,
+      "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
@@ -22,13 +22,13 @@
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 185,
-      "expected_findings_detected": 185,
+      "expected_findings_total": 186,
+      "expected_findings_detected": 186,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 157,
+    "scenarios_passed": 158,
     "scenarios_failed": 0
   },
   "results": [
@@ -1494,6 +1494,26 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 0
+    },
+    {
+      "id": "CS158",
+      "title": "envFrom configMapRef became optional",
+      "kind": "danger",
+      "scope": "core",
+      "category": "config",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "env-from-optional",
+          "matched_finding": "env-from-optional"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 1
     },
     {
       "id": "CS16",

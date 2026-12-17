@@ -1698,6 +1698,24 @@ def _check_probes(F, b, a, label, name):
                     )
 
 
+def _env_from_sources(entries):
+    """Map envFrom entries by source kind and name.
+
+    An entry is a configMapRef or secretRef (plus an optional prefix);
+    formatting the whole entry would report a still-injected source as
+    removed when only its optional flag changed.
+    """
+    sources = {}
+    for entry in entries or []:
+        if not isinstance(entry, dict):
+            continue
+        for kind in ("configMapRef", "secretRef"):
+            ref = entry.get(kind)
+            if isinstance(ref, dict) and ref.get("name"):
+                sources[(kind, ref["name"])] = ref
+    return sources
+
+
 def _check_env(F, b, a, label, name):
     benv = {e.get("name"): e for e in b.get("env") or [] if isinstance(e, dict)}
     aenv = {e.get("name"): e for e in a.get("env") or [] if isinstance(e, dict)}
@@ -1757,17 +1775,32 @@ def _check_env(F, b, a, label, name):
             "restart and is easy to fat-finger.",
             "Read each new value in full; canary like a deploy.",
         )
-    bfrom = {_fmt(e) for e in b.get("envFrom") or []}
-    afrom = {_fmt(e) for e in a.get("envFrom") or []}
-    if bfrom - afrom:
+    bfrom = _env_from_sources(b.get("envFrom"))
+    afrom = _env_from_sources(a.get("envFrom"))
+    for source in sorted(set(bfrom) - set(afrom)):
         F.add(
             "env-from-removed",
             "medium",
             label,
-            "%s container %r envFrom source removed" % (label, name),
+            "%s container %r envFrom source %s %r removed"
+            % (label, name, source[0], source[1]),
             "A whole ConfigMap/Secret stops being injected as env vars.",
             "Confirm every key it provided is unused or provided elsewhere.",
         )
+    for source in sorted(set(bfrom) & set(afrom)):
+        if not bfrom[source].get("optional") and afrom[source].get("optional"):
+            F.add(
+                "env-from-optional",
+                "medium",
+                label,
+                "%s container %r envFrom source %s %r became optional"
+                % (label, name, source[0], source[1]),
+                "With optional: true a missing ConfigMap/Secret is silently "
+                "skipped and the pod starts without its configuration instead "
+                "of failing to start.",
+                "Keep the source required unless the app handles the missing "
+                "configuration.",
+            )
 
 
 _CONFINEMENT_PROFILES = (

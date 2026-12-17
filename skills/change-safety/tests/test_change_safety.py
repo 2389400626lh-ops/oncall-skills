@@ -189,6 +189,50 @@ class TestRiskRules(unittest.TestCase):
         self.assertIn("env-var-removed", found)
         self.assertIn("configmap-key-removed", found)
 
+    def test_env_from_matches_by_source_and_flags_optional(self):
+        before = deployment()
+        container(before)["envFrom"] = [
+            {"configMapRef": {"name": "web-config"}},
+            {"secretRef": {"name": "web-secret", "optional": True}},
+        ]
+        after = copy.deepcopy(before)
+        # Same sources: only the optional flags move.
+        container(after)["envFrom"] = [
+            {"configMapRef": {"name": "web-config", "optional": True}},  # danger
+            {"secretRef": {"name": "web-secret", "optional": False}},  # safe
+        ]
+        _, _, found = rules([before], [after])
+        self.assertIn("env-from-optional", found)
+        self.assertNotIn("env-from-removed", found)
+
+        # Actually removing a source still fires env-from-removed.
+        removed = copy.deepcopy(before)
+        container(removed)["envFrom"] = [{"configMapRef": {"name": "web-config"}}]
+        _, _, found = rules([before], [removed])
+        self.assertIn("env-from-removed", found)
+        self.assertNotIn("env-from-optional", found)
+
+        # Adding a source stays clean for both rules.
+        added = copy.deepcopy(before)
+        container(added)["envFrom"] = container(before)["envFrom"] + [
+            {"configMapRef": {"name": "extra"}}
+        ]
+        _, _, found = rules([before], [added])
+        self.assertNotIn("env-from-removed", found)
+        self.assertNotIn("env-from-optional", found)
+
+        # An unchanged envFrom next to a label change stays clean.
+        relabel = copy.deepcopy(before)
+        relabel["spec"]["template"]["metadata"]["labels"]["tier"] = "edge"
+        _, _, found = rules([before], [relabel])
+        self.assertNotIn("env-from-removed", found)
+        self.assertNotIn("env-from-optional", found)
+
+        # A newly added workload has no before state to compare against.
+        _, _, found = rules([], [before])
+        self.assertNotIn("env-from-removed", found)
+        self.assertNotIn("env-from-optional", found)
+
     def test_secret_values_never_in_evidence(self):
         b = {
             "kind": "Secret",

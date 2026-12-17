@@ -1,0 +1,24 @@
+{
+  "id": "CS158",
+  "title": "envFrom configMapRef became optional",
+  "kind": "danger",
+  "scope": "core",
+  "category": "config",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "optional: true makes a missing ConfigMap silently skipped: the pod starts without its configuration instead of failing.",
+  "expected_findings": [
+    {
+      "id": "env-from-optional",
+      "match_any": [
+        "optional",
+        "envFrom",
+        "billing-config"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
