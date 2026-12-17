@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety pod-spec rules from contributor PRs #149/#150
+  (issues #147, #148): `pod-overhead-raised` (medium; overhead
+  entry added where unset or raised 4x+) and
+  `pod-resource-claims-change` (medium; resourceClaims entry
+  added or its claim/template retargeted or dropped). Eval
+  scenarios CS154/CS155: 242 named rules, 155/155 eval
+  scenarios, 0/64 false positives, 506 unit tests.
+
 - Two change-safety root-group rules (issue #146):
   `fsgroup-root-group` (medium; pod `fsGroup` becomes 0 from unset
   or a non-zero value, reported instead of the generic
