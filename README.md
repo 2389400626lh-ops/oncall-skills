@@ -89,7 +89,7 @@ Prose is advice. Every skill here pairs its `SKILL.md` judgment with a determini
 
 | Skill | Use when | Executable check |
 |---|---|---|
-| [`change-safety`](skills/change-safety/SKILL.md) | Before any prod change ships | `risk_check.py` (260 named rules, blast radius, CI gate) + `rollback_check.py` (plan completeness) |
+| [`change-safety`](skills/change-safety/SKILL.md) | Before any prod change ships | `risk_check.py` (261 named rules, blast radius, CI gate) + `rollback_check.py` (plan completeness) |
 | [`alert-triage`](skills/alert-triage/SKILL.md) | An alert fires | `triage_check.py` — PAGE / WATCH / NOISE with reasons |
 | [`deploy-correlation`](skills/deploy-correlation/SKILL.md) | Regression starts, deploy suspected | `correlate.py` — window + diff-touch verdict, causation caveats |
 | [`rollback-call`](skills/rollback-call/SKILL.md) | Roll back, forward, or hold? | `rollback_decision.py` — rule trace, escalates on forward-only migrations |

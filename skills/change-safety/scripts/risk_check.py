@@ -6110,6 +6110,31 @@ def _check_resource_quota(F, before, after, label):
                 "Confirm cluster capacity and budget at the new "
                 "ceiling, or raise it in steps.",
             )
+        # A cut is the mirror image: usage is not in the manifests, so
+        # judge by ratio. Workloads already above the new bound keep
+        # running, but replacements and new pods are refused and sit
+        # Pending, with nothing failing at apply time.
+        elif bv and bv > 0 and av is not None and 0 <= av <= bv / 4:
+            F.add(
+                "resourcequota-hard-cut",
+                "medium",
+                label,
+                "%s spec.hard.%s: %s -> %s (%s)"
+                % (
+                    label,
+                    key,
+                    bhard[key],
+                    ahard[key],
+                    "cut to zero" if av == 0 else "%.1fx lower" % (bv / av),
+                ),
+                "The namespace ceiling for %s drops at least 4x in one "
+                "change: if current usage is above the new bound, "
+                "rollouts, restarts and scale-ups are refused and new "
+                "pods stay Pending, with no error when this is applied."
+                % key,
+                "Check current usage first (kubectl describe "
+                "resourcequota) and cut in steps that stay above it.",
+            )
 
 
 def _check_limit_range(F, before, after, label):

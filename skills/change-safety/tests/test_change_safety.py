@@ -2227,6 +2227,70 @@ class TestResourceQuota(unittest.TestCase):
         _, _, found = rules([resource_quota()], [resource_quota()])
         self.assertEqual(found, set())
 
+    def test_hard_cpu_cut_flagged(self):
+        after = resource_quota(
+            {"limits.cpu": "2", "requests.memory": "64Gi", "pods": "50"}
+        )
+        findings, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, {"resourcequota-hard-cut"})
+        evidence = " ".join(str(f) for f in findings.items)
+        self.assertIn("team-quota", evidence)
+        self.assertIn("spec.hard.limits.cpu: 20 -> 2", evidence)
+
+    def test_memory_quantity_cut_flagged(self):
+        after = resource_quota(
+            {"limits.cpu": "20", "requests.memory": "8Gi", "pods": "50"}
+        )
+        _, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, {"resourcequota-hard-cut"})
+
+    def test_count_cut_flagged(self):
+        after = resource_quota(
+            {"limits.cpu": "20", "requests.memory": "64Gi", "pods": "10"}
+        )
+        _, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, {"resourcequota-hard-cut"})
+
+    def test_cut_to_zero_flagged(self):
+        after = resource_quota(
+            {"limits.cpu": "20", "requests.memory": "64Gi", "pods": "0"}
+        )
+        findings, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, {"resourcequota-hard-cut"})
+        self.assertIn("cut to zero", " ".join(str(f) for f in findings.items))
+
+    def test_cpu_unit_change_cut_flagged(self):
+        # 20 cores -> 4000m is 4 cores: a 5x cut hidden by the unit.
+        after = resource_quota(
+            {"limits.cpu": "4000m", "requests.memory": "64Gi", "pods": "50"}
+        )
+        _, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, {"resourcequota-hard-cut"})
+
+    def test_small_cut_clean(self):
+        after = resource_quota(
+            {"limits.cpu": "10", "requests.memory": "32Gi", "pods": "20"}
+        )
+        _, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, set())
+
+    def test_same_value_new_unit_clean(self):
+        after = resource_quota(
+            {"limits.cpu": "20000m", "requests.memory": "65536Mi", "pods": 50}
+        )
+        _, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, set())
+
+    def test_new_quota_clean(self):
+        _, _, found = rules([], [resource_quota({"pods": "1"})])
+        self.assertNotIn("resourcequota-hard-cut", found)
+
+    def test_unchanged_quota_label_change_clean(self):
+        after = resource_quota()
+        after["metadata"]["labels"] = {"team": "payments"}
+        _, _, found = rules([resource_quota()], [after])
+        self.assertEqual(found, set())
+
 
 class TestHostNamespaces(unittest.TestCase):
     def _with_pod_field(self, field, value):
