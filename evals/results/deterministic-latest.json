@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T14:51:07Z",
+  "generated_at": "2026-12-17T15:39:56Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 178,
-    "scenarios_ran": 178,
+    "scenarios_total": 180,
+    "scenarios_ran": 180,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 103,
-    "safe_scenarios_ran": 75,
+    "danger_scenarios_ran": 104,
+    "safe_scenarios_ran": 76,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 193,
-      "expected_findings_detected": 193,
+      "expected_findings_total": 195,
+      "expected_findings_detected": 195,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 208,
-      "expected_findings_detected": 208,
+      "expected_findings_total": 210,
+      "expected_findings_detected": 210,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 178,
+    "scenarios_passed": 180,
     "scenarios_failed": 0
   },
   "results": [
@@ -1959,6 +1959,30 @@
       "findings_count": 0
     },
     {
+      "id": "CS179",
+      "title": "ResourceQuota scopes removed, LimitRange default raised 8x",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "workload",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "resourcequota-scopes-widened",
+          "matched_finding": "resourcequota-scopes-widened"
+        },
+        {
+          "expected_id": "limitrange-default-raised",
+          "matched_finding": "limitrange-default-raised"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
       "id": "CS18",
       "title": "Safe: patch image bump, still pinned",
       "kind": "safe",
@@ -1972,6 +1996,21 @@
       "false_positives": [],
       "unmatched_findings": [],
       "findings_count": 1
+    },
+    {
+      "id": "CS180",
+      "title": "ResourceQuota scopes added, small LimitRange default raise",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
     },
     {
       "id": "CS19",

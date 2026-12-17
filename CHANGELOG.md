@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #182, #183):
+  `resourcequota-scopes-widened` (medium; a ResourceQuota
+  `spec.scopes` entry dropped) and `limitrange-default-raised`
+  (medium; a matched LimitRange entry's `default`/`defaultRequest`
+  raised 4x or more). Eval scenarios CS179/CS180: 267 named
+  rules, 180/180 eval scenarios, 0/76 false positives, 569 unit
+  tests.
+
 - Two change-safety rules (issues #180, #181):
   `limitrange-ratio-raised` (medium; a matched LimitRange entry's
   `maxLimitRequestRatio` raised 4x or more, or removed) and

@@ -2324,6 +2324,32 @@ class TestResourceQuota(unittest.TestCase):
         _, _, unchanged = rules([self._scoped(sel)], [after])
         self.assertEqual(unchanged, set())
 
+    def _with_scopes(self, scopes):
+        q = resource_quota()
+        if scopes is not None:
+            q["spec"]["scopes"] = scopes
+        return q
+
+    def test_scopes_removed_emptied_or_entry_dropped_flagged(self):
+        for after_scopes in (None, [], ["NotTerminating"]):
+            _, _, found = rules(
+                [self._with_scopes(["BestEffort", "NotTerminating"])],
+                [self._with_scopes(after_scopes)],
+            )
+            self.assertEqual(found, {"resourcequota-scopes-widened"})
+
+    def test_scopes_added_or_unchanged_clean(self):
+        _, _, added = rules(
+            [self._with_scopes(None)], [self._with_scopes(["BestEffort"])]
+        )
+        self.assertEqual(added, set())
+        after = self._with_scopes(["BestEffort"])
+        after["metadata"]["labels"] = {"team": "payments"}
+        _, _, unchanged = rules([self._with_scopes(["BestEffort"])], [after])
+        self.assertEqual(unchanged, set())
+        _, _, new = rules([], [self._with_scopes(["BestEffort"])])
+        self.assertNotIn("resourcequota-scopes-widened", new)
+
 
 class TestHostNamespaces(unittest.TestCase):
     def _with_pod_field(self, field, value):
@@ -2492,6 +2518,48 @@ class TestLimitRange(unittest.TestCase):
         self.assertEqual(lowered, set())
         _, _, added = rules([self._with_ratio(None)], [self._with_ratio({"cpu": 4})])
         self.assertEqual(added, set())
+
+    def _with_defaults(self, default=None, default_request=None):
+        entries = limit_range()["spec"]["limits"]
+        if default is not None:
+            entries[0]["default"] = default
+        if default_request is not None:
+            entries[0]["defaultRequest"] = default_request
+        return limit_range(entries)
+
+    def test_default_raised_4x_flagged(self):
+        F, _, found = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "4", "memory": "512Mi"})],
+        )
+        self.assertEqual(found, {"limitrange-default-raised"})
+        evidence = " ".join(str(i) for i in F.items)
+        self.assertIn("[type=Container].default.cpu: 500m -> 4 (8.0x)", evidence)
+
+    def test_default_request_raised_4x_flagged(self):
+        _, _, found = rules(
+            [limit_range()],
+            [self._with_defaults(default_request={"cpu": "1", "memory": "128Mi"})],
+        )
+        self.assertEqual(found, {"limitrange-default-raised"})
+
+    def test_default_small_raise_lowering_and_added_clean(self):
+        _, _, small = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "1", "memory": "512Mi"})],
+        )
+        self.assertEqual(small, set())
+        _, _, lowered = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "100m", "memory": "512Mi"})],
+        )
+        self.assertEqual(lowered, set())
+        entries = limit_range()["spec"]["limits"]
+        del entries[0]["default"]
+        _, _, added = rules([limit_range(entries)], [limit_range()])
+        self.assertEqual(added, set())
+        _, _, new = rules([], [limit_range()])
+        self.assertNotIn("limitrange-default-raised", new)
 
 
 class TestPodSpecFields(unittest.TestCase):

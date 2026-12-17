@@ -1,0 +1,14 @@
+{
+  "id": "CS180",
+  "title": "ResourceQuota scopes added, small LimitRange default raise",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Adding scopes [BestEffort] narrows the quota, a label is added, and the container default cpu is raised 500m to 1 (2x); neither widening rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

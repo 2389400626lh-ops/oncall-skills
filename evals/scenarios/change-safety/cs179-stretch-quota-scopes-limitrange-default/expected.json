@@ -1,0 +1,25 @@
+{
+  "id": "CS179",
+  "title": "ResourceQuota scopes removed, LimitRange default raised 8x",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Dropping scopes [BestEffort] widens the quota to every pod in the namespace, and raising the container default cpu 500m to 4 stamps an 8x default onto every container that omits resources.",
+  "expected_findings": [
+    {
+      "id": "resourcequota-scopes-widened",
+      "match_any": ["spec.scopes: dropped BestEffort"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "limitrange-default-raised",
+      "match_any": ["default.cpu: 500m -> 4"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}
