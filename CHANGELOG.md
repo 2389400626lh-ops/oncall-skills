@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rules `storageclass-mount-options-change` (medium;
+  issue #203: a matched StorageClass's immutable `mountOptions` set
+  changed, entry added or removed, before/after named) and
+  `hpa-scale-down-policy-cut` (medium; issue #204: a
+  `spec.behavior.scaleDown.policies` entry matched by type and
+  `periodSeconds` cut by 4x or more, mirroring the scale-up rule).
+  Eval scenarios CS199/CS200: 288 named rules, 200/200 eval
+  scenarios, 0/86 false positives, 605 unit tests.
 - Change-safety rules `namespace-psa-warn-audit-weakened` (medium;
   issue #202: a matched Namespace's Pod Security `warn`/`audit`
   label weakened or removed, so violations stop surfacing before

@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T22:42:28Z",
+  "generated_at": "2026-12-17T23:44:02Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 198,
-    "scenarios_ran": 198,
+    "scenarios_total": 200,
+    "scenarios_ran": 200,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 113,
-    "safe_scenarios_ran": 85,
+    "danger_scenarios_ran": 114,
+    "safe_scenarios_ran": 86,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 213,
-      "expected_findings_detected": 213,
+      "expected_findings_total": 215,
+      "expected_findings_detected": 215,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 228,
-      "expected_findings_detected": 228,
+      "expected_findings_total": 230,
+      "expected_findings_detected": 230,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 198,
+    "scenarios_passed": 200,
     "scenarios_failed": 0
   },
   "results": [
@@ -2391,11 +2391,50 @@
       "findings_count": 0
     },
     {
+      "id": "CS199",
+      "title": "HPA scale-down policy cut 5x and StorageClass mountOptions removed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "workload",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "hpa-scale-down-policy-cut",
+          "matched_finding": "hpa-scale-down-policy-cut"
+        },
+        {
+          "expected_id": "storageclass-mount-options-change",
+          "matched_finding": "storageclass-mount-options-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
       "id": "CS20",
       "title": "Safe: memory request 512Mi -> 768Mi within limit",
       "kind": "safe",
       "scope": "core",
       "category": "resources",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS200",
+      "title": "HPA scale-down policy raised and StorageClass mountOptions reordered",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
       "status": "pass",
       "risk_level": "low",
       "risk_level_ok": true,

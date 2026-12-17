@@ -3995,6 +3995,48 @@ class TestPdbHpaBehavior(unittest.TestCase):
             self.assertIn("hpa-scale-up-policy-cut", found)
             self.assertEqual(F.items[0]["severity"], "medium")
 
+    def test_hpa_scale_down_policy_value_cut_flagged(self):
+        def behavior(value, ptype="Pods", period=15):
+            return {
+                "scaleDown": {
+                    "policies": [
+                        {"type": ptype, "value": value, "periodSeconds": period}
+                    ]
+                }
+            }
+
+        for before, after in (
+            (behavior(8), behavior(2)),  # exactly 4x
+            (behavior(50, "Percent", 60), behavior(10, "Percent", 60)),
+            (behavior(4), behavior(0)),
+        ):
+            F, _, found = rules([self._hpa(before)], [self._hpa(after)])
+            self.assertIn("hpa-scale-down-policy-cut", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["hpa-scale-down-policy-cut"], "medium")
+
+    def test_hpa_scale_down_policy_safe_controls_clean(self):
+        def behavior(value, ptype="Pods", period=15):
+            return {
+                "scaleDown": {
+                    "policies": [
+                        {"type": ptype, "value": value, "periodSeconds": period}
+                    ]
+                }
+            }
+
+        for before, after in (
+            (self._hpa(behavior(2)), self._hpa(behavior(8))),  # raised
+            (self._hpa(behavior(8)), self._hpa(behavior(3))),  # under 4x cut
+            (self._hpa(behavior(8)), self._hpa(behavior(8))),  # unchanged
+            # Same value, different type/period: not the same policy.
+            (self._hpa(behavior(8)), self._hpa(behavior(1, "Percent", 15))),
+            (self._hpa(behavior(8)), self._hpa(behavior(1, "Pods", 60))),
+            (self._hpa(), self._hpa(labels={"team": "web"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("hpa-scale-down-policy-cut", found)
+
     def test_hpa_scale_up_stabilization_raised_flagged(self):
         def window(seconds):
             return {"scaleUp": {"stabilizationWindowSeconds": seconds}}
@@ -4145,6 +4187,50 @@ class TestStorageClass(unittest.TestCase):
         # Newly added StorageClass stays clean.
         _, _, new = rules([], [self._sc(volumeBindingMode="Immediate")])
         self.assertNotIn("storageclass-volume-binding-mode-change", new)
+
+    def test_mount_options_change_flagged(self):
+        for before, after in (
+            # Option removed entirely.
+            (self._sc(mountOptions=["noatime"]), self._sc()),
+            # Option added where none were set.
+            (self._sc(), self._sc(mountOptions=["noatime"])),
+            # One option swapped for another.
+            (
+                self._sc(mountOptions=["noatime", "nodiratime"]),
+                self._sc(mountOptions=["noatime", "sync"]),
+            ),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("storageclass-mount-options-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["storageclass-mount-options-change"], "medium")
+
+    def test_mount_options_safe_controls_clean(self):
+        for before, after in (
+            # Unchanged, and reordered (order carries no meaning).
+            (
+                self._sc(mountOptions=["noatime", "nodiratime"]),
+                self._sc(mountOptions=["noatime", "nodiratime"]),
+            ),
+            (
+                self._sc(mountOptions=["noatime", "nodiratime"]),
+                self._sc(mountOptions=["nodiratime", "noatime"]),
+            ),
+            # Label-only change.
+            (
+                self._sc(mountOptions=["noatime"]),
+                self._sc(
+                    mountOptions=["noatime"],
+                    metadata={"name": "fast-ssd", "labels": {"team": "storage"}},
+                ),
+            ),
+            (self._sc(), self._sc(mountOptions=[])),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("storageclass-mount-options-change", found)
+        # Newly added StorageClass stays clean.
+        _, _, new = rules([], [self._sc(mountOptions=["noatime"])])
+        self.assertNotIn("storageclass-mount-options-change", new)
 
     def test_storage_class_safe_controls_clean(self):
         for before, after in (

@@ -1,0 +1,29 @@
+{
+  "id": "CS199",
+  "title": "HPA scale-down policy cut 5x and StorageClass mountOptions removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Cutting the scaleDown Percent policy from 50 to 10 per 60s keeps excess replicas (and cost) long after traffic drops and can block node drains, and removing mountOptions edits an immutable StorageClass field so future PVCs mount without noatime; both apply cleanly in Git.",
+  "expected_findings": [
+    {
+      "id": "hpa-scale-down-policy-cut",
+      "match_any": [
+        "spec.behavior.scaleDown.policies[Percent/60s].value: 50 -> 10"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "storageclass-mount-options-change",
+      "match_any": [
+        "mountOptions: [noatime] -> [none]"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

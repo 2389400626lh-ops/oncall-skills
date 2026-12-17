@@ -1,0 +1,14 @@
+{
+  "id": "CS200",
+  "title": "HPA scale-down policy raised and StorageClass mountOptions reordered",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Raising the scaleDown policy value speeds replica release, and mountOptions order carries no meaning so reordering the same set changes nothing; neither new rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}
