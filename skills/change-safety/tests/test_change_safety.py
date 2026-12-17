@@ -5970,3 +5970,140 @@ class TestVolumeMountWritableAndPortProtocol(unittest.TestCase):
         self.assertNotIn("container-port-protocol-change", added)
         _, _, new = rules([], [self._with(self._ports((53, "UDP")))])
         self.assertNotIn("container-port-protocol-change", new)
+
+
+class TestTerminationMessageAndProjectedSources(unittest.TestCase):
+    def _with(self, container_fields=None, init_fields=None, volumes=None, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        if container_fields:
+            container(d).update(container_fields)
+        if init_fields is not None:
+            init = {"name": "init", "image": "registry.example.com/init:1.0.0"}
+            init.update(init_fields)
+            d["spec"]["template"]["spec"]["initContainers"] = [init]
+        if volumes is not None:
+            d["spec"]["template"]["spec"]["volumes"] = volumes
+        return d
+
+    def _projected(self, *sources):
+        return [{"name": "bundle", "projected": {"sources": list(sources)}}]
+
+    def test_termination_message_changed_flagged(self):
+        cases = (
+            ({}, {"terminationMessagePolicy": "FallbackToLogsOnError"}),
+            (
+                {"terminationMessagePolicy": "FallbackToLogsOnError"},
+                {"terminationMessagePolicy": "File"},
+            ),
+            ({}, {"terminationMessagePath": "/tmp/term"}),
+            ({"terminationMessagePath": "/tmp/term"}, {}),
+            (
+                {"terminationMessagePath": "/tmp/a"},
+                {"terminationMessagePath": "/tmp/b"},
+            ),
+        )
+        for before_fields, after_fields in cases:
+            _, _, found = rules([self._with(before_fields)], [self._with(after_fields)])
+            self.assertIn("termination-message-change", found)
+        _, _, init_found = rules(
+            [self._with(init_fields={})],
+            [
+                self._with(
+                    init_fields={"terminationMessagePolicy": "FallbackToLogsOnError"}
+                )
+            ],
+        )
+        self.assertIn("termination-message-change", init_found)
+
+    def test_termination_message_safe_controls_clean(self):
+        fields = {"terminationMessagePolicy": "FallbackToLogsOnError"}
+        _, _, unchanged = rules(
+            [self._with(fields)], [self._with(fields, labels={"team": "api"})]
+        )
+        self.assertEqual(unchanged, set())
+        # Spelling either default out is the same behaviour.
+        for explicit in (
+            {"terminationMessagePolicy": "File"},
+            {"terminationMessagePath": "/dev/termination-log"},
+        ):
+            _, _, found = rules([self._with({})], [self._with(explicit)])
+            self.assertNotIn("termination-message-change", found)
+        _, _, new = rules([], [self._with(fields)])
+        self.assertNotIn("termination-message-change", new)
+
+    def test_projected_source_swapped_or_removed_flagged(self):
+        secret = {"secret": {"name": "tls"}}
+        cases = (
+            (self._projected(secret), self._projected({"secret": {"name": "tls-v2"}})),
+            (
+                self._projected({"configMap": {"name": "cfg"}}, secret),
+                self._projected(secret),
+            ),
+            (
+                self._projected(
+                    {"serviceAccountToken": {"path": "token", "audience": "api"}}
+                ),
+                self._projected(
+                    {"serviceAccountToken": {"path": "token", "audience": "other"}}
+                ),
+            ),
+            (
+                self._projected(
+                    {
+                        "downwardAPI": {
+                            "items": [
+                                {
+                                    "path": "labels",
+                                    "fieldRef": {"fieldPath": "metadata.labels"},
+                                }
+                            ]
+                        }
+                    }
+                ),
+                self._projected(
+                    {
+                        "downwardAPI": {
+                            "items": [
+                                {
+                                    "path": "name",
+                                    "fieldRef": {"fieldPath": "metadata.name"},
+                                }
+                            ]
+                        }
+                    }
+                ),
+            ),
+            # Projected volume replaced by a plain secret volume.
+            (
+                self._projected(secret),
+                [{"name": "bundle", "secret": {"secretName": "tls"}}],
+            ),
+        )
+        for before_vols, after_vols in cases:
+            _, _, found = rules(
+                [self._with(volumes=before_vols)], [self._with(volumes=after_vols)]
+            )
+            self.assertIn("projected-volume-source-change", found)
+
+    def test_projected_source_safe_controls_clean(self):
+        vols = self._projected({"secret": {"name": "tls"}})
+        _, _, unchanged = rules(
+            [self._with(volumes=vols)],
+            [self._with(volumes=vols, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        # An added source and a wholly new projected volume are
+        # deliberate new files and stay clean for this rule.
+        added = self._projected(
+            {"secret": {"name": "tls"}}, {"configMap": {"name": "cfg"}}
+        )
+        _, _, added_found = rules(
+            [self._with(volumes=vols)], [self._with(volumes=added)]
+        )
+        self.assertNotIn("projected-volume-source-change", added_found)
+        _, _, new_vol = rules([self._with()], [self._with(volumes=vols)])
+        self.assertNotIn("projected-volume-source-change", new_vol)
+        _, _, new = rules([], [self._with(volumes=vols)])
+        self.assertNotIn("projected-volume-source-change", new)

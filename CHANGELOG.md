@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #127, #128):
+  `termination-message-change` (medium; policy/path changed, unset
+  means `File` / `/dev/termination-log`, spelling either default out
+  stays clean) and `projected-volume-source-change` (medium; a
+  projected source identity removed or replaced on an existing
+  volume, an added source or wholly new projected volume stays
+  clean).
+  Eval scenarios CS138/CS139: 227 named rules, 139/139 eval scenarios,
+  0/56 false positives, 473 unit tests.
+
 - Two change-safety rules (issues #125, #126): `volume-mount-writable`
   (medium; `readOnly: true` dropped on an existing mount, a wholly new
   writable mount stays clean) and `container-port-protocol-change`
