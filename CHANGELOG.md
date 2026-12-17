@@ -11,10 +11,13 @@ measured values at each release, reproducible with
 
 ### Added
 
-- Change-safety rule `limitrange-max-cut` (medium; issue #185): a
-  matched LimitRange entry's `max` ceiling cut 4x or more, or to
-  zero: 268 named rules, 180/180 eval scenarios, 0/76 false
-  positives, 571 unit tests.
+- Two change-safety rules (issues #185, #186):
+  `limitrange-max-cut` (medium; a matched LimitRange entry's `max`
+  ceiling cut 4x or more, or to zero) and
+  `resourcequota-scope-changed` (medium; a matched ResourceQuota
+  whose non-empty `spec.scopeSelector` is changed to a different
+  non-empty selector). 269 named rules, 180/180 eval scenarios,
+  0/76 false positives, 573 unit tests.
 
 - Two change-safety rules (issues #182, #183):
   `resourcequota-scopes-widened` (medium; a ResourceQuota

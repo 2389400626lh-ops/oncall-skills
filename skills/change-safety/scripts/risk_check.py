@@ -6131,6 +6131,11 @@ def _check_resource_quota(F, before, after, label):
             sel.get("matchExpressions") or sel.get("matchLabels")
         )
 
+    def _sel_norm(sel):
+        if not isinstance(sel, dict):
+            return {}
+        return {k: v for k, v in sel.items() if v}
+
     if _sel_nonempty(bsel) and not _sel_nonempty(asel):
         F.add(
             "resourcequota-scope-widened",
@@ -6142,6 +6147,22 @@ def _check_resource_quota(F, before, after, label):
             "can suddenly be refused at admission and sit Pending.",
             "Keep the scopeSelector, or confirm the hard limits fit "
             "the whole namespace before widening the scope.",
+        )
+    elif (
+        _sel_nonempty(bsel)
+        and _sel_nonempty(asel)
+        and _sel_norm(bsel) != _sel_norm(asel)
+    ):
+        F.add(
+            "resourcequota-scope-changed",
+            "medium",
+            label,
+            "%s spec.scopeSelector: %s -> %s" % (label, bsel, asel),
+            "The quota moves wholesale from one scoped slice to another: "
+            "the old slice becomes unbounded while workloads in the new "
+            "slice are suddenly governed and can be refused at admission.",
+            "Keep the scopeSelector, or add a separate quota for the new "
+            "slice before retargeting the existing one.",
         )
     # spec.scopes is the older narrowing mechanism: dropping a scope
     # widens the quota to pods outside that slice the same way.

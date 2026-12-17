@@ -2323,6 +2323,33 @@ class TestResourceQuota(unittest.TestCase):
         after["metadata"]["labels"] = {"team": "payments"}
         _, _, unchanged = rules([self._scoped(sel)], [after])
         self.assertEqual(unchanged, set())
+        _, _, new = rules([], [self._scoped(sel)])
+        self.assertNotIn("resourcequota-scope-changed", new)
+
+    def test_scope_selector_changed_flagged(self):
+        before_sel = {"matchLabels": {"team": "payments"}}
+        after_sel = {"matchLabels": {"team": "checkout"}}
+        F, _, found = rules([self._scoped(before_sel)], [self._scoped(after_sel)])
+        self.assertEqual(found, {"resourcequota-scope-changed"})
+        item = next(i for i in F.items if i["rule"] == "resourcequota-scope-changed")
+        self.assertEqual(item["severity"], "medium")
+        self.assertIn("ResourceQuota/prod/team-quota", item["evidence"])
+        self.assertIn("payments", item["evidence"])
+        self.assertIn("checkout", item["evidence"])
+
+    def test_scope_selector_match_expressions_changed_flagged(self):
+        before_sel = {
+            "matchExpressions": [
+                {"scopeName": "PriorityClass", "operator": "In", "values": ["high"]}
+            ]
+        }
+        after_sel = {
+            "matchExpressions": [
+                {"scopeName": "PriorityClass", "operator": "In", "values": ["low"]}
+            ]
+        }
+        _, _, found = rules([self._scoped(before_sel)], [self._scoped(after_sel)])
+        self.assertEqual(found, {"resourcequota-scope-changed"})
 
     def _with_scopes(self, scopes):
         q = resource_quota()
