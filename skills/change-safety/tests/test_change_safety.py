@@ -2459,6 +2459,57 @@ class TestFsGroupSupplementalGroupsProcMount(unittest.TestCase):
         _, _, found = rules([self._with_pod_sc(fsGroup=0)], [deployment()])
         self.assertIn("fsgroup-change", found)
 
+    def test_fsgroup_root_group_flagged(self):
+        # Added where unset: root group, not the generic change.
+        _, _, found = rules([deployment()], [self._with_pod_sc(fsGroup=0)])
+        self.assertIn("fsgroup-root-group", found)
+        self.assertNotIn("fsgroup-change", found)
+        # Non-zero -> 0: root-group finding only, no double-report.
+        _, _, found = rules(
+            [self._with_pod_sc(fsGroup=2000)], [self._with_pod_sc(fsGroup=0)]
+        )
+        self.assertIn("fsgroup-root-group", found)
+        self.assertNotIn("fsgroup-change", found)
+        # Staying 0 and leaving 0 for a dedicated group: leaving
+        # is the generic change, staying is clean.
+        _, _, found = rules(
+            [self._with_pod_sc(fsGroup=0)], [self._with_pod_sc(fsGroup=0)]
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_pod_sc(fsGroup=0)], [self._with_pod_sc(fsGroup=2000)]
+        )
+        self.assertIn("fsgroup-change", found)
+        self.assertNotIn("fsgroup-root-group", found)
+
+    def test_supplemental_root_group_added_flagged_high(self):
+        report, _, found = rules(
+            [self._with_pod_sc(supplementalGroups=[1000])],
+            [self._with_pod_sc(supplementalGroups=[1000, 0])],
+        )
+        self.assertIn("supplemental-root-group-added", found)
+        self.assertNotIn("supplemental-group-added", found)
+        sev = {f["rule"]: f["severity"] for f in report.items}
+        self.assertEqual(sev["supplemental-root-group-added"], "high")
+        # Root plus a normal group: both findings, partitioned.
+        _, _, found = rules(
+            [deployment()],
+            [self._with_pod_sc(supplementalGroups=[0, 2000])],
+        )
+        self.assertIn("supplemental-root-group-added", found)
+        self.assertIn("supplemental-group-added", found)
+        # Root group already present / removed stays clean.
+        _, _, found = rules(
+            [self._with_pod_sc(supplementalGroups=[0, 1000])],
+            [self._with_pod_sc(supplementalGroups=[0, 1000])],
+        )
+        self.assertEqual(found, set())
+        _, _, found = rules(
+            [self._with_pod_sc(supplementalGroups=[0, 1000])],
+            [self._with_pod_sc(supplementalGroups=[1000])],
+        )
+        self.assertEqual(found, set())
+
     def test_supplemental_group_added_flagged(self):
         _, _, found = rules(
             [self._with_pod_sc(supplementalGroups=[1000])],

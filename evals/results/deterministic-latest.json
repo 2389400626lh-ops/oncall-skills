@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T05:41:09Z",
+  "generated_at": "2026-12-17T05:51:39Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 151,
-    "scenarios_ran": 151,
+    "scenarios_total": 153,
+    "scenarios_ran": 153,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 89,
-    "safe_scenarios_ran": 62,
+    "danger_scenarios_ran": 90,
+    "safe_scenarios_ran": 63,
     "core": {
       "expected_findings_total": 14,
       "expected_findings_detected": 14,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 165,
-      "expected_findings_detected": 165,
+      "expected_findings_total": 167,
+      "expected_findings_detected": 167,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 179,
-      "expected_findings_detected": 179,
+      "expected_findings_total": 181,
+      "expected_findings_detected": 181,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 151,
+    "scenarios_passed": 153,
     "scenarios_failed": 0
   },
   "results": [
@@ -1366,6 +1366,45 @@
     {
       "id": "CS151",
       "title": "Unchanged runAsGroup and ephemeral-storage, label change only",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS152",
+      "title": "fsGroup becomes root group, supplemental root group added",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "security",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "fsgroup-root-group",
+          "matched_finding": "fsgroup-root-group"
+        },
+        {
+          "expected_id": "supplemental-root-group-added",
+          "matched_finding": "supplemental-root-group-added"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS153",
+      "title": "Unchanged fsGroup and supplementalGroups, label change only",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

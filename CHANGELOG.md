@@ -11,6 +11,16 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety root-group rules (issue #146):
+  `fsgroup-root-group` (medium; pod `fsGroup` becomes 0 from unset
+  or a non-zero value, reported instead of the generic
+  `fsgroup-change`) and `supplemental-root-group-added` (high;
+  `supplementalGroups` gains 0, partitioned from the generic
+  `supplemental-group-added`). Eval scenarios CS152/CS153: 240
+  named rules, 153/153 eval scenarios, 0/63 false positives,
+  502 unit tests.
+
+
 - Two change-safety rules (issues #143, #144):
   `run-as-root-group` (medium; effective `runAsGroup` becomes 0,
   container value overrides pod value, init containers included)
