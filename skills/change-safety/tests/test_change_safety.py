@@ -4112,6 +4112,40 @@ class TestStorageClass(unittest.TestCase):
             _, _, found = rules([before], [after])
             self.assertNotIn("storageclass-parameters-change", found)
 
+    def test_volume_binding_mode_change_flagged(self):
+        for before, after in (
+            (
+                self._sc(volumeBindingMode="WaitForFirstConsumer"),
+                self._sc(volumeBindingMode="Immediate"),
+            ),
+            # Removed: unset defaults to Immediate, same flip.
+            (self._sc(volumeBindingMode="WaitForFirstConsumer"), self._sc()),
+            (
+                self._sc(volumeBindingMode="Immediate"),
+                self._sc(volumeBindingMode="WaitForFirstConsumer"),
+            ),
+            (self._sc(), self._sc(volumeBindingMode="WaitForFirstConsumer")),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("storageclass-volume-binding-mode-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["storageclass-volume-binding-mode-change"], "medium")
+
+    def test_volume_binding_mode_safe_controls_clean(self):
+        for before, after in (
+            # Unset already means Immediate: spelling it out is clean.
+            (self._sc(), self._sc(volumeBindingMode="Immediate")),
+            (
+                self._sc(volumeBindingMode="WaitForFirstConsumer"),
+                self._sc(volumeBindingMode="WaitForFirstConsumer"),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("storageclass-volume-binding-mode-change", found)
+        # Newly added StorageClass stays clean.
+        _, _, new = rules([], [self._sc(volumeBindingMode="Immediate")])
+        self.assertNotIn("storageclass-volume-binding-mode-change", new)
+
     def test_storage_class_safe_controls_clean(self):
         for before, after in (
             # Delete -> Retain is the safe direction.
@@ -8463,6 +8497,59 @@ class TestNamespacePsaAndRoleBindingRoleRef(unittest.TestCase):
         # Newly added Namespace stays clean.
         _, _, new = rules([], [self._ns("privileged")])
         self.assertNotIn("namespace-psa-enforce-weakened", new)
+
+    def test_namespace_psa_warn_audit_weakened_flagged(self):
+        p = "pod-security.kubernetes.io/"
+        # Both labels weakened at once: one finding per label.
+        F, _, found = rules(
+            [
+                self._ns(
+                    "restricted",
+                    labels={p + "warn": "restricted", p + "audit": "restricted"},
+                )
+            ],
+            [
+                self._ns(
+                    "restricted",
+                    labels={p + "warn": "privileged", p + "audit": "baseline"},
+                )
+            ],
+        )
+        self.assertIn("namespace-psa-warn-audit-weakened", found)
+        hits = [i for i in F.items if i["rule"] == "namespace-psa-warn-audit-weakened"]
+        self.assertEqual(len(hits), 2)
+        self.assertTrue(all(i["severity"] == "medium" for i in hits))
+        # Removal while set fires for either label.
+        for mode in ("warn", "audit"):
+            _, _, found = rules([self._ns(labels={p + mode: "baseline"})], [self._ns()])
+            self.assertIn("namespace-psa-warn-audit-weakened", found)
+
+    def test_namespace_psa_warn_audit_safe_controls_clean(self):
+        p = "pod-security.kubernetes.io/"
+        for before, after in (
+            # Enforce weakened alone: only the enforce rule fires.
+            (
+                self._ns("restricted", labels={p + "warn": "restricted"}),
+                self._ns("privileged", labels={p + "warn": "restricted"}),
+            ),
+            # Tightening warn/audit stays clean.
+            (
+                self._ns(labels={p + "warn": "baseline", p + "audit": "privileged"}),
+                self._ns(labels={p + "warn": "restricted", p + "audit": "baseline"}),
+            ),
+            # privileged warns on nothing, so dropping it stays clean.
+            (self._ns(labels={p + "warn": "privileged"}), self._ns()),
+            # Unchanged warn/audit next to a label change stays clean.
+            (
+                self._ns(labels={p + "warn": "restricted"}),
+                self._ns(labels={p + "warn": "restricted", "team": "ml"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("namespace-psa-warn-audit-weakened", found)
+        # Newly added Namespace stays clean.
+        _, _, new = rules([], [self._ns(labels={p + "warn": "privileged"})])
+        self.assertNotIn("namespace-psa-warn-audit-weakened", new)
 
     def test_namespace_psa_enforce_version_downgraded_flagged(self):
         vkey = {"pod-security.kubernetes.io/enforce-version": "v1.30"}

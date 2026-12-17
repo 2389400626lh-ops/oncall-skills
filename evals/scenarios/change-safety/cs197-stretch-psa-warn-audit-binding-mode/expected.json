@@ -1,0 +1,29 @@
+{
+  "id": "CS197",
+  "title": "Namespace PSA warn/audit weakened and StorageClass volumeBindingMode flipped to Immediate",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Warn/audit are the early-warning surface before enforce tightening: dropping warn to privileged and audit to baseline stops violations surfacing while enforce stays restricted, and flipping volumeBindingMode to Immediate is immutable in Kubernetes and can strand volumes in zones pods cannot schedule into; both apply cleanly in Git.",
+  "expected_findings": [
+    {
+      "id": "namespace-psa-warn-audit-weakened",
+      "match_any": [
+        "label pod-security.kubernetes.io/warn: restricted -> privileged"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "storageclass-volume-binding-mode-change",
+      "match_any": [
+        "volumeBindingMode: WaitForFirstConsumer -> Immediate"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

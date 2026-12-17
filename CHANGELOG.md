@@ -11,6 +11,15 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rules `namespace-psa-warn-audit-weakened` (medium;
+  issue #202: a matched Namespace's Pod Security `warn`/`audit`
+  label weakened or removed, so violations stop surfacing before
+  the next enforce tightening) and
+  `storageclass-volume-binding-mode-change` (medium: a matched
+  StorageClass's immutable `volumeBindingMode` edited in place,
+  unset counting as `Immediate`). Eval scenarios CS197/CS198: 286
+  named rules, 198/198 eval scenarios, 0/85 false positives, 601
+  unit tests.
 - Change-safety rules `hpa-scale-up-stabilization-raised` (medium:
   `spec.behavior.scaleUp.stabilizationWindowSeconds` raised by 300s
   or more to at least 300s, unset counting as 0, delaying scale-up

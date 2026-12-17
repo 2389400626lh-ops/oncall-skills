@@ -1,0 +1,14 @@
+{
+  "id": "CS198",
+  "title": "Namespace PSA warn/audit tightened to restricted, StorageClass spells out default Immediate binding",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Tightening warn/audit to match enforce is the safe direction, and volumeBindingMode unset already defaults to Immediate so spelling it out changes nothing; neither new rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}
