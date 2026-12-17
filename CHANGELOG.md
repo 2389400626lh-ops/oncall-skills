@@ -11,6 +11,12 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Change-safety rule `limitrange-default-added` (medium; issue #193):
+  a matched LimitRange entry gaining a new `default` or
+  `defaultRequest` value for a resource it did not default before:
+  274 named rules, 186/186 eval scenarios, 0/79 false positives,
+  582 unit tests.
+
 - Two change-safety rules: `limitrange-ratio-cut` (medium; a matched
   LimitRange entry's `maxLimitRequestRatio` cut 4x or more, or to
   zero) and `limitrange-default-cut` (medium; a matched entry's
