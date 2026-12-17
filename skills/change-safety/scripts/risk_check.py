@@ -2774,6 +2774,56 @@ def _check_pod_spec(F, before, after, label):
             "Confirm the new runtime class gives the isolation and "
             "compatibility the workload was placed on the old one for.",
         )
+
+    def _claim_target(entry):
+        src = entry.get("source") if isinstance(entry.get("source"), dict) else {}
+        return (
+            entry.get("resourceClaimName") or src.get("resourceClaimName"),
+            entry.get("resourceClaimTemplateName")
+            or src.get("resourceClaimTemplateName"),
+        )
+
+    b_claims = {
+        c.get("name"): _claim_target(c)
+        for c in (bps.get("resourceClaims") or [])
+        if isinstance(c, dict) and c.get("name")
+    }
+    a_claims = {
+        c.get("name"): _claim_target(c)
+        for c in (aps.get("resourceClaims") or [])
+        if isinstance(c, dict) and c.get("name")
+    }
+    for cname in sorted(a_claims):
+        a_target = a_claims[cname]
+        if cname not in b_claims:
+            ref = a_target[0] or a_target[1] or "unset"
+            F.add(
+                "pod-resource-claims-change",
+                "medium",
+                label,
+                "%s resourceClaims[%s]: added (%s)" % (label, cname, ref),
+                "Adding a Dynamic Resource Allocation claim changes which "
+                "scarce devices (such as GPUs) the pod can schedule onto "
+                "and can strand pods Pending if the claim or template is "
+                "unavailable.",
+                "Verify the referenced ResourceClaim or "
+                "ResourceClaimTemplate and device capacity exist in the "
+                "target namespace/cluster.",
+            )
+        elif a_target != b_claims[cname]:
+            b_ref = b_claims[cname][0] or b_claims[cname][1] or "unset"
+            a_ref = a_target[0] or a_target[1] or "removed"
+            F.add(
+                "pod-resource-claims-change",
+                "medium",
+                label,
+                "%s resourceClaims[%s]: %s -> %s" % (label, cname, b_ref, a_ref),
+                "Retargeting or dropping a resourceClaimName / "
+                "resourceClaimTemplateName changes which scarce devices "
+                "the pod schedules onto and can strand it Pending.",
+                "Verify the updated ResourceClaim or ResourceClaimTemplate "
+                "exists and matches the workload's device requirements.",
+            )
     b_prio = bps.get("priorityClassName")
     a_prio = aps.get("priorityClassName")
     if b_prio and not a_prio:

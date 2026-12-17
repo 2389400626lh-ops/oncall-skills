@@ -7106,3 +7106,45 @@ class TestRunAsRootGroupAndEphemeralStorage(unittest.TestCase):
             self.assertNotIn("ephemeral-storage-cut", self._found(before, after))
         _, _, new = rules([], [self._with_ephemeral(request="1Gi")])
         self.assertNotIn("ephemeral-storage-cut", new)
+
+
+class TestPodResourceClaims(unittest.TestCase):
+    def _dep(self, claims=None, labels=None):
+        d = deployment()
+        if claims is not None:
+            d["spec"]["template"]["spec"]["resourceClaims"] = claims
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_resource_claim_added_changed_or_dropped_flagged(self):
+        claim_a = [{"name": "gpu", "resourceClaimTemplateName": "gpu-template"}]
+        claim_b = [{"name": "gpu", "resourceClaimTemplateName": "gpu-h100-template"}]
+        claim_named = [{"name": "gpu", "resourceClaimName": "shared-gpu"}]
+        claim_dropped = [{"name": "gpu"}]
+
+        for before, after in (
+            (self._dep(None), self._dep(claim_a)),
+            (self._dep(claim_a), self._dep(claim_b)),
+            (self._dep(claim_a), self._dep(claim_named)),
+            (self._dep(claim_a), self._dep(claim_dropped)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("pod-resource-claims-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["pod-resource-claims-change"], "medium")
+
+    def test_resource_claims_safe_controls_clean(self):
+        claim_a = [{"name": "gpu", "resourceClaimTemplateName": "gpu-template"}]
+        for before, after in (
+            # Removing a claim stays clean.
+            (self._dep(claim_a), self._dep(None)),
+            (self._dep(claim_a), self._dep([])),
+            # Unchanged claim next to a label change stays clean.
+            (self._dep(claim_a), self._dep(claim_a, labels={"team": "ml"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pod-resource-claims-change", found)
+        # Newly added workload stays clean.
+        _, _, new = rules([], [self._dep(claim_a)])
+        self.assertNotIn("pod-resource-claims-change", new)
