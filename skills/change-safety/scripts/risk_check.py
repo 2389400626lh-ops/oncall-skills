@@ -6507,6 +6507,22 @@ def _check_limit_range(F, before, after, label):
                         "and set explicit resources on them first, or "
                         "cut the default in steps." % key,
                     )
+            for key in sorted(set(afield) - set(bfield)):
+                F.add(
+                    "limitrange-default-added",
+                    "medium",
+                    label,
+                    "%s spec.limits[type=%s].%s.%s: unset -> %s (new default)"
+                    % (label, etype, field, key, afield[key]),
+                    "Every %s that omits %s now gets a stamped %s where "
+                    "none existed: scheduling, quota, and eviction math "
+                    "inflate namespace-wide and pods can be pushed over "
+                    "quota at their next rollout, while the LimitRange "
+                    "itself applies cleanly." % (etype.lower(), key, field),
+                    "Check current %s requests, limits, and namespace quota "
+                    "headroom first, or set explicit resources on existing "
+                    "workloads." % key,
+                )
             for key in sorted(set(bfield) - set(afield)):
                 F.add(
                     "limitrange-default-removed",

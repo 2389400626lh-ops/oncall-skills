@@ -2586,7 +2586,7 @@ class TestLimitRange(unittest.TestCase):
         )
         self.assertEqual(found, {"limitrange-default-raised"})
 
-    def test_default_small_raise_lowering_and_added_clean(self):
+    def test_default_small_raise_and_lowering_clean(self):
         _, _, small = rules(
             [limit_range()],
             [self._with_defaults(default={"cpu": "1", "memory": "512Mi"})],
@@ -2597,10 +2597,6 @@ class TestLimitRange(unittest.TestCase):
             [self._with_defaults(default={"cpu": "250m", "memory": "512Mi"})],
         )
         self.assertEqual(lowered, set())
-        entries = limit_range()["spec"]["limits"]
-        del entries[0]["default"]
-        _, _, added = rules([limit_range(entries)], [limit_range()])
-        self.assertEqual(added, set())
         _, _, new = rules([], [limit_range()])
         self.assertNotIn("limitrange-default-raised", new)
 
@@ -2856,6 +2852,66 @@ class TestLimitRange(unittest.TestCase):
         # Wholly new LimitRange stays clean.
         _, _, new_lr = rules([], [limit_range()])
         self.assertNotIn("limitrange-default-cut", new_lr)
+        # Unchanged LimitRange with label change stays clean.
+        labeled = limit_range()
+        labeled["metadata"]["labels"] = {"team": "payments"}
+        _, _, unchanged = rules([limit_range()], [labeled])
+        self.assertEqual(unchanged, set())
+
+    def test_default_added_flagged(self):
+        before_entries = [
+            {"type": "Container", "max": {"cpu": "2", "memory": "2Gi"}},
+            {"type": "Pod", "max": {"cpu": "4"}},
+        ]
+        after_entries = [
+            {
+                "type": "Container",
+                "max": {"cpu": "2", "memory": "2Gi"},
+                "default": {"cpu": "2"},
+                "defaultRequest": {"cpu": "1"},
+            },
+            {"type": "Pod", "max": {"cpu": "4"}},
+        ]
+        F, _, found = rules(
+            [limit_range(before_entries)], [limit_range(after_entries)]
+        )
+        self.assertEqual(found, {"limitrange-default-added"})
+        items = [i for i in F.items if i["rule"] == "limitrange-default-added"]
+        self.assertEqual(len(items), 2)
+        self.assertTrue(all(i["severity"] == "medium" for i in items))
+        evidence = " ".join(i["evidence"] for i in items)
+        self.assertIn("LimitRange/prod/team-limits", evidence)
+        self.assertIn("[type=Container].default.cpu: unset -> 2 (new default)", evidence)
+        self.assertIn(
+            "[type=Container].defaultRequest.cpu: unset -> 1 (new default)", evidence
+        )
+
+    def test_default_added_safe_controls_clean(self):
+        # Raising/cutting/removing existing defaults does not double-report limitrange-default-added.
+        _, _, raised = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "4", "memory": "512Mi"})],
+        )
+        self.assertEqual(raised, {"limitrange-default-raised"})
+        _, _, small_lower = rules(
+            [limit_range()],
+            [self._with_defaults(default={"cpu": "250m", "memory": "512Mi"})],
+        )
+        self.assertEqual(small_lower, set())
+        entries = limit_range()["spec"]["limits"]
+        del entries[0]["default"]
+        _, _, removed = rules([limit_range()], [limit_range(entries)])
+        self.assertEqual(removed, {"limitrange-default-removed"})
+        # Wholly new entry type stays clean.
+        with_pvc = limit_range(
+            limit_range()["spec"]["limits"]
+            + [{"type": "PersistentVolumeClaim", "default": {"storage": "1Gi"}}]
+        )
+        _, _, new_entry = rules([limit_range()], [with_pvc])
+        self.assertEqual(new_entry, set())
+        # Wholly new LimitRange stays clean.
+        _, _, new_lr = rules([], [limit_range()])
+        self.assertNotIn("limitrange-default-added", new_lr)
         # Unchanged LimitRange with label change stays clean.
         labeled = limit_range()
         labeled["metadata"]["labels"] = {"team": "payments"}
