@@ -7580,9 +7580,7 @@ class TestSecretTypeAndServiceAccountPullSecrets(unittest.TestCase):
             F, _, found = rules([before], [after])
             self.assertIn("serviceaccount-pull-secret-removed", found)
             sev = {i["rule"]: i["severity"] for i in F.items}
-            self.assertEqual(
-                sev["serviceaccount-pull-secret-removed"], "medium"
-            )
+            self.assertEqual(sev["serviceaccount-pull-secret-removed"], "medium")
 
     def test_serviceaccount_pull_secret_safe_controls_clean(self):
         for before, after in (
