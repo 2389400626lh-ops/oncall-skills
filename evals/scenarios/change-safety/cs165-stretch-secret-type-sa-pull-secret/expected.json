@@ -1,0 +1,25 @@
+{
+  "id": "CS165",
+  "title": "Secret retyped from TLS to Opaque and ServiceAccount pull secret removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The TLS Secret is retyped to Opaque, dropping the tls.crt/tls.key pairing contract, and imagePullSecrets is removed from the ServiceAccount so the next rollout hits ImagePullBackOff on private images.",
+  "expected_findings": [
+    {
+      "id": "secret-type-change",
+      "match_any": ["kubernetes.io/tls", "Opaque", "web-tls"],
+      "min_severity": "medium"
+    },
+    {
+      "id": "serviceaccount-pull-secret-removed",
+      "match_any": ["imagePullSecrets", "regcred"],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

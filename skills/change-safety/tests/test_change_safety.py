@@ -7511,3 +7511,92 @@ class TestPodActiveDeadlineSeconds(unittest.TestCase):
         # Newly added workload stays clean.
         _, _, new = rules([], [self._dep(600)])
         self.assertNotIn("pod-active-deadline-relaxed", new)
+
+
+class TestSecretTypeAndServiceAccountPullSecrets(unittest.TestCase):
+    def _secret(self, type_=None, labels=None):
+        s = {
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "metadata": {"name": "web-tls", "namespace": "prod"},
+            "stringData": {"tls.crt": "x", "tls.key": "y"},
+        }
+        if type_ is not None:
+            s["type"] = type_
+        if labels is not None:
+            s["metadata"]["labels"] = labels
+        return s
+
+    def _sa(self, pull=None, labels=None):
+        sa = {
+            "apiVersion": "v1",
+            "kind": "ServiceAccount",
+            "metadata": {"name": "web", "namespace": "prod"},
+        }
+        if pull is not None:
+            sa["imagePullSecrets"] = [{"name": n} for n in pull]
+        if labels is not None:
+            sa["metadata"]["labels"] = labels
+        return sa
+
+    def test_secret_type_change_flagged(self):
+        for before, after in (
+            (self._secret("kubernetes.io/tls"), self._secret("Opaque")),
+            (self._secret("kubernetes.io/tls"), self._secret()),
+            (self._secret(), self._secret("kubernetes.io/tls")),
+            (
+                self._secret("bootstrap.kubernetes.io/token"),
+                self._secret("Opaque"),
+            ),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("secret-type-change", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["secret-type-change"], "medium")
+
+    def test_secret_type_safe_controls_clean(self):
+        for before, after in (
+            # Unset -> Opaque spells out the default; reverse too.
+            (self._secret(), self._secret("Opaque")),
+            (self._secret("Opaque"), self._secret()),
+            # Unchanged type next to a label change stays clean.
+            (
+                self._secret("kubernetes.io/tls"),
+                self._secret("kubernetes.io/tls", labels={"team": "ml"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("secret-type-change", found)
+        # Newly added Secret stays clean.
+        _, _, new = rules([], [self._secret("kubernetes.io/tls")])
+        self.assertNotIn("secret-type-change", new)
+
+    def test_serviceaccount_pull_secret_removed_flagged(self):
+        for before, after in (
+            (self._sa(["regcred"]), self._sa()),
+            (self._sa(["regcred", "other"]), self._sa(["other"])),
+            (self._sa(["regcred"]), self._sa([])),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("serviceaccount-pull-secret-removed", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(
+                sev["serviceaccount-pull-secret-removed"], "medium"
+            )
+
+    def test_serviceaccount_pull_secret_safe_controls_clean(self):
+        for before, after in (
+            # Entries added stay clean.
+            (self._sa(), self._sa(["regcred"])),
+            (self._sa(["regcred"]), self._sa(["regcred", "other"])),
+            # Unchanged account next to a label change stays clean.
+            (
+                self._sa(["regcred"]),
+                self._sa(["regcred"], labels={"team": "ml"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("serviceaccount-pull-secret-removed", found)
+        # Newly added ServiceAccount stays clean.
+        _, _, new = rules([], [self._sa(["regcred"])])
+        self.assertNotIn("serviceaccount-pull-secret-removed", new)

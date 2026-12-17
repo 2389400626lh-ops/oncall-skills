@@ -1,0 +1,14 @@
+{
+  "id": "CS166",
+  "title": "Secret type spelled out as Opaque and ServiceAccount pull secret added",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The Secret gains an explicit type: Opaque (the default for an unset type, spelled out) and the regcred imagePullSecrets entry is added to the ServiceAccount; nothing risky changes.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

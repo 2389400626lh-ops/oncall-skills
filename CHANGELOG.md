@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #165, #166):
+  `secret-type-change` (medium; a matched Secret retyped, with unset
+  counting as `Opaque` so spelling the default out stays clean) and
+  `serviceaccount-pull-secret-removed` (medium; a matched
+  ServiceAccount losing an `imagePullSecrets` entry). Eval scenarios
+  CS165/CS166: 253 named rules, 166/166 eval scenarios, 0/69 false
+  positives, 519 unit tests.
+
 - Two change-safety rules (issues #163, #164):
   `config-immutable-removed` (medium; a matched ConfigMap/Secret
   going `immutable: true` -> `false`/removed) and

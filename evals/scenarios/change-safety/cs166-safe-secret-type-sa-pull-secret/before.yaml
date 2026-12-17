@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: web-config
+  namespace: production
+stringData:
+  token: "fake-token"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: web
+  namespace: production
