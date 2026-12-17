@@ -7106,3 +7106,50 @@ class TestRunAsRootGroupAndEphemeralStorage(unittest.TestCase):
             self.assertNotIn("ephemeral-storage-cut", self._found(before, after))
         _, _, new = rules([], [self._with_ephemeral(request="1Gi")])
         self.assertNotIn("ephemeral-storage-cut", new)
+
+
+class TestPodOverhead(unittest.TestCase):
+    def _dep(self, overhead=None, labels=None):
+        d = deployment()
+        if overhead is not None:
+            d["spec"]["template"]["spec"]["overhead"] = overhead
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_overhead_added_or_raised_4x_flagged(self):
+        F1, _, found = rules(
+            [self._dep(None)],
+            [self._dep({"cpu": "2", "memory": "4Gi"})],
+        )
+        self.assertIn("pod-overhead-raised", found)
+        sev1 = {i["rule"]: i["severity"] for i in F1.items}
+        self.assertEqual(sev1["pod-overhead-raised"], "medium")
+
+        F2, _, found = rules(
+            [self._dep({"cpu": "250m", "memory": "256Mi"})],
+            [self._dep({"cpu": "1", "memory": "256Mi"})],
+        )
+        self.assertIn("pod-overhead-raised", found)
+        sev2 = {i["rule"]: i["severity"] for i in F2.items}
+        self.assertEqual(sev2["pod-overhead-raised"], "medium")
+        self.assertIn("overhead.cpu", F2.items[0]["evidence"])
+
+    def test_overhead_safe_controls_clean(self):
+        for before, after in (
+            # Removing or lowering overhead stays clean.
+            (self._dep({"cpu": "2", "memory": "4Gi"}), self._dep(None)),
+            (self._dep({"cpu": "2", "memory": "4Gi"}), self._dep({"cpu": "1", "memory": "2Gi"})),
+            # Small raise under 4x stays clean.
+            (self._dep({"cpu": "250m", "memory": "256Mi"}), self._dep({"cpu": "500m", "memory": "512Mi"})),
+            # Unchanged overhead next to a label change stays clean.
+            (
+                self._dep({"cpu": "500m", "memory": "512Mi"}),
+                self._dep({"cpu": "500m", "memory": "512Mi"}, labels={"team": "infra"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pod-overhead-raised", found)
+        # Newly added workload stays clean.
+        _, _, new = rules([], [self._dep({"cpu": "2", "memory": "4Gi"})])
+        self.assertNotIn("pod-overhead-raised", new)
