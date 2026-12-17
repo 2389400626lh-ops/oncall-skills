@@ -7201,3 +7201,44 @@ class TestPodResourceClaims(unittest.TestCase):
         # Newly added workload stays clean.
         _, _, new = rules([], [self._dep(claim_a)])
         self.assertNotIn("pod-resource-claims-change", new)
+
+
+class TestPodActiveDeadlineSeconds(unittest.TestCase):
+    def _dep(self, deadline=None, labels=None):
+        d = deployment()
+        if deadline is not None:
+            d["spec"]["template"]["spec"]["activeDeadlineSeconds"] = deadline
+        if labels is not None:
+            d["metadata"]["labels"] = labels
+        return d
+
+    def test_pod_active_deadline_removed_or_raised_4x_flagged(self):
+        for before, after in (
+            # Removed where set.
+            (self._dep(600), self._dep()),
+            # Raised exactly 4x.
+            (self._dep(300), self._dep(1200)),
+            # Raised more than 4x.
+            (self._dep(300), self._dep(3600)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("pod-active-deadline-relaxed", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["pod-active-deadline-relaxed"], "medium")
+
+    def test_pod_active_deadline_safe_controls_clean(self):
+        for before, after in (
+            # Adding a deadline where unset stays clean.
+            (self._dep(), self._dep(600)),
+            # Lowering a deadline stays clean.
+            (self._dep(600), self._dep(300)),
+            # Small raise (< 4x) stays clean.
+            (self._dep(300), self._dep(1199)),
+            # Unchanged deadline next to a label change stays clean.
+            (self._dep(600), self._dep(600, labels={"team": "platform"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("pod-active-deadline-relaxed", found)
+        # Newly added workload stays clean.
+        _, _, new = rules([], [self._dep(600)])
+        self.assertNotIn("pod-active-deadline-relaxed", new)
