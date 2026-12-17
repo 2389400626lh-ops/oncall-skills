@@ -11,6 +11,17 @@ measured values at each release, reproducible with
 
 ### Added
 
+- podAffinity coverage + claim-template evidence (issues #141,
+  #142): `affinity-removed` / `affinity-required-terms-removed`
+  now also cover `affinity.podAffinity` (co-location guarantee,
+  same rule ids), and `volume-claim-template-change` evidence
+  names each template and what changed (storageClassName /
+  accessModes retarget, storage shrink vs grow, template added
+  or removed; adding the first template to an existing
+  StatefulSet now fires too). Eval scenarios CS148/CS149: 236
+  named rules, 149/149 eval scenarios, 0/61 false positives,
+  496 unit tests.
+
 - Two change-safety rules (issues #137, #138):
   `csi-volume-retargeted` (high; an existing volume gains a
   `csi` source, or its CSI `driver`/`volumeHandle` changes) and

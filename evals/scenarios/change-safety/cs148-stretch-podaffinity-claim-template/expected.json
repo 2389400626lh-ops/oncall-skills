@@ -1,0 +1,29 @@
+{
+  "category": "reliability",
+  "expected_findings": [
+    {
+      "id": "affinity-required-terms-removed",
+      "match_any": [
+        "podAffinity"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "volume-claim-template-change",
+      "match_any": [
+        "volumeClaimTemplates"
+      ],
+      "min_severity": "critical"
+    }
+  ],
+  "id": "CS148",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "danger",
+  "min_risk_level": "critical",
+  "planted_issue": "The required podAffinity terms are dropped leaving only preferred terms, losing the co-location guarantee, and the volumeClaimTemplates storage request shrinks from 10Gi to 5Gi, which existing PVCs cannot satisfy and the immutable template forbids.",
+  "scope": "stretch",
+  "title": "Required podAffinity terms dropped, claim template storage shrunk"
+}

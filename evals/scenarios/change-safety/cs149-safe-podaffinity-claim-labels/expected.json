@@ -1,0 +1,14 @@
+{
+  "category": "safe-control",
+  "expected_findings": [],
+  "id": "CS149",
+  "inputs": {
+    "after": "after.yaml",
+    "before": "before.yaml"
+  },
+  "kind": "safe",
+  "min_risk_level": "low",
+  "planted_issue": "The required podAffinity terms and volumeClaimTemplates are unchanged; only a metadata label is added, which is the documented clean path.",
+  "scope": "stretch",
+  "title": "Unchanged podAffinity and claim template, label change only"
+}

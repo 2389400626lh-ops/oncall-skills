@@ -6758,3 +6758,155 @@ class TestCsiVolumeAndAffinityRequiredTerms(unittest.TestCase):
         # A newly added workload stays clean.
         _, _, new = rules([], [self._with(affinity=preferred_only)])
         self.assertNotIn("affinity-required-terms-removed", new)
+
+
+class TestPodAffinityAndVolumeClaimTemplates(unittest.TestCase):
+    def _with_affinity(self, affinity, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        d["spec"]["template"]["spec"]["affinity"] = affinity
+        return d
+
+    def _found(self, before, after):
+        _, _, found = rules([before], [after])
+        return found
+
+    def test_pod_affinity_removal_flagged(self):
+        required = {
+            "podAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": [
+                    {"topologyKey": "topology.kubernetes.io/zone"}
+                ],
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {
+                        "weight": 100,
+                        "podAffinityTerm": {"topologyKey": "kubernetes.io/hostname"},
+                    }
+                ],
+            }
+        }
+        preferred_only = {
+            "podAffinity": {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {
+                        "weight": 100,
+                        "podAffinityTerm": {"topologyKey": "kubernetes.io/hostname"},
+                    }
+                ]
+            }
+        }
+        # Required terms dropped, block remains.
+        self.assertIn(
+            "affinity-required-terms-removed",
+            self._found(
+                self._with_affinity(required),
+                self._with_affinity(preferred_only),
+            ),
+        )
+        # Whole podAffinity block removed.
+        whole = self._found(self._with_affinity(required), self._with_affinity({}))
+        self.assertIn("affinity-removed", whole)
+        self.assertNotIn("affinity-required-terms-removed", whole)
+
+    def test_pod_affinity_safe_controls_clean(self):
+        preferred_only = {
+            "podAffinity": {
+                "preferredDuringSchedulingIgnoredDuringExecution": [
+                    {
+                        "weight": 100,
+                        "podAffinityTerm": {"topologyKey": "kubernetes.io/hostname"},
+                    }
+                ]
+            }
+        }
+        required = {
+            "podAffinity": {
+                "requiredDuringSchedulingIgnoredDuringExecution": [
+                    {"topologyKey": "topology.kubernetes.io/zone"}
+                ]
+            }
+        }
+        # Adding required terms / preferred-only changes stay clean.
+        for before, after in (
+            (preferred_only, required),
+            (preferred_only, preferred_only),
+        ):
+            self.assertNotIn(
+                "affinity-required-terms-removed",
+                self._found(self._with_affinity(before), self._with_affinity(after)),
+            )
+        # Unchanged affinity next to a label change: no findings.
+        unchanged = self._found(
+            self._with_affinity(required),
+            self._with_affinity(required, labels={"team": "api"}),
+        )
+        self.assertEqual(unchanged, set())
+        # A newly added workload stays clean.
+        _, _, new = rules([], [self._with_affinity(preferred_only)])
+        self.assertNotIn("affinity-required-terms-removed", new)
+        self.assertNotIn("affinity-removed", new)
+
+    def _statefulset(self, templates, labels=None):
+        d = deployment()
+        d["kind"] = "StatefulSet"
+        d["spec"]["serviceName"] = "web"
+        if labels:
+            d["metadata"]["labels"] = labels
+        if templates is not None:
+            d["spec"]["volumeClaimTemplates"] = templates
+        return d
+
+    def _template(self, storage="10Gi", storage_class="gp3", modes=None):
+        return {
+            "metadata": {"name": "data"},
+            "spec": {
+                "accessModes": modes or ["ReadWriteOnce"],
+                "storageClassName": storage_class,
+                "resources": {"requests": {"storage": storage}},
+            },
+        }
+
+    def test_volume_claim_template_change_flagged(self):
+        base = [self._template()]
+        for after in (
+            [self._template(storage="5Gi")],  # shrink
+            [self._template(storage="20Gi")],  # grow: still immutable
+            [self._template(storage_class="gp2")],
+            [self._template(modes=["ReadWriteMany"])],
+            [],  # template removed
+            base + [dict(self._template(), metadata={"name": "logs"})],
+        ):
+            self.assertIn(
+                "volume-claim-template-change",
+                self._found(self._statefulset(base), self._statefulset(after)),
+            )
+        # Adding the first template to an existing StatefulSet is
+        # also an immutable-field change.
+        self.assertIn(
+            "volume-claim-template-change",
+            self._found(self._statefulset(None), self._statefulset(base)),
+        )
+        # Evidence names the template and the shrink.
+        F, _, _ = rules(
+            [self._statefulset(base)],
+            [self._statefulset([self._template(storage="5Gi")])],
+        )
+        evidence = [
+            f["evidence"]
+            for f in F.items
+            if f["rule"] == "volume-claim-template-change"
+        ]
+        self.assertTrue(any("template data" in e and "shrinks" in e for e in evidence))
+
+    def test_volume_claim_template_safe_controls_clean(self):
+        base = [self._template()]
+        # Unchanged template next to a label change: no findings.
+        unchanged = self._found(
+            self._statefulset(base),
+            self._statefulset(base, labels={"team": "api"}),
+        )
+        self.assertEqual(unchanged, set())
+        # A newly added StatefulSet with templates stays clean.
+        _, _, new = rules([], [self._statefulset(base)])
+        self.assertNotIn("volume-claim-template-change", new)
