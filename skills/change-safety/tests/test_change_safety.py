@@ -2655,6 +2655,50 @@ class TestLimitRange(unittest.TestCase):
         _, _, new = rules([], [self._with_max({"cpu": "1", "memory": "1Gi"})])
         self.assertNotIn("limitrange-max-cut", new)
 
+    def test_max_added_flagged(self):
+        before_entries = [
+            {"type": "Container", "default": {"cpu": "500m"}},
+            {"type": "Pod", "max": {"cpu": "4"}},
+        ]
+        after_entries = [
+            {"type": "Container", "default": {"cpu": "500m"}, "max": {"cpu": "1"}},
+            {"type": "Pod", "max": {"cpu": "4", "memory": "8Gi"}},
+        ]
+        F, _, found = rules([limit_range(before_entries)], [limit_range(after_entries)])
+        self.assertEqual(found, {"limitrange-max-added"})
+        items = [i for i in F.items if i["rule"] == "limitrange-max-added"]
+        self.assertEqual(len(items), 2)
+        self.assertTrue(all(i["severity"] == "medium" for i in items))
+        evidence = " ".join(i["evidence"] for i in items)
+        self.assertIn("LimitRange/prod/team-limits", evidence)
+        self.assertIn("[type=Container].max.cpu: unset -> 1 (new ceiling)", evidence)
+        self.assertIn("[type=Pod].max.memory: unset -> 8Gi (new ceiling)", evidence)
+
+    def test_max_added_safe_controls_clean(self):
+        before = self._with_max({"cpu": "4", "memory": "4Gi"})
+        # Raising/cutting/removing existing max does not double-report limitrange-max-added.
+        _, _, raised = rules([before], [self._with_max({"cpu": "16", "memory": "4Gi"})])
+        self.assertEqual(raised, {"limitrange-max-blowup"})
+        _, _, cut = rules([before], [self._with_max({"cpu": "1", "memory": "4Gi"})])
+        self.assertEqual(cut, {"limitrange-max-cut"})
+        _, _, removed = rules([before], [self._with_max({"memory": "4Gi"})])
+        self.assertEqual(removed, {"limitrange-max-removed"})
+        # Wholly new entry type stays clean.
+        with_pvc = limit_range(
+            limit_range()["spec"]["limits"]
+            + [{"type": "PersistentVolumeClaim", "max": {"storage": "10Gi"}}]
+        )
+        _, _, new_entry = rules([limit_range()], [with_pvc])
+        self.assertEqual(new_entry, set())
+        # Wholly new LimitRange stays clean.
+        _, _, new_lr = rules([], [limit_range()])
+        self.assertNotIn("limitrange-max-added", new_lr)
+        # Unchanged LimitRange with label change stays clean.
+        labeled = self._with_max({"cpu": "4", "memory": "4Gi"})
+        labeled["metadata"]["labels"] = {"team": "payments"}
+        _, _, unchanged = rules([before], [labeled])
+        self.assertEqual(unchanged, set())
+
 
 class TestPodSpecFields(unittest.TestCase):
     def _with(self, fields):
