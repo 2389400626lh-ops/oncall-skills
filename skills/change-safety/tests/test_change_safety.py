@@ -6438,3 +6438,100 @@ class TestProbeSuccessThresholdAndTimeout(unittest.TestCase):
         _, _, new = rules([], [self._with(probe=probe)])
         self.assertNotIn("probe-success-threshold-raised", new)
         self.assertNotIn("probe-timeout-cut", new)
+
+
+class TestEmptyDirSizeLimitAndHostPath(unittest.TestCase):
+    def _with(self, volumes=None, labels=None):
+        d = deployment()
+        if labels:
+            d["metadata"]["labels"] = labels
+        if volumes is not None:
+            d["spec"]["template"]["spec"]["volumes"] = volumes
+        return d
+
+    def _found(self, before_volumes, after_volumes):
+        _, _, found = rules([self._with(before_volumes)], [self._with(after_volumes)])
+        return found
+
+    def test_emptydir_sizelimit_removed_or_raised_flagged(self):
+        def scratch(**ed):
+            return [{"name": "scratch", "emptyDir": ed}]
+
+        for before, after in (
+            (scratch(sizeLimit="1Gi"), scratch()),
+            # `emptyDir:` with no fields parses as None, meaning {}.
+            (scratch(sizeLimit="1Gi"), [{"name": "scratch", "emptyDir": None}]),
+            (scratch(sizeLimit="1Gi"), scratch(sizeLimit="4Gi")),
+            (scratch(sizeLimit="500Mi"), scratch(sizeLimit="4Gi")),
+        ):
+            self.assertIn("emptydir-sizelimit-removed", self._found(before, after))
+
+    def test_emptydir_sizelimit_safe_controls_clean(self):
+        def scratch(**ed):
+            return [{"name": "scratch", "emptyDir": ed}]
+
+        for before, after in (
+            # Lowering and a small raise stay clean.
+            (scratch(sizeLimit="2Gi"), scratch(sizeLimit="1Gi")),
+            (scratch(sizeLimit="1Gi"), scratch(sizeLimit="2Gi")),
+            # A medium change alone is not judged by this rule.
+            (
+                scratch(sizeLimit="1Gi"),
+                scratch(sizeLimit="1Gi", medium="Memory"),
+            ),
+        ):
+            self.assertNotIn("emptydir-sizelimit-removed", self._found(before, after))
+        # A wholly new volume stays clean.
+        _, _, new_vol = rules([self._with([])], [self._with(scratch())])
+        self.assertNotIn("emptydir-sizelimit-removed", new_vol)
+
+    def test_hostpath_added_or_retargeted_flagged(self):
+        def vol(src):
+            return [dict(name="data", **src)]
+
+        for before, after in (
+            (vol({"emptyDir": {}}), vol({"hostPath": {"path": "/etc"}})),
+            (
+                vol({"hostPath": {"path": "/srv/data"}}),
+                vol({"hostPath": {"path": "/etc"}}),
+            ),
+            (
+                vol({"hostPath": {"path": "/srv/data", "type": "Directory"}}),
+                vol(
+                    {
+                        "hostPath": {
+                            "path": "/srv/data",
+                            "type": "DirectoryOrCreate",
+                        }
+                    }
+                ),
+            ),
+        ):
+            self.assertIn("hostpath-volume-added", self._found(before, after))
+
+    def test_hostpath_safe_controls_clean(self):
+        def vol(src):
+            return [dict(name="data", **src)]
+
+        # Removing hostPath stays clean for this rule.
+        self.assertNotIn(
+            "hostpath-volume-added",
+            self._found(
+                vol({"hostPath": {"path": "/srv/data"}}),
+                vol({"emptyDir": {}}),
+            ),
+        )
+        # Unchanged volumes next to a label change: no findings at all.
+        volumes = [
+            {"name": "scratch", "emptyDir": {"sizeLimit": "1Gi"}},
+            {"name": "data", "hostPath": {"path": "/srv/data"}},
+        ]
+        _, _, unchanged = rules(
+            [self._with(volumes)],
+            [self._with(volumes, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        # A newly added workload stays clean.
+        _, _, new = rules([], [self._with(volumes)])
+        self.assertNotIn("hostpath-volume-added", new)
+        self.assertNotIn("emptydir-sizelimit-removed", new)

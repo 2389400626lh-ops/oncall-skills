@@ -2940,6 +2940,102 @@ def _check_pod_spec(F, before, after, label):
                     "Keep the narrowest mode the container user needs "
                     "(0400 for secrets it only reads).",
                 )
+    # emptyDir sizeLimit: removing it (or raising it 4x or more) on
+    # an existing emptyDir volume lets a runaway writer fill the node
+    # disk and evict neighbours. Only judged when both sides stay
+    # emptyDir -- a kind swap is already volume-source-change, and a
+    # medium change ("" <-> Memory) is not judged here. Lowering the
+    # limit, a small raise, and a wholly new volume stay clean.
+    for name in sorted(set(bvol) & set(avol), key=str):
+        if "emptyDir" not in bvol[name] or "emptyDir" not in avol[name]:
+            continue
+        # `emptyDir:` with no fields parses as None, meaning {}.
+        b_ed = bvol[name].get("emptyDir") or {}
+        a_ed = avol[name].get("emptyDir") or {}
+        if not isinstance(b_ed, dict) or not isinstance(a_ed, dict):
+            continue
+        if "sizeLimit" not in b_ed:
+            continue
+        b_limit = _quantity(b_ed.get("sizeLimit"))
+        if "sizeLimit" not in a_ed:
+            F.add(
+                "emptydir-sizelimit-removed",
+                "medium",
+                label,
+                "%s volume %r emptyDir.sizeLimit: %s -> removed"
+                % (label, name, b_ed.get("sizeLimit")),
+                "The scratch volume is now unbounded: a runaway writer "
+                "fills the node disk and evicts neighbouring pods "
+                "instead of hitting its own limit.",
+                "Keep a sizeLimit sized to the scratch the app "
+                "actually needs, or move the data to a PVC.",
+            )
+            continue
+        a_limit = _quantity(a_ed.get("sizeLimit"))
+        if b_limit and a_limit and a_limit >= 4 * b_limit:
+            F.add(
+                "emptydir-sizelimit-removed",
+                "medium",
+                label,
+                "%s volume %r emptyDir.sizeLimit: %s -> %s"
+                % (label, name, b_ed.get("sizeLimit"), a_ed.get("sizeLimit")),
+                "The scratch limit is raised 4x or more: a runaway "
+                "writer can now fill far more of the node disk and "
+                "evict neighbouring pods before its own limit bites.",
+                "Raise the limit only as far as measured scratch "
+                "usage requires, or move the data to a PVC.",
+            )
+
+    # hostPath volumes: an existing volume gaining a hostPath source,
+    # or an existing hostPath retargeted to another node path (or a
+    # changed type, e.g. Directory -> DirectoryOrCreate), silently
+    # gives the container node filesystem access it did not have. A
+    # wholly new hostPath volume stays clean (deliberate new mount,
+    # like a new volumeMount); removing hostPath stays clean here
+    # (the generic volume-source-change still names the swap).
+    for name in sorted(set(bvol) & set(avol), key=str):
+        b_hp = bvol[name].get("hostPath")
+        a_hp = avol[name].get("hostPath")
+        if "hostPath" not in avol[name]:
+            continue
+        a_hp = a_hp or {}
+        if not isinstance(a_hp, dict):
+            continue
+        if "hostPath" not in bvol[name] or not isinstance(b_hp or {}, dict):
+            F.add(
+                "hostpath-volume-added",
+                "high",
+                label,
+                "%s volume %r gains hostPath %s" % (label, name, a_hp.get("path")),
+                "The container now reads and writes the node "
+                "filesystem at that path: node credentials, other "
+                "pods' data, and host config are within reach.",
+                "Use a PVC or emptyDir unless node access is the "
+                "point; if it is, mount readOnly and scope the path.",
+            )
+        elif (b_hp.get("path"), b_hp.get("type")) != (
+            a_hp.get("path"),
+            a_hp.get("type"),
+        ):
+            F.add(
+                "hostpath-volume-added",
+                "high",
+                label,
+                "%s volume %r hostPath: %s (%s) -> %s (%s)"
+                % (
+                    label,
+                    name,
+                    b_hp.get("path"),
+                    b_hp.get("type") or "unset",
+                    a_hp.get("path"),
+                    a_hp.get("type") or "unset",
+                ),
+                "The volume now points at a different place on the "
+                "node filesystem: the container reads and writes "
+                "host data it never touched before.",
+                "Confirm the new node path holds what the app "
+                "expects and that the wider host access is intended.",
+            )
     bmounts = {
         (c.get("name"), m.get("mountPath"))
         for c in containers(before)
