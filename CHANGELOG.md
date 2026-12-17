@@ -11,6 +11,18 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Three change-safety rules (issues #131, #132):
+  `probe-success-threshold-raised` (medium; readiness
+  `successThreshold` raised 3x or more, unset meaning 1; liveness/
+  startup not judged since the API server rejects values other
+  than 1 there), `probe-timeout-cut` (medium; probe
+  `timeoutSeconds` cut to a third or less, unset meaning 1, so
+  removing an explicit timeout of 3s or more fires), and
+  `volume-mount-recursive-readonly-weakened` (medium;
+  `recursiveReadOnly` weakened on an existing mount, unset meaning
+  `Disabled`). Eval scenarios CS142/CS143: 232 named rules,
+  143/143 eval scenarios, 0/58 false positives, 484 unit tests.
+
 - Two change-safety rules (issues #129, #130):
   `probe-period-stretched` (medium; `periodSeconds` raised 3x or
   more with unset meaning 10, `initialDelaySeconds` raised 3x and

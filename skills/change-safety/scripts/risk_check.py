@@ -1260,6 +1260,47 @@ def _check_containers(F, before, after, label):
                     "genuinely writes to the volume.",
                 )
 
+        # volumeMount recursiveReadOnly: Enabled makes submounts under
+        # a read-only mount read-only too. Weakening it on an existing
+        # mount (matched by name/mountPath) reopens writes below the
+        # mount. Unset means Disabled (the API default), so
+        # IfPossible -> Disabled/removed and Enabled -> anything weaker
+        # fire; strengthening and wholly new mounts stay clean.
+        _recursive_rank = {"Enabled": 2, "IfPossible": 1, "Disabled": 0}
+        b_recursive = {
+            (m.get("name"), m.get("mountPath")): m.get("recursiveReadOnly")
+            for m in b.get("volumeMounts") or []
+            if isinstance(m, dict)
+        }
+        for m in a.get("volumeMounts") or []:
+            if not isinstance(m, dict):
+                continue
+            key = (m.get("name"), m.get("mountPath"))
+            if key not in b_recursive:
+                continue
+            b_val = b_recursive[key]
+            a_val = m.get("recursiveReadOnly")
+            if _recursive_rank.get(b_val, 0) > _recursive_rank.get(a_val, 0):
+                F.add(
+                    "volume-mount-recursive-readonly-weakened",
+                    "medium",
+                    label,
+                    "%s container %r volumeMounts[%s].recursiveReadOnly: "
+                    "%s -> %s"
+                    % (
+                        label,
+                        name,
+                        m.get("name"),
+                        b_val,
+                        a_val or "(unset)",
+                    ),
+                    "Submounts under this read-only mount can become "
+                    "writable again, so data below the mount that was "
+                    "protected can now be modified.",
+                    "Keep recursiveReadOnly: Enabled unless writes "
+                    "below this mount are genuinely required.",
+                )
+
         # Container port protocol: unset means TCP. Switching an
         # existing port TCP <-> UDP (matched by containerPort) leaves
         # probes and Service traffic speaking the wrong protocol, so
@@ -1565,7 +1606,10 @@ def _check_probes(F, b, a, label, name):
             # third or less fires, so only an explicit value of 3s or
             # more can trip it, including removing it back to unset.
             # Spelling either default out (1) stays clean.
-            for field, op in (("successThreshold", "raised"), ("timeoutSeconds", "cut")):
+            for field, _op in (
+                ("successThreshold", "raised"),
+                ("timeoutSeconds", "cut"),
+            ):
                 if field == "successThreshold" and probe != "readinessProbe":
                     continue
                 bv = bp.get(field, 1)

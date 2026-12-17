@@ -5934,6 +5934,57 @@ class TestVolumeMountWritableAndPortProtocol(unittest.TestCase):
         _, _, new = rules([], [self._with(self._mount(False))])
         self.assertNotIn("volume-mount-writable", new)
 
+    def _recursive(self, value="unset"):
+        m = {"name": "config", "mountPath": "/etc/config", "readOnly": True}
+        if value != "unset":
+            m["recursiveReadOnly"] = value
+        return {"volumeMounts": [m]}
+
+    def test_recursive_readonly_weakened_flagged(self):
+        cases = (
+            ("Enabled", "IfPossible"),
+            ("Enabled", "Disabled"),
+            ("Enabled", "unset"),
+            ("IfPossible", "Disabled"),
+            ("IfPossible", "unset"),
+        )
+        for before, after in cases:
+            _, _, found = rules(
+                [self._with(self._recursive(before))],
+                [self._with(self._recursive(after))],
+            )
+            self.assertIn("volume-mount-recursive-readonly-weakened", found)
+        _, _, init_found = rules(
+            [self._with(init_fields=self._recursive("Enabled"))],
+            [self._with(init_fields=self._recursive("Disabled"))],
+        )
+        self.assertIn("volume-mount-recursive-readonly-weakened", init_found)
+
+    def test_recursive_readonly_safe_controls_clean(self):
+        rule = "volume-mount-recursive-readonly-weakened"
+        fields = self._recursive("Enabled")
+        _, _, unchanged = rules(
+            [self._with(fields)],
+            [self._with(fields, labels={"team": "api"})],
+        )
+        self.assertEqual(unchanged, set())
+        # Strengthening, spelling the Disabled default out, a wholly
+        # new mount, and a new workload stay clean.
+        for before, after in (
+            ("Disabled", "Enabled"),
+            ("IfPossible", "Enabled"),
+            ("unset", "Disabled"),
+        ):
+            _, _, found = rules(
+                [self._with(self._recursive(before))],
+                [self._with(self._recursive(after))],
+            )
+            self.assertNotIn(rule, found)
+        _, _, new_mount = rules([deployment()], [self._with(fields)])
+        self.assertNotIn(rule, new_mount)
+        _, _, new = rules([], [self._with(self._recursive("Disabled"))])
+        self.assertNotIn(rule, new)
+
     def test_port_protocol_switched_flagged(self):
         cases = (
             (self._ports((8080, None)), self._ports((8080, "UDP"))),
@@ -6279,7 +6330,9 @@ class TestProbePeriodAndVolumeDefaultMode(unittest.TestCase):
 
 
 class TestProbeSuccessThresholdAndTimeout(unittest.TestCase):
-    def _with(self, probe_field="readinessProbe", probe=None, init_probe=None, labels=None):
+    def _with(
+        self, probe_field="readinessProbe", probe=None, init_probe=None, labels=None
+    ):
         d = deployment()
         if labels:
             d["metadata"]["labels"] = labels
@@ -6336,7 +6389,9 @@ class TestProbeSuccessThresholdAndTimeout(unittest.TestCase):
         for probe_field in ("livenessProbe", "startupProbe"):
             self.assertNotIn(
                 "probe-success-threshold-raised",
-                self._found(self._probe(), self._probe(successThreshold=3), probe_field),
+                self._found(
+                    self._probe(), self._probe(successThreshold=3), probe_field
+                ),
             )
 
     def test_timeout_cut_flagged(self):
@@ -6351,7 +6406,9 @@ class TestProbeSuccessThresholdAndTimeout(unittest.TestCase):
             self.assertIn(
                 "probe-timeout-cut",
                 self._found(
-                    self._probe(timeoutSeconds=6), self._probe(timeoutSeconds=2), probe_field
+                    self._probe(timeoutSeconds=6),
+                    self._probe(timeoutSeconds=2),
+                    probe_field,
                 ),
             )
         _, _, init_found = rules(
@@ -6367,7 +6424,9 @@ class TestProbeSuccessThresholdAndTimeout(unittest.TestCase):
             (self._probe(timeoutSeconds=5), self._probe(timeoutSeconds=2)),
             (self._probe(timeoutSeconds=1), self._probe(timeoutSeconds=10)),
         ):
-            self.assertNotIn("probe-timeout-cut", self._found(before_probe, after_probe))
+            self.assertNotIn(
+                "probe-timeout-cut", self._found(before_probe, after_probe)
+            )
 
     def test_unchanged_and_new_workload_clean(self):
         probe = self._probe(successThreshold=3, timeoutSeconds=1)
