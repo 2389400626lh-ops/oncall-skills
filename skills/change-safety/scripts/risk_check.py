@@ -6299,6 +6299,29 @@ def _check_limit_range(F, before, after, label):
                         "Confirm node capacity at the new ceiling, or "
                         "raise it in steps.",
                     )
+                elif bv and bv > 0 and av is not None and 0 <= av <= bv / 4:
+                    F.add(
+                        "limitrange-max-cut",
+                        "medium",
+                        label,
+                        "%s spec.limits[type=%s].max.%s: %s -> %s (%s)"
+                        % (
+                            label,
+                            etype,
+                            key,
+                            bmax[key],
+                            amax[key],
+                            "cut to zero" if av == 0 else "%.1fx lower" % (bv / av),
+                        ),
+                        "The per-%s ceiling for %s drops at least 4x in "
+                        "one change: admission rejects workloads requesting "
+                        "above the new ceiling at their next rollout or "
+                        "restart, while the LimitRange itself applies "
+                        "cleanly." % (etype.lower(), key),
+                        "Check current %s requests and limits in the "
+                        "namespace against the new ceiling first, or cut "
+                        "it in steps." % key,
+                    )
         # A raised (or new) floor is enforced at admission: every
         # container requesting less than it is rejected at its next
         # rollout or restart, while the LimitRange itself applies cleanly.
