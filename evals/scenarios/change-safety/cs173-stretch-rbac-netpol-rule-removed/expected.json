@@ -1,0 +1,31 @@
+{
+  "id": "CS173",
+  "title": "Role rule removed and NetworkPolicy ingress entry removed",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "The secrets get rule is dropped from the Role so bound subjects lose that permission at runtime, and the metrics scrape ingress entry is dropped from the NetworkPolicy so that traffic path is silently denied.",
+  "expected_findings": [
+    {
+      "id": "rbac-rules-removed",
+      "match_any": [
+        "rules removed",
+        "secrets"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "networkpolicy-rule-removed",
+      "match_any": [
+        "spec.ingress entries removed",
+        "prom"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

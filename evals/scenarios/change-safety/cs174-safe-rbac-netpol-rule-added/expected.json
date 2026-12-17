@@ -1,0 +1,14 @@
+{
+  "id": "CS174",
+  "title": "NetworkPolicy egress entry added, Role rules unchanged",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "An egress entry is added to the NetworkPolicy and team labels change; the Role rules and ingress entries are unchanged, so nothing risky changes.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

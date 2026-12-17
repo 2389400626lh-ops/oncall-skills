@@ -11,6 +11,14 @@ measured values at each release, reproducible with
 
 ### Added
 
+- Two change-safety rules (issues #172, #173):
+  `rbac-rules-removed` (medium; a matched Role/ClusterRole
+  losing a `rules` entry) and `networkpolicy-rule-removed`
+  (medium; a matched NetworkPolicy losing an `ingress` or
+  `egress` entry). Eval scenarios CS173/CS174: 260 named
+  rules, 174/174 eval scenarios, 0/73 false positives, 535
+  unit tests.
+
 - Two change-safety rules (issues #170, #171):
   `serviceaccount-secret-removed` (medium; a matched
   ServiceAccount losing a `secrets` entry) and

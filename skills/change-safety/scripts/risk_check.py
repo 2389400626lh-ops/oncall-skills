@@ -5063,6 +5063,18 @@ def _check_rbac(F, before, after, label):
                 "New permissions widen the blast radius of a compromise.",
                 "Review each new rule for least privilege.",
             )
+        if brules - arules:
+            F.add(
+                "rbac-rules-removed",
+                "medium",
+                label,
+                "%s rules removed: %s" % (label, sorted(brules - arules)),
+                "Every bound subject silently loses the removed "
+                "permissions; its next API call fails with Forbidden "
+                "at runtime, with no error at apply time.",
+                "Confirm no bound subject still needs the removed "
+                "rules, or restore them to the role.",
+            )
         # aggregationRule pulls rules in from every matching
         # ClusterRole; dropping it silently revokes all of those
         # aggregated permissions from bound subjects.
@@ -5209,6 +5221,23 @@ def _check_networkpolicy(F, before, after, label):
                 "%s spec.%s now allows all peers" % (label, direction),
                 "An allow-all rule quietly cancels the policy's protection.",
                 "Scope peers to the namespaces/pods that need access.",
+            )
+
+    for direction in ("ingress", "egress"):
+        bentries = {_fmt(e) for e in get(before, "spec", direction, default=[]) or []}
+        aentries = {_fmt(e) for e in get(after, "spec", direction, default=[]) or []}
+        if bentries - aentries:
+            F.add(
+                "networkpolicy-rule-removed",
+                "medium",
+                label,
+                "%s spec.%s entries removed: %s"
+                % (label, direction, sorted(bentries - aentries)),
+                "The dropped traffic path is silently denied once "
+                "the policy applies, so a dependency breaks at "
+                "runtime with no error at apply time.",
+                "Confirm nothing still needs the removed %s path, "
+                "or restore the entry." % direction,
             )
 
     def _selector_nonempty(sel):

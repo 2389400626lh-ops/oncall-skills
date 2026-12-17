@@ -7920,3 +7920,85 @@ class TestServiceAccountSecretAndClusterRoleAggregation(unittest.TestCase):
         # Newly added ClusterRole stays clean.
         _, _, new = rules([], [self._cluster_role()])
         self.assertNotIn("clusterrole-aggregation-removed", new)
+
+
+class TestRbacRulesAndNetworkPolicyRuleRemoved(unittest.TestCase):
+    def _role(self, rules_list, labels=None):
+        role = {
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "Role",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "rules": rules_list,
+        }
+        if labels is not None:
+            role["metadata"]["labels"] = labels
+        return role
+
+    def test_rbac_rules_removed_flagged(self):
+        keep = {"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get"]}
+        drop = {"apiGroups": [""], "resources": ["secrets"], "verbs": ["get"]}
+        F, _, found = rules([self._role([keep, drop])], [self._role([keep])])
+        self.assertIn("rbac-rules-removed", found)
+        self.assertNotIn("rbac-rules-added", found)
+        sev = {i["rule"]: i["severity"] for i in F.items}
+        self.assertEqual(sev["rbac-rules-removed"], "medium")
+        evidence = [i["evidence"] for i in F.items if i["rule"] == "rbac-rules-removed"]
+        self.assertTrue(any("secrets" in e for e in evidence))
+
+    def test_rbac_rules_removed_safe_controls_clean(self):
+        keep = {"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get"]}
+        extra = {"apiGroups": [""], "resources": ["pods"], "verbs": ["list"]}
+        _, _, found = rules([self._role([keep])], [self._role([keep, extra])])
+        self.assertIn("rbac-rules-added", found)
+        self.assertNotIn("rbac-rules-removed", found)
+        _, _, found = rules(
+            [self._role([keep])], [self._role([keep], labels={"team": "ml"})]
+        )
+        self.assertNotIn("rbac-rules-removed", found)
+        _, _, new = rules([], [self._role([keep])])
+        self.assertNotIn("rbac-rules-removed", new)
+
+    def _policy(self, ingress=None, egress=None, labels=None):
+        spec = {"podSelector": {"matchLabels": {"app": "web"}}}
+        if ingress is not None:
+            spec["ingress"] = ingress
+        if egress is not None:
+            spec["egress"] = egress
+        pol = {
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "NetworkPolicy",
+            "metadata": {"name": "web", "namespace": "prod"},
+            "spec": spec,
+        }
+        if labels is not None:
+            pol["metadata"]["labels"] = labels
+        return pol
+
+    def test_networkpolicy_rule_removed_flagged(self):
+        scrape = {"from": [{"podSelector": {"matchLabels": {"app": "prom"}}}]}
+        api = {"from": [{"podSelector": {"matchLabels": {"app": "api"}}}]}
+        dns = {"to": [{"namespaceSelector": {"matchLabels": {"name": "dns"}}}]}
+        for before, after in (
+            (self._policy(ingress=[scrape, api]), self._policy(ingress=[api])),
+            (self._policy(egress=[dns]), self._policy(egress=[])),
+            (self._policy(egress=[dns]), self._policy()),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("networkpolicy-rule-removed", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["networkpolicy-rule-removed"], "medium")
+
+    def test_networkpolicy_rule_removed_safe_controls_clean(self):
+        scrape = {"from": [{"podSelector": {"matchLabels": {"app": "prom"}}}]}
+        api = {"from": [{"podSelector": {"matchLabels": {"app": "api"}}}]}
+        for before, after in (
+            (self._policy(ingress=[api]), self._policy(ingress=[api, scrape])),
+            (
+                self._policy(ingress=[api]),
+                self._policy(ingress=[api], labels={"team": "ml"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("networkpolicy-rule-removed", found)
+        _, _, new = rules([], [self._policy(ingress=[api])])
+        self.assertNotIn("networkpolicy-rule-removed", new)
