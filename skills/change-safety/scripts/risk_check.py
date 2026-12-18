@@ -5099,10 +5099,10 @@ def _check_priority_class(F, before, after, label):
             "Keep the value, or confirm every workload on this class "
             "should outrank the classes it used to sit below.",
         )
-    # preemptionPolicy: unset means PreemptLowerPriority. Returning
-    # to it from Never stays clean.
+    # preemptionPolicy: unset means PreemptLowerPriority.
     b_preempt = before.get("preemptionPolicy")
-    if after.get("preemptionPolicy") == "Never" and b_preempt != "Never":
+    a_preempt = after.get("preemptionPolicy")
+    if a_preempt == "Never" and b_preempt != "Never":
         F.add(
             "priorityclass-preemption-policy-never",
             "medium",
@@ -5113,6 +5113,19 @@ def _check_priority_class(F, before, after, label):
             "Pending even though the class value did not change.",
             "Keep PreemptLowerPriority unless pods on this class must "
             "never evict others, and confirm there is spare capacity.",
+        )
+    if b_preempt == "Never" and a_preempt in (None, "PreemptLowerPriority"):
+        F.add(
+            "priorityclass-preemption-reenabled",
+            "medium",
+            label,
+            "%s preemptionPolicy: Never -> %s"
+            % (label, a_preempt or "unset (defaults to PreemptLowerPriority)"),
+            "Every pod on this class can suddenly preempt lower-priority "
+            "workloads cluster-wide, with no workload manifest change to "
+            "explain the evictions.",
+            "Keep preemptionPolicy: Never unless pods on this class are "
+            "meant to evict lower-priority workloads under node pressure.",
         )
     # globalDefault: unset means false. Removing it stays clean.
     if after.get("globalDefault") is True and before.get("globalDefault") is not True:

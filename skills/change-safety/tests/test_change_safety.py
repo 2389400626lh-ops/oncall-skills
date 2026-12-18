@@ -4950,6 +4950,35 @@ class TestPriorityClass(unittest.TestCase):
             sev = {i["rule"]: i["severity"] for i in F.items}
             self.assertEqual(sev["priorityclass-preemption-policy-never"], "medium")
 
+    def test_preemption_reenabled_flagged(self):
+        for after in (
+            self._pc(preemptionPolicy="PreemptLowerPriority"),
+            self._pc(),  # unset defaults to PreemptLowerPriority
+        ):
+            F, _, found = rules([self._pc(preemptionPolicy="Never")], [after])
+            self.assertIn("priorityclass-preemption-reenabled", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["priorityclass-preemption-reenabled"], "medium")
+
+    def test_preemption_reenabled_safe_controls_clean(self):
+        for before, after in (
+            (self._pc(), self._pc(preemptionPolicy="PreemptLowerPriority")),
+            (
+                self._pc(preemptionPolicy="PreemptLowerPriority"),
+                self._pc(preemptionPolicy="Never"),
+            ),
+            (
+                self._pc(preemptionPolicy="Never"),
+                self._pc(preemptionPolicy="Never"),
+            ),
+            (
+                self._pc(preemptionPolicy="Never"),
+                self._pc(preemptionPolicy="Never", labels={"team": "platform"}),
+            ),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("priorityclass-preemption-reenabled", found)
+
     def test_global_default_enabled_flagged(self):
         for before in (self._pc(globalDefault=False), self._pc()):
             F, _, found = rules([before], [self._pc(globalDefault=True)])
