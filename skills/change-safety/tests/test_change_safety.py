@@ -4113,6 +4113,38 @@ class TestPdbHpaBehavior(unittest.TestCase):
             _, _, found = rules([before], [after])
             self.assertNotIn("hpa-scale-up-stabilization-raised", found)
 
+    def test_hpa_scale_down_stabilization_raised_flagged(self):
+        def window(seconds):
+            return {"scaleDown": {"stabilizationWindowSeconds": seconds}}
+
+        for before, after in (
+            (self._hpa(window(300)), self._hpa(window(3600))),
+            (self._hpa(), self._hpa(window(900))),  # unset defaults to 300
+            (self._hpa(), self._hpa(window(3600))),
+            (self._hpa(window(0)), self._hpa(window(900))),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("hpa-scale-down-stabilization-raised", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["hpa-scale-down-stabilization-raised"], "medium")
+
+    def test_hpa_scale_down_stabilization_raised_safe_controls_clean(self):
+        def window(seconds):
+            return {"scaleDown": {"stabilizationWindowSeconds": seconds}}
+
+        for before, after in (
+            (self._hpa(window(300)), self._hpa(window(600))),  # under +600 and < 900
+            (self._hpa(window(100)), self._hpa(window(700))),  # +600 but < 900
+            (self._hpa(window(300)), self._hpa(window(899))),  # under 900
+            (self._hpa(window(600)), self._hpa(window(900))),  # under +600
+            (self._hpa(window(3600)), self._hpa(window(3600))),  # unchanged
+            (self._hpa(window(300)), self._hpa(window(300))),  # unchanged
+            (self._hpa(window(3600)), self._hpa()),  # removed, back to 300
+            (self._hpa(window(3600)), self._hpa(window(900))),  # lowered
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("hpa-scale-down-stabilization-raised", found)
+
     def test_hpa_behavior_safe_controls_clean(self):
         def window(seconds):
             return {"scaleDown": {"stabilizationWindowSeconds": seconds}}

@@ -4496,6 +4496,7 @@ def _check_hpa(F, before, after, label):
     )
     # Unset defaults to 300s; removing the field restores that default.
     b_effective = 300 if b_window is None else b_window
+    a_effective = 300 if a_window is None else a_window
     if a_window is not None and a_window < 60 and a_window < b_effective:
         F.add(
             "hpa-scale-down-stabilization-cut",
@@ -4512,6 +4513,24 @@ def _check_hpa(F, before, after, label):
             "and churn exactly when traffic returns.",
             "Keep the stabilization window at 60s or more (300s is the "
             "default) unless the workload is known to tolerate flapping.",
+        )
+    if a_effective >= 900 and a_effective - b_effective >= 600:
+        F.add(
+            "hpa-scale-down-stabilization-raised",
+            "medium",
+            label,
+            "%s spec.behavior.scaleDown.stabilizationWindowSeconds: %s -> %d"
+            % (
+                label,
+                b_window if b_window is not None else "unset (defaults to 300)",
+                a_effective,
+            ),
+            "The autoscaler now waits at least ten minutes longer "
+            "before removing replicas after traffic drops: excess "
+            "capacity and cost persist, and node drains or "
+            "consolidation can stall.",
+            "Keep the scale-down stabilization window near the 300s "
+            "default unless flapping is proven, or raise it in steps.",
         )
     b_up_window = _int_or_none(
         get(before, "spec", "behavior", "scaleUp", "stabilizationWindowSeconds")
