@@ -1,0 +1,14 @@
+{
+  "id": "CS204",
+  "title": "HPA scale-down re-enabled and PriorityClass value raised 2x",
+  "kind": "safe",
+  "scope": "stretch",
+  "category": "safe-control",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Returning scaleDown selectPolicy from Disabled to Max re-enables scale-down, and doubling a PriorityClass value from 1000 to 2000 is well under the tenfold promotion the raised rule guards; neither new rule should fire.",
+  "expected_findings": [],
+  "min_risk_level": "low"
+}

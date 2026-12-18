@@ -1,0 +1,29 @@
+{
+  "id": "CS203",
+  "title": "HPA scale-down selectPolicy Disabled and PriorityClass value raised 1000x",
+  "kind": "danger",
+  "scope": "stretch",
+  "category": "workload",
+  "inputs": {
+    "before": "before.yaml",
+    "after": "after.yaml"
+  },
+  "planted_issue": "Disabling scale-down means the HPA never removes replicas, so excess capacity and cost persist after traffic drops and node drains can stall, and raising the PriorityClass value from 100 to 100000 lets every pod on the class preempt lower-priority workloads cluster-wide; both apply cleanly in Git.",
+  "expected_findings": [
+    {
+      "id": "hpa-scale-down-select-policy-disabled",
+      "match_any": [
+        "spec.behavior.scaleDown.selectPolicy: Max -> Disabled"
+      ],
+      "min_severity": "medium"
+    },
+    {
+      "id": "priorityclass-value-raised",
+      "match_any": [
+        "value: 100 -> 100000"
+      ],
+      "min_severity": "medium"
+    }
+  ],
+  "min_risk_level": "medium"
+}

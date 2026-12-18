@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-17T23:51:57Z",
+  "generated_at": "2026-12-18T00:42:58Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 202,
-    "scenarios_ran": 202,
+    "scenarios_total": 204,
+    "scenarios_ran": 204,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 115,
-    "safe_scenarios_ran": 87,
+    "danger_scenarios_ran": 116,
+    "safe_scenarios_ran": 88,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 217,
-      "expected_findings_detected": 217,
+      "expected_findings_total": 219,
+      "expected_findings_detected": 219,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 232,
-      "expected_findings_detected": 232,
+      "expected_findings_total": 234,
+      "expected_findings_detected": 234,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 202,
+    "scenarios_passed": 204,
     "scenarios_failed": 0
   },
   "results": [
@@ -2471,6 +2471,45 @@
     {
       "id": "CS202",
       "title": "PSA warn-version upgraded and StorageClass allowedTopologies values reordered",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS203",
+      "title": "HPA scale-down selectPolicy Disabled and PriorityClass value raised 1000x",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "workload",
+      "status": "pass",
+      "risk_level": "medium",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "hpa-scale-down-select-policy-disabled",
+          "matched_finding": "hpa-scale-down-select-policy-disabled"
+        },
+        {
+          "expected_id": "priorityclass-value-raised",
+          "matched_finding": "priorityclass-value-raised"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 2
+    },
+    {
+      "id": "CS204",
+      "title": "HPA scale-down re-enabled and PriorityClass value raised 2x",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

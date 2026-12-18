@@ -3976,6 +3976,53 @@ class TestPdbHpaBehavior(unittest.TestCase):
             self.assertIn("hpa-scale-up-disabled", found)
             self.assertEqual(F.items[0]["severity"], "medium")
 
+    def test_hpa_scale_down_select_policy_disabled_flagged(self):
+        for before in (
+            self._hpa(),  # unset defaults to Max
+            self._hpa({"scaleDown": {"selectPolicy": "Max"}}),
+            self._hpa({"scaleDown": {"selectPolicy": "Min"}}),
+        ):
+            F, _, found = rules(
+                [before],
+                [self._hpa({"scaleDown": {"selectPolicy": "Disabled"}})],
+            )
+            self.assertIn("hpa-scale-down-select-policy-disabled", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["hpa-scale-down-select-policy-disabled"], "medium")
+
+    def test_hpa_scale_down_select_policy_safe_controls_clean(self):
+        for before, after in (
+            # Already Disabled, label-only change.
+            (
+                self._hpa({"scaleDown": {"selectPolicy": "Disabled"}}),
+                self._hpa(
+                    {"scaleDown": {"selectPolicy": "Disabled"}},
+                    labels={"team": "web"},
+                ),
+            ),
+            # Re-enabling scale-down.
+            (
+                self._hpa({"scaleDown": {"selectPolicy": "Disabled"}}),
+                self._hpa({"scaleDown": {"selectPolicy": "Max"}}),
+            ),
+            (
+                self._hpa({"scaleDown": {"selectPolicy": "Disabled"}}),
+                self._hpa(),
+            ),
+            # Max/Min transitions stay enabled.
+            (
+                self._hpa({"scaleDown": {"selectPolicy": "Max"}}),
+                self._hpa({"scaleDown": {"selectPolicy": "Min"}}),
+            ),
+            (
+                self._hpa({"scaleDown": {"selectPolicy": "Min"}}),
+                self._hpa({"scaleDown": {"selectPolicy": "Max"}}),
+            ),
+            (self._hpa(), self._hpa(labels={"team": "web"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("hpa-scale-down-select-policy-disabled", found)
+
     def test_hpa_scale_up_policy_value_cut_flagged(self):
         def behavior(value, ptype="Pods", period=15):
             return {
@@ -4869,6 +4916,30 @@ class TestPriorityClass(unittest.TestCase):
         sev = {i["rule"]: i["severity"] for i in F.items}
         self.assertEqual(sev["priorityclass-value-lowered"], "medium")
 
+    def test_value_raised_sharply_flagged(self):
+        for before, after in (
+            (self._pc(value=100), self._pc(value=100000)),
+            # Exactly 10x with a delta of at least 1000.
+            (self._pc(value=1000), self._pc(value=10000)),
+            (self._pc(value=200), self._pc(value=2000)),
+        ):
+            F, _, found = rules([before], [after])
+            self.assertIn("priorityclass-value-raised", found)
+            sev = {i["rule"]: i["severity"] for i in F.items}
+            self.assertEqual(sev["priorityclass-value-raised"], "medium")
+
+    def test_value_raised_safe_controls_clean(self):
+        for before, after in (
+            (self._pc(value=1000), self._pc(value=2000)),  # small raise
+            (self._pc(value=1), self._pc(value=10)),  # 10x, tiny delta
+            (self._pc(value=100), self._pc(value=1099)),  # under 10x
+            (self._pc(value=1000), self._pc(value=1000)),  # unchanged
+            (self._pc(value=1000), self._pc(value=100)),  # lowered
+            (self._pc(), self._pc(labels={"team": "platform"})),
+        ):
+            _, _, found = rules([before], [after])
+            self.assertNotIn("priorityclass-value-raised", found)
+
     def test_preemption_policy_never_flagged(self):
         for before in (
             self._pc(preemptionPolicy="PreemptLowerPriority"),
@@ -4907,6 +4978,7 @@ class TestPriorityClass(unittest.TestCase):
         ):
             _, _, found = rules([before], [after])
             self.assertNotIn("priorityclass-value-lowered", found)
+            self.assertNotIn("priorityclass-value-raised", found)
             self.assertNotIn("priorityclass-preemption-policy-never", found)
             self.assertNotIn("priorityclass-global-default-enabled", found)
 
